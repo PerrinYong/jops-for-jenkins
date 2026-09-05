@@ -1,47 +1,34 @@
 # Architecture
 
-## 产品边界
+核心职责是把 Jenkins CI/CD 维护中易出错的重复步骤固化为可验证操作：安装基线、配置与环境、任务和流水线编排、按需执行及修复。Go 标准库承担必要的网络与本地持久化；JCasC/官方 CLI/已有部署工具承担既有配置能力，Jenkins 保留调度和插件语义的所有权。CLI 不嵌入 LLM，不运行后台监控服务。
 
-Jenkins Harness 不是 Jenkins 的第二套控制平面，也不是 MCP Server。它只补齐 Agent 使用 Jenkins 时最缺少的三层：
+Skill 提供操作路由和经测试的配置模板；`job render` 只把 Jenkinsfile 转成 sandboxed inline Job XML，不重做 Groovy 编译器、SCM provider 或 Job DSL。`run watch` 只在维护者需要同步确认本次执行时使用。
 
-1. 可检索的、只包含非显然决策信息的知识；
-2. 跨平台、结构化、可审计的确定性 CLI；
-3. 将前两者包装为可复用 Skill 的薄层。
+## 边界
 
-核心 CLI 不嵌入 LLM，不要求 Jenkins 安装伴随插件，不通过浏览器驱动页面。
+- API Token 首请求即发送 Basic Auth；任何重定向都返回给调用者，凭据不会随服务端 Location 转移到其他 origin。
+- Endpoint 必须在配置的 Jenkins base path 内；拒绝 userinfo、父路径、反斜杠与重复编码的路径遍历。
+- 默认 8 MiB 响应上限；日志可单独设置较小预算。429/502/503/504 只对只读请求有限重试；写请求仅在 Jenkins 明确返回无效 crumb 信息后获取 cookie/crumb 重试一次。
+- 对外 HTTP 错误不回显响应正文和登录跳转参数；只输出白名单响应头。模型可见 JSON 对敏感字段及已知认证字面量脱敏。
+- 脱敏是防御措施，不是任意日志 Secret 检测保证。插件自定义字段、编码或拆分的 Secret 不能保证识别；应在 Jenkins Credentials Binding 和日志源头控制。
+- Raw XML export/recovery 需要私密文件，不进入 stdout。Windows 还需管理父目录 ACL。
 
-## 接口优先级
+## 异步构建
 
-```text
-Remote API
-  -> JCasC / Jenkinsfile 等声明式配置
-  -> Job、Node 等对象的 config.xml
-  -> Jenkins 官方 CLI
-  -> 插件明确公开的 API
-  -> 经过版本兼容测试的 Stapler endpoint
-  -> curated Script Console Groovy（最后手段）
-```
+触发前创建独占 ticket 文件，201 后保存 queueId。网络异常、无效 Location 或写文件失败均不能被解释为“没有构建”；禁止盲目重触发。
 
-“页面能操作”只证明存在 HTTP 请求，不证明该请求是稳定公开 API。内部 endpoint 必须记录 Jenkins Core/Plugin 版本，并由契约测试覆盖。
+Watch 仅观察。每个 JSONL 事件含 Controller、Job、queueId、build；checkpoint 每条 Sync。首个网络请求前保存 watching，解析 Queue 后先保存 resolved，再请求 Build；中断/取消输出结构化事件。恢复从最后完整 ticket 继续。Queue 404 时查询最近 100 个 build 的 queueId；找不到即未知，不使用 lastBuild 猜测。跨 Controller 的 ticket 被拒绝。
 
-## 模块
+日志接口区分消费游标 next 与服务端末尾 serverEnd。完整响应才推进 next；预算截断后保持 start，防止跳过未读取内容。Tail 用一字节探测定位末尾，然后请求后缀；返回数量有界，但 Jenkins 自身渲染日志的服务端成本不由客户端保证。诊断包包含选定元数据与来源状态，不推断根因。
 
-- `capabilities/`：已实现能力的机器可读事实源。
-- `cmd/jops`：CLI 入口，不承载业务逻辑。
-- `internal/jenkins`：HTTP、认证、crumb、URL 与响应边界。
-- `internal/cli`：参数、输出和退出码。
-- `skills/jenkins-ops`：Agent 决策说明，细节按需加载。
-- `schemas/`：稳定输出与能力描述契约。
+## 配置变更
 
-## 安全不变量
+plan 绑定原始字节 SHA 和目标文件 SHA，保存字段路径级 diff 及不可逆内容摘要。XML parser 保留未知插件字段和顺序，仅忽略空白缩进；兼容 XStream XML 1.1 声明中的 XML 1.0 字符子集。DTD、命名空间和 XML 1.1 专有控制字符暂不支持。
 
-- URL endpoint 只能相对于配置的 Jenkins base path，不能逃逸到其他 host 或父路径。
-- Basic Auth 从首个请求发出；不把 API Token 放进 CLI 参数。
-- 禁止隐式跟随重定向，以便把 SSO/login HTML 与 API 响应区分开。
-- API Token 正常情况下不需要 crumb；收到写请求 `403` 后才尝试获取 crumb，并保留 session cookie。
-- `jops api` 是显式 escape hatch，其风险由 HTTP method 和目标 endpoint 决定，不能被当成默认的安全高层能力。
-- Script Console 等同 Jenkins Controller 远程代码执行，未来只能进入 R4 通道。
+apply 重新读源文件、检查 live SHA、写新快照、POST、重新 GET。结构差异不会被忽略；Jenkins 补默认值时返回 verification-required。恢复通过快照重新 plan/apply，不自动覆盖并发修改。客户端 GET+POST 没有原子 compare-and-swap 保证。
 
-## 输出约定
+## 复用与实验边界
 
-高层命令输出带 `schemaVersion` 与 `kind` 的 JSON。原始 `jops api` 默认保留响应 body，便于组合；HTTP 非 2xx 返回非零退出码。Secret、crumb、cookie 和 Authorization 不进入输出。功能发现用 `available`、`absent`、`inaccessible` 或 `unknown` 保留无法访问与不存在之间的区别。
+jk 提供日常管理与 keychain；JJB 可产出 XML 后输入 plan；JCasC 原生 schema/check 作为实验入口，尚无 JCasC 事务/plan/reload 引擎。内部 endpoint 即使广泛使用也按插件版本相关接口记录，不宣称为长期稳定 API。
+
+schemas/workflows.schema.json 描述 ticket、event、log、plan、receipt 和 evidence；capabilities/registry.json 只登记有实现的命令。Skill 按需加载 references，不复制整套 CLI 参数说明。

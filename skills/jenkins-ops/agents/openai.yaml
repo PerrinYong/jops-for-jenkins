@@ -1,4 +1,4 @@
 interface:
   display_name: "Jenkins Ops"
-  short_description: "通过稳定 API 安全地发现、诊断和操作 Jenkins"
-  default_prompt: "Use $jenkins-ops to inspect this Jenkins instance through its API."
+  short_description: "按需安装、配置、编排与修复 Jenkins CI/CD 系统"
+  default_prompt: "Use $jenkins-ops to configure Jenkins nodes and pipelines, then verify the maintenance change."

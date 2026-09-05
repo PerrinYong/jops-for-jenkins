@@ -20,6 +20,8 @@ type connectionFlags struct {
 	username  string
 	tokenFile string
 	timeout   time.Duration
+	caFile    string
+	retries   int
 }
 
 type headerFlags []string
@@ -51,6 +53,8 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, version strin
 		return runDiscover(args[1:], stdout, stderr)
 	case "api":
 		return runAPI(args[1:], stdin, stdout, stderr)
+	case "run", "job", "node", "queue", "plugin", "jcasc":
+		return runOperation(args[0], args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n", args[0])
 		printUsage(stderr)
@@ -63,6 +67,9 @@ func runDiscover(args []string, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	connection := bindConnectionFlags(flags)
 	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
 	if flags.NArg() != 0 {
@@ -98,9 +105,14 @@ func runAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	file := flags.String("file", "", "request body file; use - for stdin")
 	contentType := flags.String("content-type", "", "request Content-Type")
 	showHeaders := flags.Bool("show-headers", false, "print response status and headers before the body")
+	apply := flags.Bool("apply", false, "confirm this mutating request")
+	maxBytes := flags.Int64("max-bytes", jenkins.DefaultMaxBytes, "maximum response bytes")
 	var rawHeaders headerFlags
 	flags.Var(&rawHeaders, "header", "request header in Name: Value form; repeatable")
 	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
 	if flags.NArg() != 1 {
@@ -109,6 +121,10 @@ func runAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if *data != "" && *file != "" {
 		fmt.Fprintln(stderr, "--data and --file are mutually exclusive")
+		return 2
+	}
+	if strings.ToUpper(*method) != "GET" && strings.ToUpper(*method) != "HEAD" && strings.ToUpper(*method) != "OPTIONS" && !*apply {
+		fmt.Fprintln(stderr, "mutating API request requires --apply after reviewing its effects")
 		return 2
 	}
 
@@ -135,20 +151,37 @@ func runAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Endpoint: flags.Arg(0),
 		Header:   headers,
 		Body:     body,
+		MaxBytes: *maxBytes,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		fmt.Fprintln(stderr, jenkins.NewHTTPError(response))
+		return 1
+	}
 	if *showHeaders {
 		fmt.Fprintf(stdout, "HTTP %d\n", response.StatusCode)
-		if err := response.Header.Write(stdout); err != nil {
+		if err := client.PublicHeaders(response.Header).Write(stdout); err != nil {
 			fmt.Fprintf(stderr, "write response headers: %v\n", err)
 			return 1
 		}
 		_, _ = fmt.Fprintln(stdout)
 	}
-	if _, err := stdout.Write(response.Body); err != nil {
+	var decoded any
+	if json.Unmarshal(response.Body, &decoded) == nil {
+		if err := writeJSON(stdout, client, decoded); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
+	}
+	if strings.Contains(strings.ToLower(response.Header.Get("Content-Type")), "text/html") {
+		fmt.Fprintln(stderr, "unexpected HTML response; check endpoint and SSO routing")
+		return 1
+	}
+	if _, err := io.WriteString(stdout, client.Redact(string(response.Body))); err != nil {
 		fmt.Fprintf(stderr, "write response body: %v\n", err)
 		return 1
 	}
@@ -168,6 +201,8 @@ func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
 	flags.StringVar(&connection.username, "user", os.Getenv("JENKINS_USER"), "Jenkins username (or JENKINS_USER)")
 	flags.StringVar(&connection.tokenFile, "token-file", "", "file containing the Jenkins API token")
 	flags.DurationVar(&connection.timeout, "timeout", 30*time.Second, "request timeout")
+	flags.StringVar(&connection.caFile, "ca-file", os.Getenv("JENKINS_CA_FILE"), "custom PEM CA bundle; TLS verification remains enabled")
+	flags.IntVar(&connection.retries, "retries", 2, "retry count for read-only 429/502/503/504 responses (0..5)")
 	return connection
 }
 
@@ -185,6 +220,8 @@ func newClient(connection *connectionFlags) (*jenkins.Client, error) {
 		Username: connection.username,
 		Token:    token,
 		Timeout:  connection.timeout,
+		CAFile:   connection.caFile,
+		Retries:  connection.retries,
 	})
 }
 
@@ -211,7 +248,7 @@ func parseHeaders(rawHeaders []string) (http.Header, error) {
 	for _, raw := range rawHeaders {
 		name, value, found := strings.Cut(raw, ":")
 		if !found || strings.TrimSpace(name) == "" {
-			return nil, fmt.Errorf("invalid header %q; expected Name: Value", raw)
+			return nil, errors.New("invalid header; expected Name: Value")
 		}
 		headerName := strings.TrimSpace(name)
 		if strings.EqualFold(headerName, "Authorization") ||
@@ -232,6 +269,7 @@ type discoveryResult struct {
 	Controller    controllerSummary `json:"controller"`
 	Identity      identitySummary   `json:"identity"`
 	Features      featureSummary    `json:"features"`
+	Plugins       jenkins.Evidence  `json:"plugins"`
 }
 
 type controllerSummary struct {
@@ -249,8 +287,12 @@ type identitySummary struct {
 }
 
 type featureSummary struct {
-	RemoteAPI   bool   `json:"remoteApi"`
-	CrumbIssuer string `json:"crumbIssuer"`
+	RemoteAPI    bool   `json:"remoteApi"`
+	CrumbIssuer  string `json:"crumbIssuer"`
+	JCasC        string `json:"jcasc"`
+	Pipeline     string `json:"pipeline"`
+	Multibranch  string `json:"multibranch"`
+	PipelineREST string `json:"pipelineRest"`
 }
 
 func discover(client *jenkins.Client) (*discoveryResult, error) {
@@ -278,6 +320,42 @@ func discover(client *jenkins.Client) (*discoveryResult, error) {
 	} else {
 		return nil, fmt.Errorf("discover Jenkins crumb issuer: %w", crumbErr)
 	}
+	var inventory struct {
+		Plugins []struct {
+			ShortName string `json:"shortName"`
+			Version   string `json:"version"`
+			Active    bool   `json:"active"`
+			Enabled   bool   `json:"enabled"`
+		} `json:"plugins"`
+	}
+	res, inventoryErr := client.GetJSON("pluginManager/api/json?tree=plugins[shortName,version,active,enabled]", &inventory)
+	if inventoryErr == nil && inventory.Plugins == nil {
+		inventoryErr = errors.New("plugin inventory response omitted the plugins array")
+	}
+	plugins := jenkins.Evidence{Status: "available", Data: inventory}
+	if inventoryErr != nil {
+		plugins = jenkins.Evidence{Status: "unknown", Reason: inventoryErr.Error()}
+		if res != nil {
+			plugins.HTTPStatus = res.StatusCode
+			if res.StatusCode == 403 || res.StatusCode == 401 {
+				plugins.Status = "inaccessible"
+			}
+		}
+	}
+	feature := func(name string) string {
+		if inventoryErr != nil {
+			return "unknown"
+		}
+		for _, p := range inventory.Plugins {
+			if p.ShortName == name {
+				if p.Active && p.Enabled {
+					return "available"
+				}
+				return "disabled"
+			}
+		}
+		return "absent"
+	}
 	return &discoveryResult{
 		SchemaVersion: "v1",
 		Kind:          "jenkins.discovery",
@@ -285,9 +363,11 @@ func discover(client *jenkins.Client) (*discoveryResult, error) {
 		Version:       response.Header.Get("X-Jenkins"),
 		Controller:    controller,
 		Identity:      identity,
+		Plugins:       plugins,
 		Features: featureSummary{
 			RemoteAPI:   true,
 			CrumbIssuer: crumbIssuer,
+			JCasC:       feature("configuration-as-code"), Pipeline: feature("workflow-job"), Multibranch: feature("workflow-multibranch"), PipelineREST: feature("pipeline-rest-api"),
 		},
 	}, nil
 }
@@ -300,6 +380,16 @@ Usage:
   jops capabilities
   jops discover [--url URL] [--user USER] [--token-file FILE]
   jops api [options] <relative-endpoint>
+  jops run trigger|watch|inspect|log|diagnose [options] [job] [number]
+  jops job render|plan|apply|inspect|export|verify [options] [job]
+  jops node list|inspect [options] [node]
+  jops queue list [options]
+  jops plugin inventory [options]
+  jops jcasc schema|check [options]
+
+Options must precede positional arguments. Mutations require --apply.
+Exit codes: 0 success; 1 request/verification error; 2 usage;
+3 completed non-SUCCESS build; 4 watch timeout/interruption (build continues).
 
 Authentication:
   Set JENKINS_URL, JENKINS_USER and JENKINS_TOKEN. The token may instead be

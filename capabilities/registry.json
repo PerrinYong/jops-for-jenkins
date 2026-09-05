@@ -3,28 +3,267 @@
   "schemaVersion": "v1",
   "capabilities": [
     {
+      "id": "job.render",
+      "summary": "Locally wrap a UTF-8 Jenkinsfile as sandboxed inline Pipeline XML; no Jenkins connection, no Groovy validation",
+      "command": ["jops", "job", "render", "--file", "<Jenkinsfile>", "--out", "<new-pipeline.xml>"],
+      "risk": "R0",
+      "idempotent": false,
+      "status": "available"
+    },
+    {
       "id": "instance.capabilities",
-      "summary": "List the operations implemented by this jops binary.",
-      "command": ["jops", "capabilities"],
+      "summary": "List implemented operations",
+      "command": [
+        "jops",
+        "capabilities"
+      ],
       "risk": "R0",
       "idempotent": true,
       "status": "available"
     },
     {
       "id": "instance.discover",
-      "summary": "Discover Jenkins identity, version and baseline HTTP features.",
-      "command": ["jops", "discover"],
+      "summary": "Discover core, identity and plugin availability without assuming permissions",
+      "command": [
+        "jops",
+        "discover"
+      ],
       "risk": "R0",
       "idempotent": true,
       "status": "available"
     },
     {
       "id": "http.request",
-      "summary": "Call a Jenkins-relative HTTP endpoint as an explicit escape hatch.",
-      "command": ["jops", "api", "<endpoint>"],
+      "summary": "Bounded HTTP request; writes require --apply, read output is redacted",
+      "command": [
+        "jops",
+        "api",
+        "<endpoint>"
+      ],
       "risk": "dynamic",
       "idempotent": false,
       "status": "available"
+    },
+    {
+      "id": "run.trigger",
+      "summary": "Trigger once and persist the queue ticket to a new file",
+      "command": [
+        "jops",
+        "run",
+        "trigger",
+        "--apply",
+        "--out",
+        "<ticket.json>",
+        "<job>"
+      ],
+      "risk": "dynamic",
+      "idempotent": false,
+      "status": "available"
+    },
+    {
+      "id": "run.watch",
+      "summary": "Durably checkpoint initial and resolved identity plus interruption/cancellation events; never cancels Jenkins on timeout",
+      "command": [
+        "jops",
+        "run",
+        "watch",
+        "--file",
+        "<ticket.json>"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "run.inspect",
+      "summary": "Read selected build metadata",
+      "command": [
+        "jops",
+        "run",
+        "inspect",
+        "<job>",
+        "<number>"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "run.log",
+      "summary": "Bounded progressive text with explicit server byte cursors and truncation",
+      "command": [
+        "jops",
+        "run",
+        "log",
+        "<job>",
+        "<number>"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "run.diagnose",
+      "summary": "Collect bounded log tail, tests, stages and artifacts with source availability",
+      "command": [
+        "jops",
+        "run",
+        "diagnose",
+        "<job>",
+        "<number>"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "job.inspect",
+      "summary": "Read config revision without disclosing XML",
+      "command": [
+        "jops",
+        "job",
+        "inspect",
+        "<job>"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "job.export",
+      "summary": "Export original XML to a new private file, never stdout",
+      "command": [
+        "jops",
+        "job",
+        "export",
+        "--sensitive-output",
+        "--out",
+        "<private.xml>",
+        "<job>"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "job.plan",
+      "summary": "Plan creation or update against exact source/live digests, showing changed paths",
+      "command": [
+        "jops",
+        "job",
+        "plan",
+        "--file",
+        "<desired.xml>",
+        "<job>"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "job.apply",
+      "summary": "Apply reviewed plan with drift check, recovery snapshot and strict post-write verification",
+      "command": [
+        "jops",
+        "job",
+        "apply",
+        "--apply",
+        "--file",
+        "<plan.json>"
+      ],
+      "risk": "R2",
+      "idempotent": false,
+      "status": "available"
+    },
+    {
+      "id": "job.verify",
+      "summary": "Verify an explicitly reviewed server config digest",
+      "command": [
+        "jops",
+        "job",
+        "verify",
+        "--expected-sha",
+        "<sha256>",
+        "<job>"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "node.list",
+      "summary": "Read node availability and labels",
+      "command": [
+        "jops",
+        "node",
+        "list"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "node.inspect",
+      "summary": "Read executor and offline evidence without remote shell execution",
+      "command": [
+        "jops",
+        "node",
+        "inspect",
+        "<node>"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "plugin.inventory",
+      "summary": "Read installed plugin versions and dependencies",
+      "command": [
+        "jops",
+        "plugin",
+        "inventory"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "queue.list",
+      "summary": "Read waiting tasks and scheduling reasons",
+      "command": [
+        "jops",
+        "queue",
+        "list"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "jcasc.schema",
+      "summary": "Read the current instance JCasC schema (plugin-dependent)",
+      "command": [
+        "jops",
+        "jcasc",
+        "schema"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "experimental"
+    },
+    {
+      "id": "jcasc.check",
+      "summary": "Ask the JCasC plugin to validate YAML; does not reload; Administer required",
+      "command": [
+        "jops",
+        "jcasc",
+        "check",
+        "--file",
+        "<jenkins.yaml>"
+      ],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "experimental"
     }
   ]
 }

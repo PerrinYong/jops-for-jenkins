@@ -2,6 +2,9 @@ package jenkins
 
 import (
 	"bytes"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,11 +12,12 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
 
-const maxErrorBody = 64 << 10
+const DefaultMaxBytes int64 = 8 << 20
 
 type Options struct {
 	BaseURL    string
@@ -21,6 +25,8 @@ type Options struct {
 	Token      string
 	Timeout    time.Duration
 	HTTPClient *http.Client
+	CAFile     string
+	Retries    int
 }
 
 type Client struct {
@@ -28,19 +34,24 @@ type Client struct {
 	username string
 	token    string
 	http     *http.Client
+	retries  int
 }
 
 type Response struct {
 	StatusCode int
 	Header     http.Header
 	Body       []byte
+	Truncated  bool
 }
 
 type Request struct {
-	Method   string
-	Endpoint string
-	Header   http.Header
-	Body     []byte
+	Method         string
+	Endpoint       string
+	Header         http.Header
+	Body           []byte
+	Context        context.Context
+	MaxBytes       int64
+	AllowTruncated bool
 }
 
 type HTTPError struct {
@@ -66,19 +77,28 @@ func New(options Options) (*Client, error) {
 	}
 	baseURL, err := url.Parse(options.BaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("parse Jenkins URL: %w", err)
+		return nil, errors.New("invalid Jenkins URL")
 	}
 	if baseURL.Scheme != "http" && baseURL.Scheme != "https" {
 		return nil, errors.New("Jenkins URL must use http or https")
 	}
-	if baseURL.Host == "" || baseURL.RawQuery != "" || baseURL.Fragment != "" {
+	if baseURL.Host == "" || baseURL.User != nil || baseURL.RawQuery != "" || baseURL.Fragment != "" {
 		return nil, errors.New("Jenkins URL must include a host and must not include query or fragment")
 	}
 	if (options.Username == "") != (options.Token == "") {
 		return nil, errors.New("Jenkins username and API token must be provided together")
 	}
+	if strings.ContainsAny(options.Username, ":\r\n") || options.Timeout < 0 || options.Retries < 0 || options.Retries > 5 {
+		return nil, errors.New("invalid username, timeout or retry count (0..5)")
+	}
+	if err := validatePath(baseURL.EscapedPath()); err != nil {
+		return nil, err
+	}
 	if !strings.HasSuffix(baseURL.Path, "/") {
 		baseURL.Path += "/"
+		if baseURL.RawPath != "" {
+			baseURL.RawPath += "/"
+		}
 	}
 
 	httpClient := &http.Client{}
@@ -94,10 +114,24 @@ func New(options Options) (*Client, error) {
 	if httpClient.Jar == nil {
 		httpClient.Jar, _ = cookiejar.New(nil)
 	}
-	if httpClient.CheckRedirect == nil {
-		httpClient.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
+	httpClient.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	if options.CAFile != "" {
+		pem, err := os.ReadFile(options.CAFile)
+		if err != nil {
+			return nil, errors.New("cannot read CA file")
 		}
+		pool, err := x509.SystemCertPool()
+		if err != nil {
+			pool = x509.NewCertPool()
+		}
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, errors.New("CA file contains no certificates")
+		}
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+		httpClient.Transport = transport
 	}
 
 	return &Client{
@@ -105,6 +139,7 @@ func New(options Options) (*Client, error) {
 		username: options.Username,
 		token:    options.Token,
 		http:     httpClient,
+		retries:  options.Retries,
 	}, nil
 }
 
@@ -126,23 +161,49 @@ func (c *Client) Do(request Request) (*Response, error) {
 		return nil, err
 	}
 
-	response, err := c.do(method, endpointURL, request.Header, request.Body, "", "")
+	if request.Context == nil {
+		request.Context = context.Background()
+	}
+	if request.MaxBytes == 0 {
+		request.MaxBytes = DefaultMaxBytes
+	}
+	if request.MaxBytes < 1 || request.MaxBytes > 128<<20 {
+		return nil, errors.New("response byte limit must be 1..134217728")
+	}
+	request.Method = method
+	var response *Response
+	for attempt := 0; ; attempt++ {
+		response, err = c.do(request, endpointURL, "", "")
+		if err != nil {
+			return nil, err
+		}
+		if !isSafeMethod(method) || attempt >= c.retries || (response.StatusCode != 429 && response.StatusCode != 502 && response.StatusCode != 503 && response.StatusCode != 504) {
+			break
+		}
+		if err := Pause(request.Context, time.Duration(1<<attempt)*250*time.Millisecond); err != nil {
+			return nil, err
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
-	if response.StatusCode != http.StatusForbidden || isSafeMethod(method) {
+	if response.StatusCode != http.StatusForbidden || isSafeMethod(method) || !bytes.Contains(response.Body, []byte("No valid crumb was included in the request")) {
 		return response, nil
 	}
 
-	crumbField, crumb, crumbErr := c.fetchCrumb()
+	crumbField, crumb, crumbErr := c.fetchCrumb(request.Context)
 	if crumbErr != nil || crumbField == "" || crumb == "" {
 		return response, nil
 	}
-	return c.do(method, endpointURL, request.Header, request.Body, crumbField, crumb)
+	return c.do(request, endpointURL, crumbField, crumb)
 }
 
 func (c *Client) GetJSON(endpoint string, destination any) (*Response, error) {
-	response, err := c.Do(Request{Method: http.MethodGet, Endpoint: endpoint})
+	return c.GetJSONContext(context.Background(), endpoint, destination)
+}
+
+func (c *Client) GetJSONContext(ctx context.Context, endpoint string, destination any) (*Response, error) {
+	response, err := c.Do(Request{Context: ctx, Method: http.MethodGet, Endpoint: endpoint})
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +211,7 @@ func (c *Client) GetJSON(endpoint string, destination any) (*Response, error) {
 		return response, NewHTTPError(response)
 	}
 	if err := json.Unmarshal(response.Body, destination); err != nil {
-		return response, fmt.Errorf("decode Jenkins JSON response: %w", err)
+		return response, errors.New("expected Jenkins JSON; check authentication, SSO routing and endpoint")
 	}
 	return response, nil
 }
@@ -159,18 +220,13 @@ func NewHTTPError(response *Response) error {
 	if response == nil {
 		return errors.New("empty Jenkins response")
 	}
-	body := strings.TrimSpace(string(response.Body))
-	if len(body) > maxErrorBody {
-		body = body[:maxErrorBody] + "…"
-	}
-	contentType := response.Header.Get("Content-Type")
-	if strings.Contains(strings.ToLower(contentType), "text/html") {
-		body = "HTML response omitted; verify authentication and reverse-proxy/SSO routing"
+	body := "response body omitted; verify permissions, authentication and endpoint"
+	if response.StatusCode >= 300 && response.StatusCode < 400 {
+		body = "redirect refused; check base URL and SSO routing"
 	}
 	return &HTTPError{
 		StatusCode: response.StatusCode,
 		Status:     fmt.Sprintf("%d %s", response.StatusCode, http.StatusText(response.StatusCode)),
-		Location:   response.Header.Get("Location"),
 		Body:       body,
 	}
 }
@@ -179,27 +235,43 @@ func (c *Client) resolve(endpoint string) (*url.URL, error) {
 	if strings.TrimSpace(endpoint) == "" {
 		return nil, errors.New("Jenkins endpoint is required")
 	}
+	if strings.HasPrefix(endpoint, "//") || strings.Contains(endpoint, "\\") {
+		return nil, errors.New("invalid Jenkins endpoint")
+	}
 	reference, err := url.Parse(strings.TrimPrefix(endpoint, "/"))
 	if err != nil {
-		return nil, fmt.Errorf("parse Jenkins endpoint: %w", err)
+		return nil, errors.New("invalid Jenkins endpoint encoding")
 	}
 	if reference.IsAbs() || reference.Host != "" || reference.Fragment != "" {
 		return nil, errors.New("Jenkins endpoint must be a relative path without a fragment")
 	}
-	for _, segment := range strings.Split(reference.Path, "/") {
-		if segment == ".." {
-			return nil, errors.New("Jenkins endpoint must not escape the configured base path")
-		}
+	if err := validatePath(reference.EscapedPath()); err != nil {
+		return nil, err
 	}
-	return c.baseURL.ResolveReference(reference), nil
+	decodedPath := reference.EscapedPath()
+	for i := 0; i < 4; i++ {
+		if strings.HasPrefix(decodedPath, "/") {
+			return nil, errors.New("encoded absolute endpoint is not allowed")
+		}
+		next, err := url.PathUnescape(decodedPath)
+		if err != nil || next == decodedPath {
+			break
+		}
+		decodedPath = next
+	}
+	resolved := c.baseURL.ResolveReference(reference)
+	if !strings.HasPrefix(resolved.EscapedPath(), c.baseURL.EscapedPath()) {
+		return nil, errors.New("endpoint escapes Jenkins context path")
+	}
+	return resolved, nil
 }
 
-func (c *Client) do(method string, endpointURL *url.URL, headers http.Header, body []byte, crumbField, crumb string) (*Response, error) {
-	req, err := http.NewRequest(method, endpointURL.String(), bytes.NewReader(body))
+func (c *Client) do(request Request, endpointURL *url.URL, crumbField, crumb string) (*Response, error) {
+	req, err := http.NewRequestWithContext(request.Context, request.Method, endpointURL.String(), bytes.NewReader(request.Body))
 	if err != nil {
-		return nil, fmt.Errorf("create Jenkins request: %w", err)
+		return nil, errors.New("invalid HTTP request")
 	}
-	for key, values := range headers {
+	for key, values := range request.Header {
 		for _, value := range values {
 			req.Header.Add(key, value)
 		}
@@ -216,22 +288,32 @@ func (c *Client) do(method string, endpointURL *url.URL, headers http.Header, bo
 
 	res, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("send Jenkins request: %w", err)
+		if request.Context.Err() != nil {
+			return nil, request.Context.Err()
+		}
+		return nil, errors.New("Jenkins transport failed; check TLS, connectivity or timeout; write outcome may be unknown, do not replay blindly")
 	}
 	defer res.Body.Close()
-	responseBody, err := io.ReadAll(res.Body)
+	responseBody, err := io.ReadAll(io.LimitReader(res.Body, request.MaxBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("read Jenkins response: %w", err)
+		return nil, errors.New("Jenkins response interrupted; write outcome may be unknown")
 	}
-	return &Response{StatusCode: res.StatusCode, Header: res.Header.Clone(), Body: responseBody}, nil
+	truncated := int64(len(responseBody)) > request.MaxBytes
+	if truncated && !request.AllowTruncated {
+		return nil, errors.New("Jenkins response exceeds byte limit; narrow tree query or use bounded log collection")
+	}
+	if truncated {
+		responseBody = responseBody[:request.MaxBytes]
+	}
+	return &Response{StatusCode: res.StatusCode, Header: res.Header.Clone(), Body: responseBody, Truncated: truncated}, nil
 }
 
-func (c *Client) fetchCrumb() (string, string, error) {
+func (c *Client) fetchCrumb(ctx context.Context) (string, string, error) {
 	endpointURL, err := c.resolve("crumbIssuer/api/json")
 	if err != nil {
 		return "", "", err
 	}
-	response, err := c.do(http.MethodGet, endpointURL, nil, nil, "", "")
+	response, err := c.do(Request{Context: ctx, Method: http.MethodGet, MaxBytes: 65536}, endpointURL, "", "")
 	if err != nil {
 		return "", "", err
 	}
@@ -245,7 +327,60 @@ func (c *Client) fetchCrumb() (string, string, error) {
 	if err := json.Unmarshal(response.Body, &crumb); err != nil {
 		return "", "", fmt.Errorf("decode Jenkins crumb: %w", err)
 	}
+	if !strings.EqualFold(crumb.Field, "Jenkins-Crumb") && !strings.EqualFold(crumb.Field, ".crumb") {
+		return "", "", errors.New("unsupported crumb header")
+	}
 	return crumb.Field, crumb.Value, nil
+}
+
+func Pause(ctx context.Context, duration time.Duration) error {
+	timer := time.NewTimer(duration)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func validatePath(path string) error {
+	for i := 0; i < 4; i++ {
+		if strings.ContainsAny(path, "\\\r\n\x00") {
+			return errors.New("invalid path")
+		}
+		for _, segment := range strings.Split(path, "/") {
+			if segment == ".." || segment == "." {
+				return errors.New("path traversal is not allowed")
+			}
+		}
+		decoded, err := url.PathUnescape(path)
+		if err != nil || decoded == path {
+			return nil
+		}
+		path = decoded
+	}
+	return errors.New("excessive path encoding")
+}
+
+// RelativeLocation validates a server-provided queue or artifact location before
+// sending any credentials to it. Location is never used as a new controller URL.
+func (c *Client) RelativeLocation(location string) (string, error) {
+	u, err := url.Parse(location)
+	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", errors.New("invalid server location")
+	}
+	if !u.IsAbs() {
+		u = c.baseURL.ResolveReference(u)
+	}
+	if u.Scheme != c.baseURL.Scheme || u.Host != c.baseURL.Host || !strings.HasPrefix(u.EscapedPath(), c.baseURL.EscapedPath()) {
+		return "", errors.New("server location escapes configured Jenkins URL")
+	}
+	path := strings.TrimPrefix(u.EscapedPath(), c.baseURL.EscapedPath())
+	if _, err := c.resolve(path); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 func isSafeMethod(method string) bool {

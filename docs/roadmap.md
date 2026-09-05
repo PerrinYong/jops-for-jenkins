@@ -1,47 +1,39 @@
 # Roadmap
 
-路线按可验证价值排序，不按 Jenkins 页面数量排序。
+产品定位由用户明确为 **CI/CD 系统的按需维护与迭代**。研发依据 [独立调研中的公共证据](research/2026-09-05-ecosystem-and-demand.md)，但问题报告数量不等同于产品优先级：日常构建监督不是主线。
 
-## P0：已初始化
+## 核心交付顺序
 
-- Capability Registry 与 `jops capabilities`。
-- 只依赖 Go 标准库的 Jenkins HTTP Client。
-- API Token preemptive Basic Auth。
-- 相对 URL 与 Jenkins reverse-proxy base path。
-- 关闭自动重定向，识别 SSO/login 类响应。
-- 写请求 `403` 后自适应 crumb + session cookie 重试。
-- `jops discover` 与 `jops api`。
-- 可复用 `jenkins-ops` Skill。
+1. 安装和升级基础：固定 Core/JDK/插件，保留安全配置和恢复路径。
+2. Controller/Node/环境：维护 JCasC 源，连接节点，在实际 executor 中验证指定工具和环境。
+3. Job/Pipeline：从 Jenkinsfile 或既有 XML 创建和更新，编排任务依赖，应用前审阅、写后验证。
+4. 按需执行与故障迭代：获取一次执行的结果、日志和测试证据，修正源配置，再执行验收。
 
-## P0：下一个里程碑
+优先复用 JCasC、官方 CLI 和已有部署工具；不要求每一种能力都有自研 CLI 子命令。不建设常驻 watcher、自动巡检平台或默认触发的监控任务。
 
-- Context 与 OS keychain；环境变量继续作为 CI fallback。
-- 自定义 CA、proxy、timeout/retry/backoff。
-- Job folder path 编码工具。
-- Trigger -> Queue -> Build 状态机、progressive log、取消与超时。
-- Failure Bundle：失败 stage、相关日志、测试报告、artifact 元数据。
-- Jenkins LTS/Weekly 一次性容器契约测试。
+## 本次已实现
 
-## P1：配置变更引擎
+- 有界 HTTP、路径/重定向边界、明确 crumb 重试、敏感头过滤。
+- Build ticket、checkpoint、Queue 404 关联恢复、明确结果/超时退出码。
+- 按服务端偏移读取有界日志尾部，诊断包标注证据可用性。
+- Job XML plan/apply/verify、新建、更新、快照恢复与归一化差异报告。
+- 本地 Jenkinsfile → sandboxed inline Pipeline XML 的 `job render`。
+- 可复用的 Controller/Node JCasC、节点环境验证 Pipeline 和下游任务编排示例。
+- 节点/队列/插件只读查询、实验性 JCasC schema/check。
+- Windows 上真实 Jenkins LTS 验收驱动；协议与 CLI 回归测试。
 
-- 统一 `inspect -> plan -> diff -> apply -> re-fetch -> verify -> rollback`。
-- Expected SHA 防止并发覆盖。
-- JCasC adapter：schema、export 脱敏、validate、reload、verify。
-- Job adapter：优先 Jenkinsfile/JJB，必要时 `config.xml`。
-- Node 与环境变量作用域模型。
-- 跨平台 Node Doctor diagnostic pipeline。
+## 正式发布的验收缺口
 
-## P2：受控高权限能力
+- 真实 Multibranch SCM 索引/分支删除等生命周期验证。Pipeline、JCasC、独立 Windows Node 和任务编排已完成首轮真机验收；详见交付记录。
+- 三平台二进制与真实 Linux/macOS 节点验证；不要把交叉编译当成运行验证。
+- 企业代理、私有 CA、权限变化、Controller 重启和构建被删除的试点。
+- 至少 3 个独立用户试用，测量安装到首个有效构建的时间、节点接入与环境变更耗时、流水线修复成功率和人工定位时间。
+- 用户确认 LICENSE、公开 Release 和社区发帖账号/最终内容。
 
-- Plugin inventory 与 upgrade plan；默认不运行时安装。
-- Credential metadata 与 stdin/file secret input；不提供 secret 读取。
-- Curated Groovy catalog；每个脚本带权限、风险、输入输出 schema 和兼容版本。
-- 可选 event daemon；只有存在真实协议用户后才考虑 MCP adapter。
+## 有证据才继续扩展
 
-## 研究与复用
+优先研究 JCasC live/source 差异和插件原生验证，补齐空集合、supplementary files、Secret Source 与 reload 的实际契约。当前 config.xml 的计划机制不等同于 JCasC 语义 diff，不能以简单文本比对替代。
 
-1. `avivsinai/jenkins-cli` (`jk`)：运行时操作、结构化输出、context、日志和 artifact。
-2. Jenkins Configuration as Code：全局确定性配置，不重写。
-3. Jenkins Job Builder：外部 Job 定义编译与 `test/update` 工作流。
+Node Doctor、环境变量有效值推断、JJB provider、后台事件服务与 MCP adapter 延后；普通管理功能优先调用 jk/官方 CLI。对既有工具的通用缺陷优先准备可复现测试与上游贡献。
 
-默认策略是组合、贡献上游或作为 adapter；只有许可证、维护状态或路线冲突被事实证明后才 fork。
+社区参与材料在 docs/community；所有对外能力描述必须以当前验证记录为准。

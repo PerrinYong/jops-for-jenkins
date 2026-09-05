@@ -1,0 +1,291 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/PerrinYong/jenkins-harness/internal/cli"
+	"github.com/PerrinYong/jenkins-harness/internal/jenkins"
+)
+
+func TestRealPipelineAndJCasC(t *testing.T) {
+	if os.Getenv("JOPS_E2E_URL") == "" {
+		t.Skip("no fixture")
+	}
+	u, err := url.Parse(os.Getenv("JOPS_E2E_URL"))
+	if err != nil || u.Hostname() != "127.0.0.1" {
+		t.Fatal("e2e requires an isolated loopback controller")
+	}
+	token, err := os.ReadFile(os.Getenv("JOPS_E2E_TOKEN_FILE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := jenkins.New(jenkins.Options{BaseURL: os.Getenv("JOPS_E2E_URL"), Username: "harness-test", Token: string(token), Timeout: 20 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var marker struct {
+		Name string `json:"name"`
+	}
+	if _, err := c.GetJSON("job/harness-isolated-fixture/api/json?tree=name", &marker); err != nil || marker.Name != "harness-isolated-fixture" {
+		t.Fatal("refusing to mutate controller without fixture marker")
+	}
+	var plugins struct {
+		Plugins []struct {
+			ShortName string `json:"shortName"`
+			Version   string `json:"version"`
+			Active    bool   `json:"active"`
+		} `json:"plugins"`
+	}
+	if _, err := c.GetJSON("pluginManager/api/json?tree=plugins[shortName,version,active]", &plugins); err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]string{}
+	for _, p := range plugins.Plugins {
+		if p.Active {
+			found[p.ShortName] = p.Version
+		}
+	}
+	if found["configuration-as-code"] == "" || found["workflow-cps"] == "" {
+		if os.Getenv("JOPS_E2E_REQUIRE_PLUGINS") == "true" {
+			t.Fatal("required fixture plugins are not active")
+		}
+		t.Skip("run with -WithPlugins for Pipeline/JCasC acceptance")
+	}
+	t.Logf("plugin versions: %v", found)
+	lockedData, err := os.ReadFile("plugins.lock.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var locked struct {
+		Plugins []struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		} `json:"plugins"`
+	}
+	if err := json.Unmarshal(lockedData, &locked); err != nil {
+		t.Fatal(err)
+	}
+	for _, plugin := range locked.Plugins {
+		if found[plugin.Name] != plugin.Version {
+			t.Fatalf("fixture plugin inactive or wrong version: %s", plugin.Name)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+	defer cancel()
+	var records *os.File
+	if path := os.Getenv("JOPS_E2E_RECORDS"); path != "" {
+		records, err = os.OpenFile(path+".maintenance.jsonl", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer records.Close()
+	}
+	record := func(value any) error {
+		if records == nil {
+			return nil
+		}
+		return json.NewEncoder(records).Encode(value)
+	}
+	// Exercise the public CLI, not just the transport library, on real APIs.
+	for _, command := range [][]string{{"discover"}, {"node", "inspect", "harness-worker"}, {"plugin", "inventory"}, {"jcasc", "schema"}} {
+		prefix := 2
+		if command[0] == "discover" {
+			prefix = 1
+		}
+		args := append(append([]string{}, command[:prefix]...), "--url", c.BaseURL(), "--user", "harness-test", "--token-file", os.Getenv("JOPS_E2E_TOKEN_FILE"))
+		args = append(args, command[prefix:]...)
+		var out, stderr bytes.Buffer
+		if code := cli.Run(args, nil, &out, &stderr, "e2e"); code != 0 {
+			t.Fatalf("%s exited %d: %s", command[0], code, &stderr)
+		}
+		var value any
+		if err := json.Unmarshal(out.Bytes(), &value); err != nil {
+			t.Fatal(err)
+		}
+		// JCasC schema is the plugin's own schema, not a Harness envelope.
+		if command[0] != "jcasc" {
+			if err := record(value); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	var schema any
+	if _, err := c.GetJSON("configuration-as-code/schema", &schema); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		body   string
+		status int
+	}{{"jenkins:\n  systemMessage: check-must-not-apply\n", 200}, {"jenkins:\n  notARealJenkinsSetting: true\n", 400}} {
+		r, err := c.Do(jenkins.Request{Context: ctx, Method: "POST", Endpoint: "configuration-as-code/check", Header: http.Header{"Content-Type": {"application/yaml"}}, Body: []byte(test.body)})
+		if err != nil || r.StatusCode != test.status {
+			t.Fatalf("JCasC check failed or returned unexpected status: %v", err)
+		}
+		var diagnostics []any
+		if err := json.Unmarshal(r.Body, &diagnostics); err != nil {
+			t.Fatal("JCasC check did not return diagnostic JSON")
+		}
+		yamlPath := filepath.Join(t.TempDir(), "check.yaml")
+		if err := os.WriteFile(yamlPath, []byte(test.body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var out, stderr bytes.Buffer
+		code := cli.Run([]string{"jcasc", "check", "--url", c.BaseURL(), "--user", "harness-test", "--token-file", os.Getenv("JOPS_E2E_TOKEN_FILE"), "--file", yamlPath}, nil, &out, &stderr, "e2e")
+		if (test.status == 200 && code != 0) || (test.status == 400 && code != 1) {
+			t.Fatalf("unexpected JCasC CLI exit %d", code)
+		}
+		var value any
+		if err := json.Unmarshal(out.Bytes(), &value); err != nil {
+			t.Fatal(err)
+		}
+		if err := record(value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Export stays in test memory; never log controller config/secret references.
+	exported, err := c.Do(jenkins.Request{Context: ctx, Method: "POST", Endpoint: "configuration-as-code/export"})
+	if err != nil || exported.StatusCode != 200 {
+		t.Fatal("cannot verify JCasC check side effects")
+	}
+	if strings.Contains(string(exported.Body), "check-must-not-apply") {
+		t.Fatal("validation unexpectedly applied YAML")
+	}
+	name := fmt.Sprintf("pipeline-acceptance-%d", time.Now().UnixNano())
+	file := filepath.Join(t.TempDir(), "pipeline.xml")
+	script, err := os.ReadFile("../../skills/jenkins-ops/assets/maintenance.Jenkinsfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	configuration, err := jenkins.RenderPipeline(script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, configuration, 0600); err != nil {
+		t.Fatal(err)
+	}
+	p, err := c.PlanConfig(ctx, name, file, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := c.ApplyConfig(ctx, *p, "")
+	if err != nil && (r == nil || r.Status != "verification-required") {
+		t.Fatal(err)
+	}
+	ticket, err := c.Trigger(ctx, name, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := c.Watch(ctx, ticket, 200*time.Millisecond, record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Result == nil || *b.Result != "SUCCESS" {
+		t.Fatal("real Pipeline did not succeed")
+	}
+	bundle, err := c.Diagnose(ctx, name, b.Number, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bundle.Sources["stages"].Status != "available" {
+		t.Fatalf("Pipeline REST unavailable: %+v", bundle.Sources["stages"])
+	}
+	log, ok := bundle.Sources["log"].Data.(*jenkins.LogChunk)
+	if !ok || !strings.Contains(log.Text, "MAINTENANCE_CHECK_PASSED") {
+		t.Fatal("Pipeline evidence missing")
+	}
+	if err := record(bundle); err != nil {
+		t.Fatal(err)
+	}
+	// Configure a controlled failure, inspect evidence, then repair the source
+	// and execute again. This is on-demand maintenance, not ongoing monitoring.
+	for _, fail := range []bool{true, false} {
+		live, err := c.Config(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		from, to, want := "def failCheck = false", "def failCheck = true", "FAILURE"
+		if !fail {
+			from, to, want = to, from, "SUCCESS"
+		}
+		changed := strings.Replace(string(live), from, to, 1)
+		if changed == string(live) {
+			t.Fatal("Pipeline source change was not applied")
+		}
+		desired := filepath.Join(t.TempDir(), "desired.xml")
+		if err := os.WriteFile(desired, []byte(changed), 0600); err != nil {
+			t.Fatal(err)
+		}
+		plan, err := c.PlanConfig(ctx, name, desired, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		receipt, err := c.ApplyConfig(ctx, *plan, filepath.Join(t.TempDir(), "before.xml"))
+		if err != nil || receipt.Status != "verified" {
+			t.Fatalf("Pipeline update failed: %v", err)
+		}
+		ticket, err := c.Trigger(ctx, name, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		build, err := c.Watch(ctx, ticket, 200*time.Millisecond, record)
+		if err != nil || build.Result == nil || *build.Result != want {
+			t.Fatalf("expected %s after maintenance: %v", want, err)
+		}
+		evidence, err := c.Diagnose(ctx, name, build.Number, 4096)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if evidence.Sources["tests"].Status != "available" || len(build.Artifacts) == 0 {
+			t.Fatal("JUnit or artifact evidence missing")
+		}
+		if err := record(evidence); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Exercise the orchestration asset with three calls to our safe smoke Job.
+	// Logical Windows/macOS branches use the same Windows fixture here: this
+	// verifies orchestration/executor behavior, NOT actual macOS compatibility.
+	orchestration, err := os.ReadFile("../../skills/jenkins-ops/assets/orchestrate.Jenkinsfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestration = []byte(strings.NewReplacer("team/check-windows", name, "team/check-macos", name, "team/package", name).Replace(string(orchestration)))
+	orchestrationXML, err := jenkins.RenderPipeline(orchestration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrationFile := filepath.Join(t.TempDir(), "orchestration.xml")
+	if err := os.WriteFile(orchestrationFile, orchestrationXML, 0600); err != nil {
+		t.Fatal(err)
+	}
+	orchestrationName := name + "-orchestrate"
+	orchestrationPlan, err := c.PlanConfig(ctx, orchestrationName, orchestrationFile, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := c.ApplyConfig(ctx, *orchestrationPlan, "")
+	if err != nil && (created == nil || created.Status != "verification-required") {
+		t.Fatal(err)
+	}
+	orchestrationTicket, err := c.Trigger(ctx, orchestrationName, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orchestrated, err := c.Watch(ctx, orchestrationTicket, 200*time.Millisecond, record)
+	if err != nil || orchestrated.Result == nil || *orchestrated.Result != "SUCCESS" {
+		t.Fatalf("downstream orchestration did not succeed: %v", err)
+	}
+	t.Log("verified JCasC startup/node/global+node env, real worker execution, Pipeline create/update/failure-analysis/repair, downstream orchestration on one executor, JUnit/artifacts/stages and JCasC check/no-apply")
+}

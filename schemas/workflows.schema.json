@@ -1,0 +1,636 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Jenkins Harness v1 workflow contracts",
+  "$defs": {
+    "pipelineRender": {
+      "type": "object",
+      "required": ["schemaVersion", "kind", "status", "sha256", "requiredPlugins"],
+      "properties": {
+        "schemaVersion": {"const": "v1"},
+        "kind": {"const": "jenkins.pipeline.render"},
+        "status": {"const": "rendered"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "requiredPlugins": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "ticket": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "controller",
+        "job",
+        "queueId",
+        "build"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.run"
+        },
+        "controller": {
+          "type": "string"
+        },
+        "job": {
+          "type": "string"
+        },
+        "queueId": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "build": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "required": [
+        "path",
+        "operation"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "operation": {
+          "enum": [
+            "add",
+            "remove",
+            "replace"
+          ]
+        },
+        "beforeSha": {
+          "type": "string"
+        },
+        "afterSha": {
+          "type": "string"
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "controller",
+        "job",
+        "mode",
+        "expectedSha",
+        "desiredSha",
+        "desiredFile",
+        "changes",
+        "id"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.config.plan"
+        },
+        "controller": {
+          "type": "string"
+        },
+        "job": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "create",
+            "update"
+          ]
+        },
+        "expectedSha": {
+          "type": "string"
+        },
+        "desiredSha": {
+          "type": "string"
+        },
+        "desiredFile": {
+          "type": "string"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "required": [
+        "number",
+        "queueId",
+        "building",
+        "result",
+        "timestamp",
+        "duration",
+        "builtOn",
+        "artifacts"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "queueId": {
+          "type": "integer"
+        },
+        "building": {
+          "type": "boolean"
+        },
+        "result": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timestamp": {
+          "type": "integer"
+        },
+        "duration": {
+          "type": "integer"
+        },
+        "builtOn": {
+          "type": "string"
+        },
+        "artifacts": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "required": [
+              "fileName",
+              "relativePath"
+            ],
+            "properties": {
+              "fileName": {
+                "type": "string"
+              },
+              "relativePath": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "log": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "start",
+        "next",
+        "serverEnd",
+        "more",
+        "truncated",
+        "text"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.log"
+        },
+        "start": {
+          "type": "integer"
+        },
+        "next": {
+          "type": "integer"
+        },
+        "serverEnd": {
+          "type": "integer"
+        },
+        "more": {
+          "type": "boolean"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "planId",
+        "status"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.config.receipt"
+        },
+        "planId": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "not-applied",
+            "outcome-unknown",
+            "unchanged",
+            "verification-required",
+            "verified"
+          ]
+        },
+        "actualSha": {
+          "type": "string"
+        },
+        "snapshot": {
+          "type": "string"
+        },
+        "differences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/change"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "available",
+            "truncated",
+            "unknown",
+            "unavailable",
+            "inaccessible"
+          ]
+        },
+        "httpStatus": {
+          "type": "integer"
+        },
+        "data": {},
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "bundle": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "controller",
+        "job",
+        "number",
+        "collectedAt",
+        "build",
+        "sources"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.evidence"
+        },
+        "controller": {
+          "type": "string"
+        },
+        "job": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer"
+        },
+        "collectedAt": {
+          "type": "string"
+        },
+        "build": {
+          "$ref": "#/$defs/build"
+        },
+        "sources": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "state",
+        "ticket"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.run.event"
+        },
+        "state": {
+          "enum": [
+            "watching",
+            "resolved",
+            "interrupted",
+            "cancelled",
+            "queue",
+            "running",
+            "completed"
+          ]
+        },
+        "ticket": {
+          "$ref": "#/$defs/ticket"
+        },
+        "build": {
+          "$ref": "#/$defs/build"
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    },
+    "discovery": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "url",
+        "controller",
+        "identity",
+        "features",
+        "plugins"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.discovery"
+        },
+        "url": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "controller": {
+          "type": "object",
+          "required": [
+            "numExecutors",
+            "quietingDown",
+            "useCrumbs"
+          ],
+          "properties": {
+            "nodeName": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string"
+            },
+            "numExecutors": {
+              "type": "integer"
+            },
+            "quietingDown": {
+              "type": "boolean"
+            },
+            "useCrumbs": {
+              "type": "boolean"
+            }
+          }
+        },
+        "identity": {
+          "type": "object",
+          "required": [
+            "authenticated",
+            "anonymous"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "authenticated": {
+              "type": "boolean"
+            },
+            "anonymous": {
+              "type": "boolean"
+            }
+          }
+        },
+        "features": {
+          "type": "object",
+          "required": [
+            "remoteApi",
+            "crumbIssuer",
+            "jcasc",
+            "pipeline",
+            "multibranch",
+            "pipelineRest"
+          ],
+          "properties": {
+            "remoteApi": {
+              "type": "boolean"
+            },
+            "crumbIssuer": {
+              "type": "string"
+            },
+            "jcasc": {
+              "type": "string"
+            },
+            "pipeline": {
+              "type": "string"
+            },
+            "multibranch": {
+              "type": "string"
+            },
+            "pipelineRest": {
+              "type": "string"
+            }
+          }
+        },
+        "plugins": {
+          "$ref": "#/$defs/evidence"
+        }
+      }
+    },
+    "inspection": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "job",
+        "sha256",
+        "fieldCount"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.config.inspection"
+        },
+        "job": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "fieldCount": {
+          "type": "integer"
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "status",
+        "actualSha"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.config.verification"
+        },
+        "status": {
+          "enum": [
+            "verified",
+            "drift"
+          ]
+        },
+        "actualSha": {
+          "type": "string"
+        }
+      }
+    },
+    "buildEnvelope": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "job",
+        "build"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.build"
+        },
+        "job": {
+          "type": "string"
+        },
+        "build": {
+          "$ref": "#/$defs/build"
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "data"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "enum": [
+            "jenkins.node.list",
+            "jenkins.node.inspect",
+            "jenkins.plugin.inventory",
+            "jenkins.queue.list"
+          ]
+        },
+        "data": {}
+      }
+    },
+    "jcascCheck": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "status",
+        "diagnostics"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "v1"
+        },
+        "kind": {
+          "const": "jenkins.jcasc.check"
+        },
+        "status": {
+          "enum": [
+            "checked",
+            "invalid"
+          ]
+        },
+        "diagnostics": {}
+      }
+    }
+  },
+  "oneOf": [
+    {"$ref": "#/$defs/pipelineRender"},
+    {
+      "$ref": "#/$defs/ticket"
+    },
+    {
+      "$ref": "#/$defs/plan"
+    },
+    {
+      "$ref": "#/$defs/log"
+    },
+    {
+      "$ref": "#/$defs/receipt"
+    },
+    {
+      "$ref": "#/$defs/bundle"
+    },
+    {
+      "$ref": "#/$defs/event"
+    },
+    {
+      "$ref": "#/$defs/discovery"
+    },
+    {
+      "$ref": "#/$defs/inspection"
+    },
+    {
+      "$ref": "#/$defs/verification"
+    },
+    {
+      "$ref": "#/$defs/buildEnvelope"
+    },
+    {
+      "$ref": "#/$defs/inventory"
+    },
+    {
+      "$ref": "#/$defs/jcascCheck"
+    }
+  ]
+}

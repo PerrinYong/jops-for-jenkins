@@ -18,6 +18,7 @@ HTTP method alone不能决定风险。`POST /job/deploy-production/build` 可能
 - 输出 Credential ID/type/scope/description 等 metadata，不读取或返回 secret value。
 - Plan、diff、日志、fixture 和错误中不得出现 token、cookie、crumb、password、private key 或 secret file 内容。
 - JCasC export 交给模型前必须脱敏；无法证明脱敏完整时不要输出。
+- `job export --sensitive-output` 和配置恢复快照保留原始 XML，可能含敏感配置。只写入用户指定的私密目录，不送入模型或提交仓库；Windows 必须检查父目录 ACL。通用文本脱敏不能识别所有应用 Secret。
 
 ## Script Console
 

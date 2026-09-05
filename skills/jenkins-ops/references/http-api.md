@@ -6,7 +6,7 @@
 
 - 使用 Jenkins username + API token 的 preemptive Basic Auth。Jenkins 通常不会用 `401` 协商认证，而会直接返回 `403`。
 - API token 请求在现代 Jenkins 中免 CSRF crumb。不要每次 POST 前固定请求 crumb。
-- 若受支持的写请求返回 `403`，可请求 `/crumbIssuer/api/json`，保存其 `Set-Cookie`，把 `crumbRequestField: crumb` 与 cookie 一起重试一次。仍失败则停止并报告，不循环重试。
+- 只有 `403` 正文明确为 `No valid crumb was included in the request` 时才请求 `/crumbIssuer/api/json`，保存 cookie 并重试一次。其他 `403` 不能被当成 CSRF 错误，禁止盲目重放写入。
 - 遇到 `3xx`、HTML 登录页或外部 IdP URL，报告认证/代理问题，不跟随页面流程。
 
 ## Stable endpoints
@@ -32,7 +32,7 @@ Folder 中每一级都必须编码为 `/job/<segment>`；单独 URL encode 每�
 
 触发请求成功后读取 `Location` 指向的 queue item。轮询 queue item，直到得到 `executable.number`、被取消，或超过明确 timeout；随后轮询 build，直到 `building=false` 并读取 `result`。网络超时不等于 Jenkins Build 失败，重试触发操作前必须先用 queue/build 证据排除重复提交。
 
-Progressive log 使用响应头 `X-Text-Size` 作为下一 offset，并在 `X-More-Data` 不再为 true 后停止。对日志设置字节上限，优先提取失败 stage 和相邻上下文，不把无限日志整体交给模型。
+完整消费 Progressive log 响应后才能使用 `X-Text-Size` 作为下一 offset。客户端截断响应时，该头可能指向尚未消费的服务器末尾；不得跳过去。`jops run log` 此时保留原 `next=start` 并标记 truncated，`serverEnd` 仅用于定位。诊断包用有界 tail，不能把“取了前几 KB”误称为“取到了失败原因”。Queue 404 时可按 Job 的 builds[].queueId 恢复关联；找不到时报告未知，不猜 lastBuild。
 
 ## Sources
 

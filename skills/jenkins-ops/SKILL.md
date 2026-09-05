@@ -1,15 +1,15 @@
 ---
 name: jenkins-ops
-description: Use Jenkins through stable HTTP APIs and the jops CLI for discovery, status, builds, logs, jobs, nodes, configuration, and diagnostics. Apply when an agent must inspect or operate Jenkins without browser automation; do not use for designing generic CI/CD systems that do not involve Jenkins.
+description: Install, configure and maintain Jenkins CI/CD through official APIs, JCasC, Jenkinsfile, CLI and deterministic jops tools. Use for controller/node setup, environment configuration, job and pipeline creation/orchestration, on-demand execution, failure analysis and repair without browser automation. Not a continuous monitoring service or a generic non-Jenkins CI/CD designer.
 ---
 
 # Jenkins Ops
 
-Use Jenkins as the deterministic execution system and the agent as the planner and diagnostician. Prefer the repository's `jops` binary when it implements the operation; otherwise call an official Jenkins API directly. Do not use browser automation.
+Use Jenkins as the deterministic execution system and the agent as an on-demand CI/CD maintainer. Prefer the repository's `jops` binary when it implements the operation; otherwise reuse JCasC, Jenkinsfile, official CLI or APIs. Do not use browser automation or establish ongoing monitoring unless explicitly requested.
 
 ## Workflow
 
-1. Find `jops` in `PATH` or build it from this repository with `go build ./cmd/jops`.
+1. Find `jops` in `PATH`. When working from the source repository, build it with `go build ./cmd/jops`; a standalone copy of this Skill does not contain the CLI sources.
 2. Run `jops capabilities` to learn what this binary actually implements.
 3. Set `JENKINS_URL`, `JENKINS_USER`, and `JENKINS_TOKEN`, then run `jops discover`. Never place a token in command arguments, logs, plans, or messages.
 4. Inspect current state before selecting an operation. Do not infer installed plugins or permissions from a generic Jenkins version.
@@ -17,6 +17,10 @@ Use Jenkins as the deterministic execution system and the agent as the planner a
 6. Return the observed result and verification evidence. Distinguish facts from assumptions and unavailable data.
 
 Read [references/http-api.md](references/http-api.md) when using `jops api` or implementing a missing HTTP operation. Read [references/safety.md](references/safety.md) before any operation that can mutate Jenkins or trigger a Job.
+
+For installation, node onboarding, environment changes, creating and orchestrating pipelines, read [references/maintenance.md](references/maintenance.md). Use its assets only after adapting them to the actual controller and node; examples do not authorize writes or credential access.
+
+For build tickets/checkpoints, bounded diagnostics, config plans/recovery and existing installation/node/environment tooling, read [references/operations.md](references/operations.md). Prefer these implemented workflows over hand-written polling. Do not infer full platform/plugin support from a successful unit test; ask for or inspect the relevant acceptance evidence.
 
 ## Boundaries
 

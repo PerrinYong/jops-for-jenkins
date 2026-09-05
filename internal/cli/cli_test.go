@@ -61,6 +61,29 @@ func TestDiscoverReturnsStableEnvelope(t *testing.T) {
 	}
 }
 
+func TestDiscoverMissingInventoryIsUnknown(t *testing.T) {
+	t.Setenv("JENKINS_USER", "")
+	t.Setenv("JENKINS_TOKEN", "")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/crumbIssuer/api/json" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"discover", "--url", server.URL}, strings.NewReader(""), &stdout, &stderr, "test")
+	var result discoveryResult
+	if code != 0 || json.Unmarshal(stdout.Bytes(), &result) != nil {
+		t.Fatalf("discovery failed: %d %s", code, &stderr)
+	}
+	if result.Plugins.Status != "unknown" || result.Features.Pipeline != "unknown" {
+		t.Fatal("missing inventory must not imply absent plugins")
+	}
+}
+
 func TestAPIRejectsAuthorizationHeader(t *testing.T) {
 	t.Parallel()
 	var stdout, stderr bytes.Buffer

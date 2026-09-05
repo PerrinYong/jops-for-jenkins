@@ -48,7 +48,7 @@ func TestClientRetriesMutatingRequestWithCrumbAndCookie(t *testing.T) {
 			requests++
 			cookie, _ := r.Cookie("JSESSIONID")
 			if r.Header.Get("Jenkins-Crumb") != "crumb-value" || cookie == nil || cookie.Value != "session" {
-				http.Error(w, "crumb required", http.StatusForbidden)
+				http.Error(w, "No valid crumb was included in the request", http.StatusForbidden)
 				return
 			}
 			w.WriteHeader(http.StatusCreated)
