@@ -1,0 +1,30 @@
+{
+  "$schema": "../schemas/capability-registry.schema.json",
+  "schemaVersion": "v1",
+  "capabilities": [
+    {
+      "id": "instance.capabilities",
+      "summary": "List the operations implemented by this jops binary.",
+      "command": ["jops", "capabilities"],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "instance.discover",
+      "summary": "Discover Jenkins identity, version and baseline HTTP features.",
+      "command": ["jops", "discover"],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
+      "id": "http.request",
+      "summary": "Call a Jenkins-relative HTTP endpoint as an explicit escape hatch.",
+      "command": ["jops", "api", "<endpoint>"],
+      "risk": "dynamic",
+      "idempotent": false,
+      "status": "available"
+    }
+  ]
+}

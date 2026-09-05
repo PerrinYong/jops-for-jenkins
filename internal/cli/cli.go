@@ -1,0 +1,309 @@
+package cli
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/PerrinYong/jenkins-harness/capabilities"
+	"github.com/PerrinYong/jenkins-harness/internal/jenkins"
+)
+
+type connectionFlags struct {
+	url       string
+	username  string
+	tokenFile string
+	timeout   time.Duration
+}
+
+type headerFlags []string
+
+func (h *headerFlags) String() string { return strings.Join(*h, ",") }
+func (h *headerFlags) Set(value string) error {
+	*h = append(*h, value)
+	return nil
+}
+
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, version string) int {
+	if len(args) == 0 {
+		printUsage(stderr)
+		return 2
+	}
+
+	switch args[0] {
+	case "help", "-h", "--help":
+		printUsage(stdout)
+		return 0
+	case "version", "--version":
+		fmt.Fprintf(stdout, "jops %s\n", version)
+		return 0
+	case "capabilities":
+		_, _ = stdout.Write(capabilities.Registry())
+		_, _ = fmt.Fprintln(stdout)
+		return 0
+	case "discover":
+		return runDiscover(args[1:], stdout, stderr)
+	case "api":
+		return runAPI(args[1:], stdin, stdout, stderr)
+	default:
+		fmt.Fprintf(stderr, "unknown command %q\n\n", args[0])
+		printUsage(stderr)
+		return 2
+	}
+}
+
+func runDiscover(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("discover", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	connection := bindConnectionFlags(flags)
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if flags.NArg() != 0 {
+		fmt.Fprintln(stderr, "discover does not accept positional arguments")
+		return 2
+	}
+	client, err := newClient(connection)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+
+	result, err := discover(client)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	encoder := json.NewEncoder(stdout)
+	encoder.SetIndent("", "  ")
+	if err := encoder.Encode(result); err != nil {
+		fmt.Fprintf(stderr, "write discovery output: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func runAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("api", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	connection := bindConnectionFlags(flags)
+	method := flags.String("method", http.MethodGet, "HTTP method")
+	data := flags.String("data", "", "literal request body (do not use for secrets)")
+	file := flags.String("file", "", "request body file; use - for stdin")
+	contentType := flags.String("content-type", "", "request Content-Type")
+	showHeaders := flags.Bool("show-headers", false, "print response status and headers before the body")
+	var rawHeaders headerFlags
+	flags.Var(&rawHeaders, "header", "request header in Name: Value form; repeatable")
+	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if flags.NArg() != 1 {
+		fmt.Fprintln(stderr, "api requires exactly one relative endpoint")
+		return 2
+	}
+	if *data != "" && *file != "" {
+		fmt.Fprintln(stderr, "--data and --file are mutually exclusive")
+		return 2
+	}
+
+	body, err := requestBody(*data, *file, stdin)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	headers, err := parseHeaders(rawHeaders)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	if *contentType != "" {
+		headers.Set("Content-Type", *contentType)
+	}
+	client, err := newClient(connection)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	response, err := client.Do(jenkins.Request{
+		Method:   *method,
+		Endpoint: flags.Arg(0),
+		Header:   headers,
+		Body:     body,
+	})
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if *showHeaders {
+		fmt.Fprintf(stdout, "HTTP %d\n", response.StatusCode)
+		if err := response.Header.Write(stdout); err != nil {
+			fmt.Fprintf(stderr, "write response headers: %v\n", err)
+			return 1
+		}
+		_, _ = fmt.Fprintln(stdout)
+	}
+	if _, err := stdout.Write(response.Body); err != nil {
+		fmt.Fprintf(stderr, "write response body: %v\n", err)
+		return 1
+	}
+	if len(response.Body) > 0 && response.Body[len(response.Body)-1] != '\n' {
+		_, _ = fmt.Fprintln(stdout)
+	}
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		fmt.Fprintln(stderr, jenkins.NewHTTPError(response))
+		return 1
+	}
+	return 0
+}
+
+func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
+	connection := &connectionFlags{}
+	flags.StringVar(&connection.url, "url", os.Getenv("JENKINS_URL"), "Jenkins base URL (or JENKINS_URL)")
+	flags.StringVar(&connection.username, "user", os.Getenv("JENKINS_USER"), "Jenkins username (or JENKINS_USER)")
+	flags.StringVar(&connection.tokenFile, "token-file", "", "file containing the Jenkins API token")
+	flags.DurationVar(&connection.timeout, "timeout", 30*time.Second, "request timeout")
+	return connection
+}
+
+func newClient(connection *connectionFlags) (*jenkins.Client, error) {
+	token := os.Getenv("JENKINS_TOKEN")
+	if connection.tokenFile != "" {
+		contents, err := os.ReadFile(connection.tokenFile)
+		if err != nil {
+			return nil, fmt.Errorf("read token file: %w", err)
+		}
+		token = strings.TrimSpace(string(contents))
+	}
+	return jenkins.New(jenkins.Options{
+		BaseURL:  connection.url,
+		Username: connection.username,
+		Token:    token,
+		Timeout:  connection.timeout,
+	})
+}
+
+func requestBody(data, file string, stdin io.Reader) ([]byte, error) {
+	if file == "" {
+		return []byte(data), nil
+	}
+	if file == "-" {
+		body, err := io.ReadAll(stdin)
+		if err != nil {
+			return nil, fmt.Errorf("read request body from stdin: %w", err)
+		}
+		return body, nil
+	}
+	body, err := os.ReadFile(file)
+	if err != nil {
+		return nil, fmt.Errorf("read request body file: %w", err)
+	}
+	return body, nil
+}
+
+func parseHeaders(rawHeaders []string) (http.Header, error) {
+	headers := make(http.Header)
+	for _, raw := range rawHeaders {
+		name, value, found := strings.Cut(raw, ":")
+		if !found || strings.TrimSpace(name) == "" {
+			return nil, fmt.Errorf("invalid header %q; expected Name: Value", raw)
+		}
+		headerName := strings.TrimSpace(name)
+		if strings.EqualFold(headerName, "Authorization") ||
+			strings.EqualFold(headerName, "Proxy-Authorization") ||
+			strings.EqualFold(headerName, "Cookie") {
+			return nil, errors.New("authentication and cookie headers cannot be passed on the command line")
+		}
+		headers.Add(headerName, strings.TrimSpace(value))
+	}
+	return headers, nil
+}
+
+type discoveryResult struct {
+	SchemaVersion string            `json:"schemaVersion"`
+	Kind          string            `json:"kind"`
+	URL           string            `json:"url"`
+	Version       string            `json:"version,omitempty"`
+	Controller    controllerSummary `json:"controller"`
+	Identity      identitySummary   `json:"identity"`
+	Features      featureSummary    `json:"features"`
+}
+
+type controllerSummary struct {
+	NodeName     string `json:"nodeName,omitempty"`
+	Mode         string `json:"mode,omitempty"`
+	NumExecutors int    `json:"numExecutors"`
+	QuietingDown bool   `json:"quietingDown"`
+	UseCrumbs    bool   `json:"useCrumbs"`
+}
+
+type identitySummary struct {
+	Name          string `json:"name,omitempty"`
+	Authenticated bool   `json:"authenticated"`
+	Anonymous     bool   `json:"anonymous"`
+}
+
+type featureSummary struct {
+	RemoteAPI   bool   `json:"remoteApi"`
+	CrumbIssuer string `json:"crumbIssuer"`
+}
+
+func discover(client *jenkins.Client) (*discoveryResult, error) {
+	var controller controllerSummary
+	response, err := client.GetJSON("api/json?tree=nodeName,mode,numExecutors,quietingDown,useCrumbs", &controller)
+	if err != nil {
+		return nil, fmt.Errorf("discover Jenkins controller: %w", err)
+	}
+	var identity identitySummary
+	if _, err := client.GetJSON("whoAmI/api/json", &identity); err != nil {
+		return nil, fmt.Errorf("discover Jenkins identity: %w", err)
+	}
+	if client.HasCredentials() && (!identity.Authenticated || identity.Anonymous) {
+		return nil, errors.New("configured Jenkins credentials were not accepted; whoAmI returned anonymous")
+	}
+	crumbIssuer := "unknown"
+	var crumb json.RawMessage
+	crumbResponse, crumbErr := client.GetJSON("crumbIssuer/api/json", &crumb)
+	if crumbErr == nil {
+		crumbIssuer = "available"
+	} else if crumbResponse != nil && crumbResponse.StatusCode == http.StatusNotFound {
+		crumbIssuer = "absent"
+	} else if crumbResponse != nil && (crumbResponse.StatusCode == http.StatusForbidden || crumbResponse.StatusCode == http.StatusUnauthorized) {
+		crumbIssuer = "inaccessible"
+	} else {
+		return nil, fmt.Errorf("discover Jenkins crumb issuer: %w", crumbErr)
+	}
+	return &discoveryResult{
+		SchemaVersion: "v1",
+		Kind:          "jenkins.discovery",
+		URL:           client.BaseURL(),
+		Version:       response.Header.Get("X-Jenkins"),
+		Controller:    controller,
+		Identity:      identity,
+		Features: featureSummary{
+			RemoteAPI:   true,
+			CrumbIssuer: crumbIssuer,
+		},
+	}, nil
+}
+
+func printUsage(output io.Writer) {
+	fmt.Fprintln(output, `jops - deterministic Jenkins operations for humans and agents
+
+Usage:
+  jops version
+  jops capabilities
+  jops discover [--url URL] [--user USER] [--token-file FILE]
+  jops api [options] <relative-endpoint>
+
+Authentication:
+  Set JENKINS_URL, JENKINS_USER and JENKINS_TOKEN. The token may instead be
+  read with --token-file. No --token flag is provided to avoid process-list leaks.
+
+Run "jops <command> -h" for command options.`)
+}

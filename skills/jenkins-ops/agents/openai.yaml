@@ -1,0 +1,4 @@
+interface:
+  display_name: "Jenkins Ops"
+  short_description: "通过稳定 API 安全地发现、诊断和操作 Jenkins"
+  default_prompt: "Use $jenkins-ops to inspect this Jenkins instance through its API."

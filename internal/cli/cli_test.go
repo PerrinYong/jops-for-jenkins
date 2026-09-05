@@ -1,0 +1,99 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestCapabilitiesIsValidJSON(t *testing.T) {
+	t.Parallel()
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"capabilities"}, strings.NewReader(""), &stdout, &stderr, "test")
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+	var registry map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &registry); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	if registry["schemaVersion"] != "v1" {
+		t.Fatalf("schemaVersion = %#v", registry["schemaVersion"])
+	}
+}
+
+func TestDiscoverReturnsStableEnvelope(t *testing.T) {
+	t.Setenv("JENKINS_USER", "")
+	t.Setenv("JENKINS_TOKEN", "")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Jenkins", "2.568.3")
+		switch r.URL.Path {
+		case "/api/json":
+			_, _ = w.Write([]byte(`{"nodeName":"built-in","mode":"NORMAL","numExecutors":0,"quietingDown":false,"useCrumbs":true}`))
+		case "/whoAmI/api/json":
+			_, _ = w.Write([]byte(`{"name":"anonymous","authenticated":false,"anonymous":true}`))
+		case "/crumbIssuer/api/json":
+			_, _ = w.Write([]byte(`{"crumbRequestField":"Jenkins-Crumb","crumb":"redacted"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"discover", "--url", server.URL}, strings.NewReader(""), &stdout, &stderr, "test")
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+	var result discoveryResult
+	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Version != "2.568.3" || !result.Features.RemoteAPI || result.Features.CrumbIssuer != "available" {
+		t.Fatalf("unexpected discovery: %+v", result)
+	}
+	if strings.Contains(stdout.String(), "redacted") {
+		t.Fatal("discovery must not expose crumb values")
+	}
+}
+
+func TestAPIRejectsAuthorizationHeader(t *testing.T) {
+	t.Parallel()
+	var stdout, stderr bytes.Buffer
+	code := Run(
+		[]string{"api", "--url", "https://jenkins.example", "--header", "Authorization: secret", "/api/json"},
+		strings.NewReader(""), &stdout, &stderr, "test",
+	)
+	if code != 2 || !strings.Contains(stderr.String(), "cannot be passed") {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+}
+
+func TestDiscoverRejectsCredentialsThatResolveToAnonymous(t *testing.T) {
+	t.Setenv("JENKINS_TOKEN", "invalid")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/json":
+			_, _ = w.Write([]byte(`{}`))
+		case "/whoAmI/api/json":
+			_, _ = w.Write([]byte(`{"name":"anonymous","authenticated":false,"anonymous":true}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	var stdout, stderr bytes.Buffer
+	code := Run(
+		[]string{"discover", "--url", server.URL, "--user", "agent"},
+		strings.NewReader(""), &stdout, &stderr, "test",
+	)
+	if code != 1 || !strings.Contains(stderr.String(), "not accepted") {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+}
