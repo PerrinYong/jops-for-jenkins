@@ -1,8 +1,15 @@
 # Architecture
 
-核心职责是把 Jenkins CI/CD 维护中易出错的重复步骤固化为可验证操作：安装基线、配置与环境、任务和流水线编排、按需执行及修复。Go 标准库承担必要的网络与本地持久化；JCasC/官方 CLI/已有部署工具承担既有配置能力，Jenkins 保留调度和插件语义的所有权。CLI 不嵌入 LLM，不运行后台监控服务。
+核心职责是把 Jenkins CI/CD 维护中易出错的重复步骤固化为可验证操作：安装基线、配置与环境、任务和流水线编排、按需执行及修复。Go 标准库承担必要的网络与本地持久化；JCasC、Jenkinsfile、官方 CLI 和已有部署工具承担既有配置能力，Jenkins 保留调度和插件语义的所有权。工具不嵌入 LLM，不运行后台监控服务。
 
-Skill 提供操作路由和经测试的配置模板；`job render` 只把 Jenkinsfile 转成 sandboxed inline Job XML，`job render-scm` 只生成受限的单分支 GitSCM Pipeline XML，二者都不重做 Groovy 编译器、SCM provider 或 Job DSL。`connection inspect` 只计算 Go HTTP transport 的代理选择，不访问网络。`run watch` 只在维护者需要同步确认本次执行时使用。
+## 一个系统，四类内容
+
+- 根 `SKILL.md` 是唯一能力入口，根据安装、配置、编排、执行或修复场景定位知识与工具。
+- `docs/` 是唯一知识源；README 只导航，不复制完整操作手册。
+- `tools/jops/` 包含一个可从源码运行的确定性工具。其 `cli` 只处理输入输出，`jenkins` 只处理 Jenkins 协议与维护状态，二者属于同一工具而非两个产品。
+- `examples/` 是输入模板，`tests/` 是契约与验证证据；它们不作为另一套可分发 Skill。
+
+`job render` 只把 Jenkinsfile 转成 sandboxed inline Job XML，`job render-scm` 只生成受限的单分支 GitSCM Pipeline XML，二者都不重做 Groovy 编译器、SCM provider 或 Job DSL。`connection inspect` 只计算 Go HTTP transport 的代理选择，不访问网络。`run watch` 只在维护者需要同步确认本次执行时使用。
 
 ## 边界
 
@@ -34,4 +41,4 @@ SCM renderer 只表达新建 Pipeline 所需的 repository URL、Jenkins credent
 
 jk 提供日常管理与 keychain；JJB 可产出 XML 后输入 plan；JCasC 原生 schema/check 作为实验入口，尚无 JCasC 事务/plan/reload 引擎。内部 endpoint 即使广泛使用也按插件版本相关接口记录，不宣称为长期稳定 API。
 
-schemas/workflows.schema.json 描述 ticket、event、log、plan、receipt 和 evidence；capabilities/registry.json 只登记有实现的命令。Skill 按需加载 references，不复制整套 CLI 参数说明。
+`tests/contracts/workflows.schema.json` 描述 ticket、event、log、plan、receipt 和 evidence。能力由根 `SKILL.md` 按情景路由，并由命令帮助给出具体参数；不再维护容易漂移的第二份 capability registry，也不提供打包脚本。

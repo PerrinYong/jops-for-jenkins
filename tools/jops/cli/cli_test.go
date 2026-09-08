@@ -11,19 +11,17 @@ import (
 	"testing"
 )
 
-func TestCapabilitiesIsValidJSON(t *testing.T) {
+func TestHelpRoutesToImplementedCommandGroups(t *testing.T) {
 	t.Parallel()
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"capabilities"}, strings.NewReader(""), &stdout, &stderr, "test")
+	code := Run([]string{"help"}, strings.NewReader(""), &stdout, &stderr, "test")
 	if code != 0 {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
 	}
-	var registry map[string]any
-	if err := json.Unmarshal(stdout.Bytes(), &registry); err != nil {
-		t.Fatalf("invalid JSON: %v", err)
-	}
-	if registry["schemaVersion"] != "v1" {
-		t.Fatalf("schemaVersion = %#v", registry["schemaVersion"])
+	for _, command := range []string{"discover", "connection inspect", "api", "run trigger|watch|inspect|log|diagnose", "job render|render-scm|plan|apply|inspect|export|verify", "node list|inspect", "queue list", "plugin inventory", "jcasc schema|check"} {
+		if !strings.Contains(stdout.String(), command) {
+			t.Fatalf("help omitted %q", command)
+		}
 	}
 }
 

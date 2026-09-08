@@ -15,7 +15,7 @@ JenkinsHarness 当前最值得做的不是继续扩充命令面，而是先把�
 ## 范围与方法
 
 - 观察日期：2026-09-05。
-- 本地事实来自当前工作树的 `README.md`、架构/路线文档、CLI 与 Jenkins client 实现、`skills/jenkins-ops/SKILL.md`，以及私有项目构想笔记。
+- 本地事实来自调研当时工作树的 `README.md`、架构/路线文档、CLI、Jenkins client 和旧 Skill 包，以及私有项目构想笔记。旧路径已在后续架构收敛中移除，当前入口为仓库根 `SKILL.md`。
 - 外部事实优先使用 Jenkins 官方文档、插件站、上游仓库、release、issue/PR 和 Jenkins 社区原帖。
 - 版本号、commit 和安装率是观察日快照，不应当作永久事实。
 - 私有笔记中的市场、版本和竞争判断只作为待验证假设，不作为证据。
@@ -28,11 +28,11 @@ JenkinsHarness 当前最值得做的不是继续扩充命令面，而是先把�
 
 ## 调研开始时的实现基线
 
-主任务后续已在独立 Jenkins 2.568.3 / Temurin 21 / Windows 环境验收配置和构建闭环；最终支持范围以仓库 README、capabilities 和测试记录为准。以下描述保留调研开始时的快照，不代表当前开发结束后的代码。
+主任务后续已在独立 Jenkins 2.568.3 / Temurin 21 / Windows 环境验收配置和构建闭环；最终支持范围以仓库根 `SKILL.md`、README、命令帮助和测试记录为准。以下描述保留调研开始时的快照，不代表当前代码结构。
 
 以下是当前仓库可验证的实现范围，而不是路线图中的计划能力：
 
-- `jops capabilities`：输出 capability registry。
+- `jops capabilities`：调研时曾输出 capability registry；后续改由根 `SKILL.md` 和命令帮助维护唯一能力入口。
 - `jops discover`：发现 Jenkins 实例信息。
 - `jops api`：调用相对 Jenkins API 路径。
 - 通用 HTTP client 与基础 JSON/文本输出。
@@ -56,7 +56,7 @@ JenkinsHarness 当前最值得做的不是继续扩充命令面，而是先把�
 | JCasC | 插件 [2121.v86fe99d4b_b_a_b_](https://plugins.jenkins.io/configuration-as-code/)，2026-08-30，要求 Jenkins 2.541.1，插件站显示安装于 14.5% controller；release commit `86fe99d4bbab596883e25f5558507231a2e7c760` | 是配置闭环的首选上游。原生 `items` 和 reload/validate/export 能力意味着应先做适配器与编排，不应自造配置系统 |
 | Jenkins Job Builder | [6.5.0](https://pypi.org/project/jenkins-job-builder/6.5.0/)，2026-05-23；tag commit `69287fa168a23565fb15b7f10a7f0c660ddd82bf`；观察时 `master` 为 `b77652aebc9077275b610a331079ad41cca24df0` | 活跃但定位是 Job 定义编译器。先验证 native JCasC items、Job DSL 和 `config.xml` 的缺口，再决定是否增加 JJB provider |
 | Jenkins MCP Server plugin | [0.203.v12a_6f2a_01d72](https://plugins.jenkins.io/mcp-server/)，2026-09-03，要求 Jenkins 2.541.3；插件站显示安装率 0.012%；release/main commit `12a6f2a01d726bb1a46adb7cc96c6dc72f817d24` | 官方插件已经承担 MCP 协议层。低安装率不能证明“没有需求”，但不足以支持 JenkinsHarness 立即投入 MCP adapter |
-| Codex Agent skills | [官方 Skills 文档](https://learn.chatgpt.com/docs/build-skills) 将 skill 定义为指令、资源和可选脚本的可复用包，并采用渐进披露；可复用分发优先考虑 plugin | `skills/jenkins-ops` 应是经过 CLI/schema 测试的薄契约，不应成为第二套隐式业务逻辑 |
+| Codex Agent skills | [官方 Skills 文档](https://learn.chatgpt.com/docs/build-skills) 将 skill 定义为指令、资源和可选脚本的可复用包，并采用渐进披露；可复用分发优先考虑 plugin | 当时建议薄 Skill 包；当前按项目定位收敛为仓库根唯一 `SKILL.md`，不再单独打包 |
 
 补充事实：JCasC 当前支持原生 `items`，并提供 `actionOnUndeclaredItems` 策略，见[官方 jobs demo](https://github.com/jenkinsci/configuration-as-code-plugin/blob/master/demos/jobs/README.md)。因此，“JCasC 只管理全局配置、JJB 必须是近期前三优先级”的旧假设已经不稳固。
 
@@ -91,7 +91,7 @@ JenkinsHarness 当前最值得做的不是继续扩充命令面，而是先把�
 - 严格的 status/content-type/body-limit contract。
 - 重试分类和幂等策略；默认不重试未知副作用写操作。
 - header allowlist/redaction，不把 session、token 或内部代理信息写入输出。
-- JSON schema、capability registry 和 skill 同步测试。
+- JSON schema、当时的 capability registry 和 Skill 同步测试；当前 registry 已移除，输出 schema 与行为测试继续保留。
 
 **验收门槛**：
 
@@ -99,7 +99,7 @@ JenkinsHarness 当前最值得做的不是继续扩充命令面，而是先把�
 - 非 2xx 不生成成功对象；超限结果显式标记，进程内存不随响应无限增长。
 - 对 unsafe method 的 retry/crumb 行为有测试证明不会无条件二次写入。
 - Secret 不进入参数、模型可见日志或 diff；恢复用原始 XML 快照可能包含敏感配置，必须私密保存、不能发给模型或公开。
-- Go 改动通过 `gofmt`、`go test ./...`、`go vet ./...`、`go build ./cmd/jops`。
+- Go 改动通过当时路径的 `gofmt`、`go test ./...`、`go vet ./...` 和 build；当前源码入口为 `./tools/jops`。
 
 ### 2. 可恢复 watcher 与有界 failure bundle
 

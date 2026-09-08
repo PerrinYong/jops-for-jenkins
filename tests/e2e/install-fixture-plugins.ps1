@@ -4,8 +4,8 @@ param(
     [ValidateSet('repository','archive')][string]$Source = 'repository'
 )
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path $PSScriptRoot -Parent
-$lock = Get-Content -LiteralPath (Join-Path $repo 'tests/e2e/plugins.lock.json') -Raw | ConvertFrom-Json
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$lock = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'plugins.lock.json') -Raw | ConvertFrom-Json
 if ($lock.core -ne $Version -or $lock.schemaVersion -ne 1 -or $lock.plugins.Count -eq 0) { throw 'Fixture plugin lock does not match Core' }
 $destinationPath = [IO.Path]::GetFullPath($Destination)
 $fixtureRoot = [IO.Path]::GetFullPath((Join-Path $repo '.local')) + [IO.Path]::DirectorySeparatorChar

@@ -1,6 +1,6 @@
 param([string]$Version = '2.568.3', [switch]$WithPlugins)
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path $PSScriptRoot -Parent
+$repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $cache = Join-Path $repo '.local/runtime'
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
 $jre = Get-ChildItem -Path $cache -Directory -Filter 'jdk-21*' | Select-Object -First 1
@@ -21,7 +21,7 @@ if ((Get-FileHash -LiteralPath $war -Algorithm SHA256).Hash.ToLower() -ne $expec
 $runPath = Join-Path $repo ('.local/e2e-' + [guid]::NewGuid().ToString('N'))
 $initPath = Join-Path $runPath 'init.groovy.d'
 New-Item -ItemType Directory -Path $initPath | Out-Null
-Copy-Item -LiteralPath (Join-Path $repo 'tests/e2e/init.groovy') -Destination $initPath
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'init.groovy') -Destination $initPath
 if ($WithPlugins) {
     & (Join-Path $PSScriptRoot 'install-fixture-plugins.ps1') -Destination (Join-Path $runPath 'plugins') -Version $Version
 }
@@ -43,7 +43,7 @@ $env:CASC_JENKINS_CONFIG = $null
 $env:JOPS_E2E_REQUIRE_PLUGINS = if ($WithPlugins) { 'true' } else { $null }
 $java = Join-Path $jre.FullName 'bin/java.exe'
 if ($WithPlugins) {
-    $env:CASC_JENKINS_CONFIG = Join-Path $repo 'skills/jenkins-ops/assets/controller-node.yaml'
+    $env:CASC_JENKINS_CONFIG = Join-Path $repo 'examples/controller-node.yaml'
     $env:BUILD_NODE_NAME = 'harness-worker'
     $env:BUILD_NODE_ROOT = Join-Path $runPath 'agent-work'
     $env:BUILD_NODE_LABELS = 'harness-worker windows'

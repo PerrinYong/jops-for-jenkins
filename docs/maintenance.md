@@ -26,11 +26,11 @@
 5. 升级前对照 [LTS 升级说明](https://www.jenkins.io/doc/upgrade-guide/)，在隔离实例加载配置并运行代表性 Pipeline。固定版本便于复现，不意味着永远不做安全更新。
 6. 经确认发布部署变更后，执行 `jops discover`、`plugin inventory` 和一次明确无发布副作用的烟测。
 
-仓库 `scripts/test-real-jenkins.ps1 -WithPlugins` 是此流程的隔离验收驱动，不是生产服务安装器；其插件 lock 只代表测试组合，不是每个用户都应该安装的插件清单。
+仓库 `tests/e2e/test-real-jenkins.ps1 -WithPlugins` 是此流程的隔离验收驱动，不是生产服务安装器；其插件 lock 只代表测试组合，不是每个用户都应该安装的插件清单。
 
 ## 节点创建、连接与环境配置
 
-参考 [assets/controller-node.yaml](../assets/controller-node.yaml)。它只覆盖 Controller executor、全局变量和一个 inbound Node，**不设置身份和授权**，不能直接作为完整新实例配置使用。
+参考 [controller-node.yaml](../examples/controller-node.yaml)。它只覆盖 Controller executor、全局变量和一个 inbound Node，**不设置身份和授权**，不能直接作为完整新实例配置使用。
 
 在 Controller 的部署环境/Secret Source 中提供 `CI_SITE`、`BUILD_NODE_NAME`、`BUILD_NODE_ROOT`、`BUILD_NODE_LABELS`、`BUILD_JAVA_HOME`。其中 Node 路径必须属于目标 Node 主机，不是 Controller 主机；模板中的 JAVA_HOME 只引用已安装的 Java，不负责安装 Java。
 
@@ -89,11 +89,11 @@ jops job plan --create --file desired.xml --out plan.json team/build
 
 更新既有 Job：导出私密 XML，保留未知插件字段，修改副本后 `job plan` → 确认 → `job apply --snapshot` → 回读验证。不要用新建模板覆盖已有 SCM、triggers、properties 等设置。
 
-[assets/maintenance.Jenkinsfile](../assets/maintenance.Jenkinsfile) 是可改造的烟测：指定 Node、检查选定的全局/节点环境、设置 Job 级 `withEnv`、运行 Java、产出 JUnit 和 artifact。改成真实标签和项目测试命令；它不执行源码 checkout、工具安装、签名或部署。首次验收可在副本中把 `failCheck` 改为 true，确认故障证据链，再修回 false。
+[maintenance.Jenkinsfile](../examples/maintenance.Jenkinsfile) 是可改造的烟测：指定 Node、检查选定的全局/节点环境、设置 Job 级 `withEnv`、运行 Java、产出 JUnit 和 artifact。改成真实标签和项目测试命令；它不执行源码 checkout、工具安装、签名或部署。首次验收可在副本中把 `failCheck` 改为 true，确认故障证据链，再修回 false。
 
 ## 任务编排
 
-参考 [assets/orchestrate.Jenkinsfile](../assets/orchestrate.Jenkinsfile)：并行检查通过后再打包，`propagate: true` 传播失败，用总超时约束。先核实 `pipeline-build-step` 及各下游 Job 的参数和副作用。
+参考 [orchestrate.Jenkinsfile](../examples/orchestrate.Jenkinsfile)：并行检查通过后再打包，`propagate: true` 传播失败，用总超时约束。先核实 `pipeline-build-step` 及各下游 Job 的参数和副作用。
 
 两个检查和打包必须针对同一份不可变源码 revision 或同一组已验证产物。不要分别 checkout 会移动的分支头却声称“检查的就是发布的版本”；按项目实际参数传递 commit SHA/artifact identity，模板不假设下游已经支持某个参数名。检查只接受 SUCCESS，UNSTABLE 不能当通过。
 

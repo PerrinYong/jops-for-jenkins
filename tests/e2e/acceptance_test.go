@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/PerrinYong/jenkins-harness/internal/jenkins"
+	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
 )
 
 func TestRealJenkinsWorkflow(t *testing.T) {
 	address := os.Getenv("JOPS_E2E_URL")
 	if address == "" {
-		t.Skip("run scripts/test-real-jenkins.ps1 or provide an isolated loopback fixture")
+		t.Skip("run tests/e2e/test-real-jenkins.ps1 or provide an isolated loopback fixture")
 	}
 	u, err := url.Parse(address)
 	if err != nil || u.Hostname() != "127.0.0.1" {

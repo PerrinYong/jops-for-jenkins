@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/PerrinYong/jenkins-harness/internal/cli"
-	"github.com/PerrinYong/jenkins-harness/internal/jenkins"
+	"github.com/PerrinYong/jenkins-harness/tools/jops/cli"
+	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
 )
 
 func TestRealPipelineAndJCasC(t *testing.T) {
@@ -200,7 +200,7 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	}
 	name := fmt.Sprintf("pipeline-acceptance-%d", time.Now().UnixNano())
 	file := filepath.Join(t.TempDir(), "pipeline.xml")
-	script, err := os.ReadFile("../../skills/jenkins-ops/assets/maintenance.Jenkinsfile")
+	script, err := os.ReadFile("../../examples/maintenance.Jenkinsfile")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	// Exercise the orchestration asset with three calls to our safe smoke Job.
 	// Logical Windows/macOS branches use the same Windows fixture here: this
 	// verifies orchestration/executor behavior, NOT actual macOS compatibility.
-	orchestration, err := os.ReadFile("../../skills/jenkins-ops/assets/orchestrate.Jenkinsfile")
+	orchestration, err := os.ReadFile("../../examples/orchestrate.Jenkinsfile")
 	if err != nil {
 		t.Fatal(err)
 	}

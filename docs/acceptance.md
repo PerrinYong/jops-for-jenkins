@@ -16,12 +16,12 @@ Windows x64、Temurin JRE 21.0.12.1、Jenkins LTS 2.568.3、`/jenkins/` 子路�
 本机证据：`.local/e2e-9030f02a0aad495e98a67a39b5988465/contracts.jsonl`。目录还含原始配置和测试身份，不应提交或公开整目录。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-real-jenkins.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.ps1
 # 可选插件组合测试，联网下载并核验官方插件及其依赖。
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-real-jenkins.ps1 -WithPlugins
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.ps1 -WithPlugins
 # 开发验证依赖，不是 jops 运行时依赖。
 python -m pip install jsonschema==4.26.0
-python scripts/validate-contracts.py <本次证据目录>/contracts.jsonl
+python tests/validate_contracts.py <本次证据目录>/contracts.jsonl
 ```
 
 ## 按需维护闭环：真实插件组合
@@ -30,8 +30,8 @@ python scripts/validate-contracts.py <本次证据目录>/contracts.jsonl
 
 - 官方 Plugin Installation Manager 2.15.0 解析兼容依赖，62 个插件的版本、GAV 和 SHA256 固定于 `tests/e2e/plugins.lock.json`，其中包含 SCM renderer 验收所需的 Git/Git Client 及其依赖。不重复实现依赖求解器。
 - 下载采用官方 Jenkins artifact repository，保留 archive 源选项，支持受保护的代理环境、已验证缓存和断点续传；完整文件 SHA256 不匹配时绝不安装。此前 archive 限速导致的反复超时已不再阻塞本次验收。
-- 直接使用 Skill 的 `controller-node.yaml`：Controller executors=0，JCasC 创建独立 Windows inbound Node，WebSocket 接入；Node Secret 从文件读取，不出现在进程参数。
-- 直接使用 Skill 的 `maintenance.Jenkinsfile`：实际 Node 上验证全局 `CI_SITE`、节点 `JAVA_HOME`/`TOOLCHAIN_CHANNEL`、Job `withEnv`，运行 Java，生成 JUnit 和 artifact。
+- 直接使用 `examples/controller-node.yaml`：Controller executors=0，JCasC 创建独立 Windows inbound Node，WebSocket 接入；Node Secret 从文件读取，不出现在进程参数。
+- 直接使用 `examples/maintenance.Jenkinsfile`：实际 Node 上验证全局 `CI_SITE`、节点 `JAVA_HOME`/`TOOLCHAIN_CHANNEL`、Job `withEnv`，运行 Java，生成 JUnit 和 artifact。
 - 实际创建 inline Pipeline 和 Pipeline-from-SCM Job；真实 Jenkins 保留 GitSCM、Jenkinsfile 路径和递归子模块配置。inline Pipeline 执行成功；修改源码制造受控 FAILURE；收集测试/日志/stage 证据；通过 plan/apply 修改修复后重新执行 SUCCESS。SCM Job 使用不可访问的保留示例域名，仅验证配置契约，不执行外部 checkout。
 - 使用 `orchestrate.Jenkinsfile` 在仅一个 worker executor 的情况下编排两个检查再打包，上游不占用 executor 等待下游。逻辑 windows/macos 分支都调用 Windows fixture Job，**不代表已经验证 macOS**。
 - 实际 CLI 验证 discover、Node 查询、插件清单、JCasC schema/check；合法 YAML 返回成功，非法 YAML 返回退出码 1 和 JSON diagnostics；check 没有应用目标 systemMessage。
@@ -40,7 +40,7 @@ JCasC 接口仍标注 experimental：只验证上述版本和配置，没有实�
 
 ## 协议与 CLI 回归
 
-`go test ./...`、`go vet ./...`、`go build ./cmd/jops` 已通过，修改的 Go 文件已执行 `gofmt`。重点覆盖：
+`go test ./...`、`go vet ./...`、`go build -o .local/build/jops ./tools/jops` 已通过，修改的 Go 文件已执行 `gofmt`。重点覆盖：
 
 - Queue 404 后按 queueId 找到正确 build，不能误选较新的另一次构建。
 - 395 MiB **虚拟**日志的末尾错误、有界读取和截断游标；不冒称真实 395 MiB Jenkins 压测。
@@ -49,13 +49,13 @@ JCasC 接口仍标注 experimental：只验证上述版本和配置，没有实�
 - 触发前输出文件不可创建时不发请求；checkpoint 断行恢复；失败结果退出码 3；监听超时不取消服务器构建。
 - config.xml 漂移、原始快照、写后差异和不支持的 XML 输入。
 
-20 个 capability 的 registry 以及 workflow schema 通过 Draft 2020-12 校验。新增测试覆盖离线 Jenkinsfile render 的源码保真/sandbox/拒绝覆盖、int64 身份保真，以及 Build 查询失败前持久化已恢复的关联。CI 配置覆盖三平台 Go 验证、Linux race 和 Windows Core/插件组合；本机没有执行远端 CI，也没有声称本机运行了 race 检查。
+历史版本的 capability registry 与 workflow schema 曾通过 Draft 2020-12 校验；当前由根 `SKILL.md` 和命令帮助描述能力，不再维护重复 registry。workflow schema 继续校验机器输出。测试覆盖离线 Jenkinsfile render 的源码保真/sandbox/拒绝覆盖、int64 身份保真，以及 Build 查询失败前持久化已恢复的关联。CI 配置覆盖三平台 Go 验证、Linux race 和 Windows Core/插件组合；本机没有执行远端 CI，也没有声称本机运行了 race 检查。
 
-Skill 通过结构校验，并由独立 Agent 在“追加 Windows Node、配置 JDK、创建/编排任务、分析既有失败”的只读场景中使用。检查促使手册明确保留现有 Node/TCP 配置、固定同一源码 revision、UNSTABLE 不等于通过。这不是实际用户效率试验。
+历史 Skill 包曾通过结构校验，并由独立 Agent 在“追加 Windows Node、配置 JDK、创建/编排任务、分析既有失败”的只读场景中使用。检查促使手册明确保留现有 Node/TCP 配置、固定同一源码 revision、UNSTABLE 不等于通过。这不是实际用户效率试验。当前改为仓库根部唯一的 `SKILL.md`。
 
-## 打包与剩余门槛
+## 架构收敛与剩余门槛
 
-`scripts/build-packages.ps1 -Version <新标签>` 生成 Windows amd64、Linux amd64、macOS arm64 的二进制、Skill、文档、schema 和 ZIP SHA256。已完成三目标交叉编译；Linux/macOS 二进制未在对应系统实际运行。脚本拒绝覆盖已有标签目录。
+当前从仓库源码运行工具，不再维护跨平台二进制、Skill ZIP 或打包脚本。历史三目标交叉编译只证明编译可行，不能作为 Linux/macOS 运行验证。
 
 未验证：真实 Multibranch、Linux/macOS 节点、企业 SSO 和代理组合、生产并发写入、Controller 重启、真实用户定位耗时。SHA 检查不是服务端原子锁，快照恢复不是事务回滚，脱敏不保证识别任意插件产生的 Secret。
 
@@ -69,4 +69,19 @@ Skill 通过结构校验，并由独立 Agent 在“追加 Windows Node、配置
 - `job render-scm` 生成 Pipeline-from-SCM GitSCM XML，覆盖 Jenkins credential ID、branch、Jenkinsfile 路径、递归子模块和父仓库凭据复用；
 - 静态 Windows/macOS 节点、Remote root、executor 隔离、Agent Java、服务身份环境、GitSCM、产物所有权、发布部分成功和跨运行时 URI 签名的实践手册。
 
-能力注册表现为 22 项。已执行本地 Go 单元/CLI 测试；它们验证离线代理检查、直连 transport、SCM XML 结构、字段约束、敏感 URL 拒绝和文件不覆盖。新增 SCM 配置已通过上述 `-WithPlugins` 隔离真实 Jenkins 验收。生产过程证明这些问题与决策真实存在，但不等于新 `jops` 命令已经对原生产 Controller 执行；此次没有接触生产地址、凭据或配置，也没有将任何具体项目、仓库、节点路径和构建实现写入仓库。
+当时能力注册表表现为 22 项。已执行本地 Go 单元/CLI 测试；它们验证离线代理检查、直连 transport、SCM XML 结构、字段约束、敏感 URL 拒绝和文件不覆盖。新增 SCM 配置已通过上述 `-WithPlugins` 隔离真实 Jenkins 验收。生产过程证明这些问题与决策真实存在，但不等于新 `jops` 命令已经对原生产 Controller 执行；此次没有接触生产地址、凭据或配置，也没有将任何具体项目、仓库、节点路径和构建实现写入仓库。
+
+## 单一能力系统重构 · 2026-09-08
+
+目录按用途收敛为根 `SKILL.md`、`docs/`、`tools/`、`examples/` 和 `tests/`。移除旧的 Skill 分发包、独立 capability registry、打包脚本以及 `cmd/internal` 顶层产品结构；`jops` 行为代码归入 `tools/jops/`，通过 `go run ./tools/jops` 直接使用源码。
+
+重构后重新验证：
+
+- `gofmt -w ./tools/jops`、`go test ./...`、`go vet ./...`、`go build -o .local/build/jops ./tools/jops` 通过；
+- `go run ./tools/jops help` 与离线 `connection inspect` 通过；
+- Core 隔离验收 21.966 秒，通过配置、漂移、恢复、Queue/Build、SUCCESS/FAILURE 和诊断闭环；
+- 62 插件验收 80.671 秒，通过 JCasC、独立 Windows Agent、inline/SCM Pipeline、失败修复、JUnit/artifacts/stages 和单 executor 编排；
+- 两次验收产生的 3 个 JSONL 文件共 516 条记录，通过 Draft 2020-12 workflow schema；
+- 当前 Markdown 相对链接、PowerShell fixture 语法和 Git diff whitespace 检查通过。
+
+此次是结构收敛和路径迁移，没有扩大功能支持范围；真实私有 SCM checkout、Linux/macOS Agent、企业 SSO 和生产负载仍未验证。

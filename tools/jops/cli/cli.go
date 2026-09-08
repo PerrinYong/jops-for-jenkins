@@ -11,8 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/PerrinYong/jenkins-harness/capabilities"
-	"github.com/PerrinYong/jenkins-harness/internal/jenkins"
+	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
 )
 
 type connectionFlags struct {
@@ -45,10 +44,6 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, version strin
 		return 0
 	case "version", "--version":
 		fmt.Fprintf(stdout, "jops %s\n", version)
-		return 0
-	case "capabilities":
-		_, _ = stdout.Write(capabilities.Registry())
-		_, _ = fmt.Fprintln(stdout)
 		return 0
 	case "discover":
 		return runDiscover(args[1:], stdout, stderr)
@@ -413,7 +408,6 @@ func printUsage(output io.Writer) {
 
 Usage:
   jops version
-  jops capabilities
   jops discover [--url URL] [--user USER] [--token-file FILE]
   jops connection inspect [--url URL] [--no-proxy]
   jops api [options] <relative-endpoint>
