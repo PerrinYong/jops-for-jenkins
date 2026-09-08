@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -27,6 +28,7 @@ type Options struct {
 	HTTPClient *http.Client
 	CAFile     string
 	Retries    int
+	NoProxy    bool
 }
 
 type Client struct {
@@ -59,6 +61,18 @@ type HTTPError struct {
 	Status     string
 	Location   string
 	Body       string
+}
+
+type ConnectionRoute struct {
+	SchemaVersion string `json:"schemaVersion"`
+	Kind          string `json:"kind"`
+	Target        string `json:"target"`
+	Host          string `json:"host"`
+	Loopback      bool   `json:"loopback"`
+	PrivateIP     bool   `json:"privateIp"`
+	Mode          string `json:"mode"`
+	Proxy         string `json:"proxy,omitempty"`
+	Warning       string `json:"warning,omitempty"`
 }
 
 func (e *HTTPError) Error() string {
@@ -117,20 +131,33 @@ func New(options Options) (*Client, error) {
 	httpClient.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
 		return http.ErrUseLastResponse
 	}
-	if options.CAFile != "" {
-		pem, err := os.ReadFile(options.CAFile)
-		if err != nil {
-			return nil, errors.New("cannot read CA file")
+	if options.CAFile != "" || options.NoProxy {
+		baseTransport := httpClient.Transport
+		if baseTransport == nil {
+			baseTransport = http.DefaultTransport
 		}
-		pool, err := x509.SystemCertPool()
-		if err != nil {
-			pool = x509.NewCertPool()
+		configuredTransport, ok := baseTransport.(*http.Transport)
+		if !ok {
+			return nil, errors.New("custom CA or no-proxy requires an HTTP transport that can be cloned")
 		}
-		if !pool.AppendCertsFromPEM(pem) {
-			return nil, errors.New("CA file contains no certificates")
+		transport := configuredTransport.Clone()
+		if options.CAFile != "" {
+			pem, err := os.ReadFile(options.CAFile)
+			if err != nil {
+				return nil, errors.New("cannot read CA file")
+			}
+			pool, poolErr := x509.SystemCertPool()
+			if poolErr != nil {
+				pool = x509.NewCertPool()
+			}
+			if !pool.AppendCertsFromPEM(pem) {
+				return nil, errors.New("CA file contains no certificates")
+			}
+			transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
 		}
-		transport := http.DefaultTransport.(*http.Transport).Clone()
-		transport.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+		if options.NoProxy {
+			transport.Proxy = nil
+		}
 		httpClient.Transport = transport
 	}
 
@@ -141,6 +168,48 @@ func New(options Options) (*Client, error) {
 		http:     httpClient,
 		retries:  options.Retries,
 	}, nil
+}
+
+// InspectConnectionRoute reports whether Go's HTTP transport would use a
+// proxy for the configured Jenkins URL. It never opens a network connection
+// and never includes proxy userinfo in the result.
+func InspectConnectionRoute(rawURL string, noProxy bool) (*ConnectionRoute, error) {
+	return inspectConnectionRoute(rawURL, noProxy, http.ProxyFromEnvironment)
+}
+
+func inspectConnectionRoute(rawURL string, noProxy bool, proxyForRequest func(*http.Request) (*url.URL, error)) (*ConnectionRoute, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return nil, errors.New("invalid Jenkins URL")
+	}
+	ip := net.ParseIP(u.Hostname())
+	loopback := strings.EqualFold(u.Hostname(), "localhost") || (ip != nil && ip.IsLoopback())
+	privateIP := ip != nil && ip.IsPrivate()
+	result := &ConnectionRoute{
+		SchemaVersion: "v1",
+		Kind:          "jenkins.connection.route",
+		Target:        u.Scheme + "://" + u.Host + u.EscapedPath(),
+		Host:          u.Hostname(),
+		Loopback:      loopback,
+		PrivateIP:     privateIP,
+		Mode:          "direct",
+	}
+	if noProxy {
+		return result, nil
+	}
+	proxyURL, err := proxyForRequest(&http.Request{URL: u})
+	if err != nil {
+		return nil, errors.New("invalid HTTP proxy environment")
+	}
+	if proxyURL == nil {
+		return result, nil
+	}
+	result.Mode = "proxy"
+	result.Proxy = proxyURL.Scheme + "://" + proxyURL.Host
+	if loopback || privateIP {
+		result.Warning = "proxy-selected-for-local-target; verify NO_PROXY or retry with --no-proxy"
+	}
+	return result, nil
 }
 
 func (c *Client) BaseURL() string {

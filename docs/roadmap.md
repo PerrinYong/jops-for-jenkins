@@ -18,13 +18,16 @@
 - 按服务端偏移读取有界日志尾部，诊断包标注证据可用性。
 - Job XML plan/apply/verify、新建、更新、快照恢复与归一化差异报告。
 - 本地 Jenkinsfile → sandboxed inline Pipeline XML 的 `job render`。
+- 受限 GitSCM Pipeline XML 的 `job render-scm`，含 credential ID、branch、Jenkinsfile 路径和递归子模块选项。
+- 私网 Controller 的离线代理路由检查，以及所有 HTTP 工作流可显式 `--no-proxy`。
 - 可复用的 Controller/Node JCasC、节点环境验证 Pipeline 和下游任务编排示例。
+- 从真实多平台迁移中提炼的静态节点、服务身份环境、GitSCM、发布副作用、产物归属和部分失败处置基线。
 - 节点/队列/插件只读查询、实验性 JCasC schema/check。
 - Windows 上真实 Jenkins LTS 验收驱动；协议与 CLI 回归测试。
 
 ## 正式发布的验收缺口
 
-- 真实 Multibranch SCM 索引/分支删除等生命周期验证。Pipeline、JCasC、独立 Windows Node 和任务编排已完成首轮真机验收；详见交付记录。
+- 真实 Multibranch SCM 索引/分支删除等生命周期验证。inline/SCM Pipeline、JCasC、独立 Windows Node 和任务编排已完成隔离真机验收；详见交付记录。
 - 三平台二进制与真实 Linux/macOS 节点验证；不要把交叉编译当成运行验证。
 - 企业代理、私有 CA、权限变化、Controller 重启和构建被删除的试点。
 - 至少 3 个独立用户试用，测量安装到首个有效构建的时间、节点接入与环境变更耗时、流水线修复成功率和人工定位时间。

@@ -26,13 +26,13 @@ python scripts/validate-contracts.py <本次证据目录>/contracts.jsonl
 
 ## 按需维护闭环：真实插件组合
 
-在 `.local/e2e-031d7a0ea5f24920a42b08647df59b61` 完成验收，Go E2E 总耗时 80.569 秒（不含下载/启动），其中维护用例 60.40 秒。两个 JSONL 文件共 410 条记录通过 workflow schema 校验。
+最新一次在 `.local/e2e-c3fa8865c3704fb7981b8165b117e8cf` 完成验收，Go E2E 总耗时 78.140 秒（不含下载/启动），其中维护用例 60.17 秒；两个 JSONL 文件共 375 条记录通过 workflow schema 校验。
 
-- 官方 Plugin Installation Manager 2.15.0 解析兼容依赖，53 个插件的版本、GAV 和 SHA256 固定于 `tests/e2e/plugins.lock.json`。不重复实现依赖求解器。
+- 官方 Plugin Installation Manager 2.15.0 解析兼容依赖，62 个插件的版本、GAV 和 SHA256 固定于 `tests/e2e/plugins.lock.json`，其中包含 SCM renderer 验收所需的 Git/Git Client 及其依赖。不重复实现依赖求解器。
 - 下载采用官方 Jenkins artifact repository，保留 archive 源选项，支持受保护的代理环境、已验证缓存和断点续传；完整文件 SHA256 不匹配时绝不安装。此前 archive 限速导致的反复超时已不再阻塞本次验收。
 - 直接使用 Skill 的 `controller-node.yaml`：Controller executors=0，JCasC 创建独立 Windows inbound Node，WebSocket 接入；Node Secret 从文件读取，不出现在进程参数。
 - 直接使用 Skill 的 `maintenance.Jenkinsfile`：实际 Node 上验证全局 `CI_SITE`、节点 `JAVA_HOME`/`TOOLCHAIN_CHANNEL`、Job `withEnv`，运行 Java，生成 JUnit 和 artifact。
-- 实际创建 Pipeline，执行成功；修改源码制造受控 FAILURE；收集测试/日志/stage 证据；通过 plan/apply 修改修复后重新执行 SUCCESS。
+- 实际创建 inline Pipeline 和 Pipeline-from-SCM Job；真实 Jenkins 保留 GitSCM、Jenkinsfile 路径和递归子模块配置。inline Pipeline 执行成功；修改源码制造受控 FAILURE；收集测试/日志/stage 证据；通过 plan/apply 修改修复后重新执行 SUCCESS。SCM Job 使用不可访问的保留示例域名，仅验证配置契约，不执行外部 checkout。
 - 使用 `orchestrate.Jenkinsfile` 在仅一个 worker executor 的情况下编排两个检查再打包，上游不占用 executor 等待下游。逻辑 windows/macos 分支都调用 Windows fixture Job，**不代表已经验证 macOS**。
 - 实际 CLI 验证 discover、Node 查询、插件清单、JCasC schema/check；合法 YAML 返回成功，非法 YAML 返回退出码 1 和 JSON diagnostics；check 没有应用目标 systemMessage。
 
@@ -60,3 +60,13 @@ Skill 通过结构校验，并由独立 Agent 在“追加 Windows Node、配置
 未验证：真实 Multibranch、Linux/macOS 节点、企业 SSO 和代理组合、生产并发写入、Controller 重启、真实用户定位耗时。SHA 检查不是服务端原子锁，快照恢复不是事务回滚，脱敏不保证识别任意插件产生的 Secret。
 
 正式发布还需要确定 LICENSE、完成目标环境试用并收集耗时/恢复率/证据遗漏率。社区参与仅有草稿，未对外发布、未宣称已获得市场验证。
+
+## 生产实践回灌 · 2026-09-08
+
+本轮依据一次真实多平台 Jenkins 迁移与发布维护过程做匿名化回灌，新增：
+
+- `connection inspect` 离线识别主机代理对私网 Controller 的错误接管，全部 HTTP 工作流支持本次调用显式 `--no-proxy`；
+- `job render-scm` 生成 Pipeline-from-SCM GitSCM XML，覆盖 Jenkins credential ID、branch、Jenkinsfile 路径、递归子模块和父仓库凭据复用；
+- 静态 Windows/macOS 节点、Remote root、executor 隔离、Agent Java、服务身份环境、GitSCM、产物所有权、发布部分成功和跨运行时 URI 签名的实践手册。
+
+能力注册表现为 22 项。已执行本地 Go 单元/CLI 测试；它们验证离线代理检查、直连 transport、SCM XML 结构、字段约束、敏感 URL 拒绝和文件不覆盖。新增 SCM 配置已通过上述 `-WithPlugins` 隔离真实 Jenkins 验收。生产过程证明这些问题与决策真实存在，但不等于新 `jops` 命令已经对原生产 Controller 执行；此次没有接触生产地址、凭据或配置，也没有将任何具体项目、仓库、节点路径和构建实现写入仓库。

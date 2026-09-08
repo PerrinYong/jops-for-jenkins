@@ -57,7 +57,7 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 			found[p.ShortName] = p.Version
 		}
 	}
-	if found["configuration-as-code"] == "" || found["workflow-cps"] == "" {
+	if found["configuration-as-code"] == "" || found["workflow-cps"] == "" || found["git"] == "" {
 		if os.Getenv("JOPS_E2E_REQUIRE_PLUGINS") == "true" {
 			t.Fatal("required fixture plugins are not active")
 		}
@@ -161,6 +161,42 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	}
 	if strings.Contains(string(exported.Body), "check-must-not-apply") {
 		t.Fatal("validation unexpectedly applied YAML")
+	}
+	scmName := fmt.Sprintf("scm-pipeline-acceptance-%d", time.Now().UnixNano())
+	scmFile := filepath.Join(t.TempDir(), "scm-pipeline.xml")
+	var scmOut, scmErr bytes.Buffer
+	if code := cli.Run([]string{
+		"job", "render-scm",
+		"--scm-url", "https://example.invalid/harness/repository.git",
+		"--branch", "*/main",
+		"--script-path", "ci/Jenkinsfile",
+		"--recursive-submodules",
+		"--parent-credentials",
+		"--out", scmFile,
+	}, nil, &scmOut, &scmErr, "e2e"); code != 0 {
+		t.Fatalf("render-scm exited %d: %s", code, &scmErr)
+	}
+	var scmRender any
+	if err := json.Unmarshal(scmOut.Bytes(), &scmRender); err != nil {
+		t.Fatal(err)
+	}
+	if err := record(scmRender); err != nil {
+		t.Fatal(err)
+	}
+	scmPlan, err := c.PlanConfig(ctx, scmName, scmFile, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scmReceipt, err := c.ApplyConfig(ctx, *scmPlan, "")
+	if err != nil && (scmReceipt == nil || scmReceipt.Status != "verification-required") {
+		t.Fatal(err)
+	}
+	scmLive, err := c.Config(ctx, scmName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(scmLive), "CpsScmFlowDefinition") || !strings.Contains(string(scmLive), "recursiveSubmodules") {
+		t.Fatal("real Jenkins did not preserve the rendered SCM Pipeline contract")
 	}
 	name := fmt.Sprintf("pipeline-acceptance-%d", time.Now().UnixNano())
 	file := filepath.Join(t.TempDir(), "pipeline.xml")

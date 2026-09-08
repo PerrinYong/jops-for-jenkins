@@ -65,6 +65,9 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 	if group == "job" && len(args) > 0 && args[0] == "render" {
 		return runRender(args[1:], stdout, stderr)
 	}
+	if group == "job" && len(args) > 0 && args[0] == "render-scm" {
+		return runRenderSCM(args[1:], stdout, stderr)
+	}
 	if len(args) == 0 {
 		fmt.Fprintln(stderr, "subcommand required")
 		return 2

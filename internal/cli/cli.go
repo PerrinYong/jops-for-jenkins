@@ -22,6 +22,7 @@ type connectionFlags struct {
 	timeout   time.Duration
 	caFile    string
 	retries   int
+	noProxy   bool
 }
 
 type headerFlags []string
@@ -53,6 +54,8 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, version strin
 		return runDiscover(args[1:], stdout, stderr)
 	case "api":
 		return runAPI(args[1:], stdin, stdout, stderr)
+	case "connection":
+		return runConnection(args[1:], stdout, stderr)
 	case "run", "job", "node", "queue", "plugin", "jcasc":
 		return runOperation(args[0], args[1:], stdout, stderr)
 	default:
@@ -203,6 +206,7 @@ func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
 	flags.DurationVar(&connection.timeout, "timeout", 30*time.Second, "request timeout")
 	flags.StringVar(&connection.caFile, "ca-file", os.Getenv("JENKINS_CA_FILE"), "custom PEM CA bundle; TLS verification remains enabled")
 	flags.IntVar(&connection.retries, "retries", 2, "retry count for read-only 429/502/503/504 responses (0..5)")
+	flags.BoolVar(&connection.noProxy, "no-proxy", false, "connect directly and ignore HTTP_PROXY/HTTPS_PROXY for this invocation")
 	return connection
 }
 
@@ -222,7 +226,39 @@ func newClient(connection *connectionFlags) (*jenkins.Client, error) {
 		Timeout:  connection.timeout,
 		CAFile:   connection.caFile,
 		Retries:  connection.retries,
+		NoProxy:  connection.noProxy,
 	})
+}
+
+func runConnection(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] != "inspect" {
+		fmt.Fprintln(stderr, "connection requires the inspect subcommand")
+		return 2
+	}
+	flags := flag.NewFlagSet("connection inspect", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	targetURL := flags.String("url", os.Getenv("JENKINS_URL"), "Jenkins base URL (or JENKINS_URL)")
+	noProxy := flags.Bool("no-proxy", false, "report an explicitly direct connection")
+	if err := flags.Parse(args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if flags.NArg() != 0 {
+		fmt.Fprintln(stderr, "connection inspect does not accept positional arguments")
+		return 2
+	}
+	result, err := jenkins.InspectConnectionRoute(*targetURL, *noProxy)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	if err := writeJSON(stdout, nil, result); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
 }
 
 func requestBody(data, file string, stdin io.Reader) ([]byte, error) {
@@ -379,9 +415,10 @@ Usage:
   jops version
   jops capabilities
   jops discover [--url URL] [--user USER] [--token-file FILE]
+  jops connection inspect [--url URL] [--no-proxy]
   jops api [options] <relative-endpoint>
   jops run trigger|watch|inspect|log|diagnose [options] [job] [number]
-  jops job render|plan|apply|inspect|export|verify [options] [job]
+  jops job render|render-scm|plan|apply|inspect|export|verify [options] [job]
   jops node list|inspect [options] [node]
   jops queue list [options]
   jops plugin inventory [options]
@@ -394,6 +431,8 @@ Exit codes: 0 success; 1 request/verification error; 2 usage;
 Authentication:
   Set JENKINS_URL, JENKINS_USER and JENKINS_TOKEN. The token may instead be
   read with --token-file. No --token flag is provided to avoid process-list leaks.
+  Use connection inspect before authenticated calls when a private Controller may
+  be intercepted by HTTP_PROXY/HTTPS_PROXY; --no-proxy applies only to this process.
 
 Run "jops <command> -h" for command options.`)
 }

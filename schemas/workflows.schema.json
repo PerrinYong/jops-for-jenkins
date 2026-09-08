@@ -13,6 +13,32 @@
         "requiredPlugins": {"type": "array", "items": {"type": "string"}}
       }
     },
+    "pipelineSCMRender": {
+      "type": "object",
+      "required": ["schemaVersion", "kind", "status", "sha256", "requiredPlugins"],
+      "properties": {
+        "schemaVersion": {"const": "v1"},
+        "kind": {"const": "jenkins.pipeline.scm.render"},
+        "status": {"const": "rendered"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "requiredPlugins": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "connectionRoute": {
+      "type": "object",
+      "required": ["schemaVersion", "kind", "target", "host", "loopback", "privateIp", "mode"],
+      "properties": {
+        "schemaVersion": {"const": "v1"},
+        "kind": {"const": "jenkins.connection.route"},
+        "target": {"type": "string"},
+        "host": {"type": "string"},
+        "loopback": {"type": "boolean"},
+        "privateIp": {"type": "boolean"},
+        "mode": {"enum": ["direct", "proxy"]},
+        "proxy": {"type": "string"},
+        "warning": {"type": "string"}
+      }
+    },
     "ticket": {
       "type": "object",
       "required": [
@@ -596,6 +622,8 @@
   },
   "oneOf": [
     {"$ref": "#/$defs/pipelineRender"},
+    {"$ref": "#/$defs/pipelineSCMRender"},
+    {"$ref": "#/$defs/connectionRoute"},
     {
       "$ref": "#/$defs/ticket"
     },

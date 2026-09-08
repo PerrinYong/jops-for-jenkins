@@ -71,6 +71,22 @@ jops job apply --apply --file plan.json
 
 `render` 只负责 UTF-8/XML 转义和 sandbox 包装，不验证 Groovy 或自动审批脚本，也不安装步骤所需插件。XML 可能含源码中的敏感信息，仅保存在私密目录。Jenkins 写后归一化产生 `verification-required` 时必须审阅差异，不应只因 HTTP 201 就宣称创建完成。
 
+需要新建 Pipeline-from-SCM Job 时，使用受限 renderer 生成 GitSCM 配置，再进入相同的 plan/apply/verify 闭环：
+
+```sh
+jops job render-scm \
+  --scm-url ssh://git@git.example.com/team/repository.git \
+  --credentials-id team-git-ssh \
+  --branch '*/main' \
+  --script-path ci/Jenkinsfile \
+  --recursive-submodules \
+  --parent-credentials \
+  --out desired.xml
+jops job plan --create --file desired.xml --out plan.json team/build
+```
+
+`render-scm` 不连接 Jenkins、不测试凭据、不安装 Git/Pipeline 插件，也不创建父 Folder。正式构建记录最终 commit SHA；私有子模块使用父凭据前先确认权限范围。已有 SCM Job 必须保留其未知字段，不能用最小模板覆盖。
+
 更新既有 Job：导出私密 XML，保留未知插件字段，修改副本后 `job plan` → 确认 → `job apply --snapshot` → 回读验证。不要用新建模板覆盖已有 SCM、triggers、properties 等设置。
 
 [assets/maintenance.Jenkinsfile](../assets/maintenance.Jenkinsfile) 是可改造的烟测：指定 Node、检查选定的全局/节点环境、设置 Job 级 `withEnv`、运行 Java、产出 JUnit 和 artifact。改成真实标签和项目测试命令；它不执行源码 checkout、工具安装、签名或部署。首次验收可在副本中把 `failCheck` 改为 true，确认故障证据链，再修回 false。

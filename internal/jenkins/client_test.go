@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 )
 
@@ -82,5 +83,41 @@ func TestClientRejectsEndpointEscape(t *testing.T) {
 	}
 	if _, err := client.Do(Request{Endpoint: "../api/json"}); err == nil {
 		t.Fatal("expected endpoint escape to fail")
+	}
+}
+
+func TestNoProxyUsesDirectTransport(t *testing.T) {
+	c, err := New(Options{BaseURL: "http://10.20.30.40:8080", NoProxy: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, ok := c.http.Transport.(*http.Transport)
+	if !ok || transport.Proxy != nil {
+		t.Fatal("NoProxy must install a transport with proxy resolution disabled")
+	}
+}
+
+func TestInspectConnectionRouteNoProxyIsOfflineAndRedacted(t *testing.T) {
+	result, err := InspectConnectionRoute("http://10.20.30.40:8080/jenkins/", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Mode != "direct" || !result.PrivateIP || result.Proxy != "" || result.Warning != "" {
+		t.Fatalf("unexpected route inspection: %+v", result)
+	}
+	if _, err := InspectConnectionRoute("http://jenkins.example.test/?token=secret", true); err == nil {
+		t.Fatal("route inspection accepted a URL query")
+	}
+}
+
+func TestInspectConnectionRouteWarnsAndRedactsProxyCredentials(t *testing.T) {
+	result, err := inspectConnectionRoute("http://10.20.30.40:8080/jenkins/", false, func(*http.Request) (*url.URL, error) {
+		return url.Parse("http://proxy-user:proxy-secret@proxy.example.test:3128")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Mode != "proxy" || result.Proxy != "http://proxy.example.test:3128" || result.Warning == "" {
+		t.Fatalf("unexpected proxy route: %+v", result)
 	}
 }

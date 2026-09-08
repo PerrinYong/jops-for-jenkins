@@ -20,6 +20,8 @@ Read [references/http-api.md](references/http-api.md) when using `jops api` or i
 
 For installation, node onboarding, environment changes, creating and orchestrating pipelines, read [references/maintenance.md](references/maintenance.md). Use its assets only after adapting them to the actual controller and node; examples do not authorize writes or credential access.
 
+For static Windows/macOS agents, private SCM, multi-platform releases, service-environment mismatches, proxy interception or partially completed publishing, read [references/production-practices.md](references/production-practices.md). These rules are derived from production maintenance; they remain subordinate to the target project's own configuration ownership and release policy.
+
 For build tickets/checkpoints, bounded diagnostics, config plans/recovery and existing installation/node/environment tooling, read [references/operations.md](references/operations.md). Prefer these implemented workflows over hand-written polling. Do not infer full platform/plugin support from a successful unit test; ask for or inspect the relevant acceptance evidence.
 
 ## Boundaries

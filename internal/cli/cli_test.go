@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -118,5 +120,54 @@ func TestDiscoverRejectsCredentialsThatResolveToAnonymous(t *testing.T) {
 	)
 	if code != 1 || !strings.Contains(stderr.String(), "not accepted") {
 		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+}
+
+func TestConnectionInspectNoProxy(t *testing.T) {
+	t.Setenv("JENKINS_URL", "")
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{"connection", "inspect", "--url", "http://10.20.30.40:8080", "--no-proxy"}, strings.NewReader(""), &stdout, &stderr, "test")
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+	var result struct {
+		Kind      string `json:"kind"`
+		Mode      string `json:"mode"`
+		PrivateIP bool   `json:"privateIp"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Kind != "jenkins.connection.route" || result.Mode != "direct" || !result.PrivateIP {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+}
+
+func TestRenderSCMCLIWritesNewConfig(t *testing.T) {
+	dir := t.TempDir()
+	output := filepath.Join(dir, "config.xml")
+	var stdout, stderr bytes.Buffer
+	code := Run([]string{
+		"job", "render-scm",
+		"--scm-url", "ssh://git@example.test/team/repo.git",
+		"--credentials-id", "team-git-ssh",
+		"--branch", "*/release",
+		"--recursive-submodules",
+		"--out", output,
+	}, strings.NewReader(""), &stdout, &stderr, "test")
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+	data, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "CpsScmFlowDefinition") || !strings.Contains(string(data), "recursiveSubmodules") {
+		t.Fatal("SCM Pipeline XML is incomplete")
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"job", "render-scm", "--scm-url", "ssh://git@example.test/repo.git", "--out", output}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 {
+		t.Fatal("render-scm overwrote an existing config")
 	}
 }

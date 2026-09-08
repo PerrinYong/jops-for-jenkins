@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "core": "2.568.3",
   "resolvedBy": "jenkins-plugin-manager 2.15.0 --latest true --no-download",
-  "resolvedAt": "2026-09-05",
+  "resolvedAt": "2026-09-08",
   "plugins": [
     {
       "name": "antisamy-markup-formatter",
@@ -89,6 +89,13 @@
       "gav": "io.jenkins:configuration-as-code:2121.v86fe99d4b_b_a_b_"
     },
     {
+      "name": "credentials-binding",
+      "version": "728.v902a_273b_8947",
+      "sha256": "bd7d1a187e35c8e2b6619cd50f2f8c5d28aafc4ef8fd9de572fb2cfa464f466d",
+      "url": "https://archives.jenkins.io/plugins/credentials-binding/728.v902a_273b_8947/credentials-binding.hpi",
+      "gav": "org.jenkins-ci.plugins:credentials-binding:728.v902a_273b_8947"
+    },
+    {
       "name": "credentials",
       "version": "1511.v2e3cb_0008ef0",
       "sha256": "79c29f779906610aa08ac396674740e411b28cbe400460737eeeaa4a99569acb",
@@ -122,6 +129,27 @@
       "sha256": "7ee382c678545f5fd5b022e5dbb75d129a97db2b0180fb42f17edcebdfdbbf5a",
       "url": "https://archives.jenkins.io/plugins/font-awesome-api/7.3.1-1013.v0835a_879ec6d/font-awesome-api.hpi",
       "gav": "io.jenkins.plugins:font-awesome-api:7.3.1-1013.v0835a_879ec6d"
+    },
+    {
+      "name": "git",
+      "version": "5.10.1",
+      "sha256": "eb562836855eb8e4155a03154002467051d287ab068b2853cfc1c3b86b669a69",
+      "url": "https://archives.jenkins.io/plugins/git/5.10.1/git.hpi",
+      "gav": "org.jenkins-ci.plugins:git:5.10.1"
+    },
+    {
+      "name": "git-client",
+      "version": "6.6.1",
+      "sha256": "69ab80e3bd51e2e4e676a18722c02c7b163eb11a758b52ecf179d58e1ca1738f",
+      "url": "https://archives.jenkins.io/plugins/git-client/6.6.1/git-client.hpi",
+      "gav": "org.jenkins-ci.plugins:git-client:6.6.1"
+    },
+    {
+      "name": "gson-api",
+      "version": "2.14.0-201.v8eefe5515533",
+      "sha256": "6940cd0f795f72371fd5644d885db9ec0a2077985ac55de85d19ab3b1fac2bb7",
+      "url": "https://archives.jenkins.io/plugins/gson-api/2.14.0-201.v8eefe5515533/gson-api.hpi",
+      "gav": "io.jenkins.plugins:gson-api:2.14.0-201.v8eefe5515533"
     },
     {
       "name": "instance-identity",
@@ -222,6 +250,20 @@
       "gav": "org.jenkins-ci.plugins:mailer:534.v1b_36f5864073"
     },
     {
+      "name": "mina-sshd-api-common",
+      "version": "2.19.0-192.v2b_a_7b_2c1dc71",
+      "sha256": "887ebd645e43919b6113201257821b990fc923f375382a5dada0c089e49b85bc",
+      "url": "https://archives.jenkins.io/plugins/mina-sshd-api-common/2.19.0-192.v2b_a_7b_2c1dc71/mina-sshd-api-common.hpi",
+      "gav": "io.jenkins.plugins.mina-sshd-api:mina-sshd-api-common:2.19.0-192.v2b_a_7b_2c1dc71"
+    },
+    {
+      "name": "mina-sshd-api-core",
+      "version": "2.19.0-192.v2b_a_7b_2c1dc71",
+      "sha256": "5039ea17ea1aa9e349712ccc1e036c38ea9f20f722affc220c2c751369f32495",
+      "url": "https://archives.jenkins.io/plugins/mina-sshd-api-core/2.19.0-192.v2b_a_7b_2c1dc71/mina-sshd-api-core.hpi",
+      "gav": "io.jenkins.plugins.mina-sshd-api:mina-sshd-api-core:2.19.0-192.v2b_a_7b_2c1dc71"
+    },
+    {
       "name": "pipeline-build-step",
       "version": "601.v6d4c6d1a_9dc7",
       "sha256": "1b61a1820844f3f72f9dfcd6d7eeab66fa0fbcee5e3923b912cd1ed10fbf63c5",
@@ -262,6 +304,13 @@
       "sha256": "6ed91e4b73cae55327b41ab919b53c33b39425727115d6c308f45ae7a6e47837",
       "url": "https://archives.jenkins.io/plugins/plugin-util-api/7.1341.v039f146993d9/plugin-util-api.hpi",
       "gav": "io.jenkins.plugins:plugin-util-api:7.1341.v039f146993d9"
+    },
+    {
+      "name": "plain-credentials",
+      "version": "199.v9f8e1f741799",
+      "sha256": "b5e5e35cf93ad3b818a983916cbcdf3f7866699410a4df923e6a2968ecc3a448",
+      "url": "https://archives.jenkins.io/plugins/plain-credentials/199.v9f8e1f741799/plain-credentials.hpi",
+      "gav": "org.jenkins-ci.plugins:plain-credentials:199.v9f8e1f741799"
     },
     {
       "name": "prism-api",
@@ -306,11 +355,25 @@
       "gav": "org.jenkins-ci.plugins:structs:362.va_b_695ef4fdf9"
     },
     {
+      "name": "ssh-credentials",
+      "version": "372.va_250881b_08cd",
+      "sha256": "7b4d035b05b331038f3dfa99ddfef0cabbacede8f0ad2a6ca9611fb0844108a9",
+      "url": "https://archives.jenkins.io/plugins/ssh-credentials/372.va_250881b_08cd/ssh-credentials.hpi",
+      "gav": "org.jenkins-ci.plugins:ssh-credentials:372.va_250881b_08cd"
+    },
+    {
       "name": "woodstox-core-api",
       "version": "7.2.2-10.vcb_629759b_2c2",
       "sha256": "c44a23c45cfb366a5560df7a2f720c8b6d251c860aa018220e59464ba6a33a19",
       "url": "https://archives.jenkins.io/plugins/woodstox-core-api/7.2.2-10.vcb_629759b_2c2/woodstox-core-api.hpi",
       "gav": "io.jenkins.plugins:woodstox-core-api:7.2.2-10.vcb_629759b_2c2"
+    },
+    {
+      "name": "variant",
+      "version": "70.va_d9f17f859e0",
+      "sha256": "12e214ea694469a4461b55881ecb4074ae5dfb04797dbc0dad390f6f4bc75aaf",
+      "url": "https://archives.jenkins.io/plugins/variant/70.va_d9f17f859e0/variant.hpi",
+      "gav": "org.jenkins-ci.plugins:variant:70.va_d9f17f859e0"
     },
     {
       "name": "workflow-api",

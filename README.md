@@ -4,12 +4,14 @@
 
 主要工作流是：了解现状 → 修改配置/流水线 → 确认后执行 → 根据结果分析 → 修正并验证。不是 Agent 常驻监督平台；日常调度和告警仍由 Jenkins 及已有系统承担。只有本次任务需要等待结果时才使用 `run watch`。
 
-安装、Controller/节点环境、Job/Pipeline 创建与任务编排从 [维护手册](skills/jenkins-ops/references/maintenance.md) 开始。HTTP 错误被误判为成功、配置漂移和失败证据不完整是维护时需要解决的问题；[公共调研](docs/research/2026-09-05-ecosystem-and-demand.md) 是证据来源，不代替用户对产品用途的定义。
+安装、Controller/节点环境、Job/Pipeline 创建与任务编排从 [维护手册](skills/jenkins-ops/references/maintenance.md) 开始。[生产实践基线](docs/production-practice-baseline.md) 总结了静态跨平台节点、私有 SCM、代理、插件、发布副作用和产物所有权的实战约束。HTTP 错误被误判为成功、配置漂移和失败证据不完整是维护时需要解决的问题；[公共调研](docs/research/2026-09-05-ecosystem-and-demand.md) 是证据来源，不代替用户对产品用途的定义。
 
 ## 可以使用的闭环
 
 - `discover`：查询身份、Core 版本、插件清单；权限不足返回 unknown/inaccessible，不猜测功能不存在。
 - `job render`：在本地将 Jenkinsfile 转为 sandboxed inline Pipeline XML，不连接 Jenkins；配合 `job plan/apply` 创建任务。SCM-backed Job 继续编辑其仓库中的 Jenkinsfile，不应被转换成 inline Job。
+- `job render-scm`：在本地生成受限的 Pipeline-from-SCM GitSCM XML，支持 credential ID、branch、Jenkinsfile 路径和递归子模块；仍通过 `job plan/apply/verify` 写入。
+- `connection inspect` / `--no-proxy`：离线检查代理选择，或让当前请求显式直连；用于识别私网 Controller 被主机代理截获的故障。
 - `run trigger/watch`：触发前预留 ticket 文件，保存 queueId；JSONL checkpoint 可恢复到同一 build。Queue 404 时在最近 100 次构建中按 queueId 查找，找不到则报告未知，绝不猜 lastBuild。
 - `run diagnose`：直接按服务器字节位置读取日志尾部；默认 64 KiB，附构建结果、artifact 元数据、可用的测试和 stage 证据。每项来源明确 available/unavailable/inaccessible/truncated/unknown。
 - `job plan/apply/verify`：支持创建与更新。计划绑定 Controller、Job、原配置 SHA 和目标文件 SHA；应用前检查漂移，更新前保存快照，写后读取并比较 XML 结构。
@@ -30,6 +32,13 @@ $env:JENKINS_USER = "automation-user"
 ```
 
 也支持 `JENKINS_TOKEN`。不提供命令行 `--token`。自签/企业 CA 使用 `--ca-file` 或 `JENKINS_CA_FILE`；代理使用 Go 标准 `HTTPS_PROXY/HTTP_PROXY/NO_PROXY`。显式改变 `--url` 时确认当前凭据属于该 Controller。所有选项必须放在位置参数之前。
+
+私网连接异常时先检查路由，不会发出网络请求：
+
+```powershell
+./bin/jops.exe connection inspect --url http://jenkins.internal.example:8080
+./bin/jops.exe discover --url http://jenkins.internal.example:8080 --no-proxy
+```
 
 ## 触发、恢复与诊断
 
@@ -58,6 +67,10 @@ $env:JENKINS_USER = "automation-user"
 # 从 Jenkinsfile 创建 inline Pipeline：只生成文件，尚未创建 Job。
 ./bin/jops.exe job render --file Jenkinsfile --out new-pipeline.xml
 ./bin/jops.exe job plan --create --file new-pipeline.xml --out create-plan.json team/new-app
+
+# 从 SCM 加载 Jenkinsfile；凭据只引用 Jenkins credential ID。
+./bin/jops.exe job render-scm --scm-url ssh://git@git.example.com/team/repository.git --credentials-id team-git-ssh --branch '*/main' --script-path ci/Jenkinsfile --recursive-submodules --parent-credentials --out new-scm-pipeline.xml
+./bin/jops.exe job plan --create --file new-scm-pipeline.xml --out scm-create-plan.json team/new-scm-app
 
 # 原始 XML 可能包含敏感配置，只导出到自己管理的私密目录。
 ./bin/jops.exe job export --sensitive-output --out C:/private/current.xml team/app
@@ -97,7 +110,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-real-jenkins.ps
 真实验收脚本下载并校验 JRE 和 Jenkins WAR，使用随机 loopback 端口、独立 JENKINS_HOME，运行后停止自己启动的进程；只针对有专用 fixture 标记的 Controller 写入。证据目录保留于已忽略的 `.local/`。
 
 已实测：Windows、Temurin 21、Jenkins 2.568.3、子路径、Core Freestyle Job 的创建/更新/漂移拒绝/恢复、SUCCESS 和 FAILURE、Queue→Build、日志及缺失插件。
-插件组合已实测：53 个固定版本插件；JCasC 创建独立 Windows Node、Controller executors=0、WebSocket 接入、全局/节点/Job 环境、Pipeline 创建/更新/失败分析/修复复跑、JUnit/artifacts/stages、单 executor 上下游任务编排。
+插件组合已实测：62 个固定版本插件；JCasC 创建独立 Windows Node、Controller executors=0、WebSocket 接入、全局/节点/Job 环境、inline 与 SCM Pipeline 创建/更新、失败分析/修复复跑、JUnit/artifacts/stages、单 executor 上下游任务编排。
 契约测试覆盖：Queue 404 恢复、395 MiB 虚拟日志尾部失败、截断游标、重定向、路径逃逸、写入不重放、输出脱敏、checkpoint 断行。
 
 尚未验证：真实 Multibranch SCM 索引、macOS/Linux Jenkins 节点、企业 SSO/front-door、生产负载和真实用户节省的时间。当前是维护场景可复现验收的候选版本，不宣称上述场景已达到生产成熟度。

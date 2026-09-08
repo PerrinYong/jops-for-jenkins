@@ -2,7 +2,7 @@
 
 核心职责是把 Jenkins CI/CD 维护中易出错的重复步骤固化为可验证操作：安装基线、配置与环境、任务和流水线编排、按需执行及修复。Go 标准库承担必要的网络与本地持久化；JCasC/官方 CLI/已有部署工具承担既有配置能力，Jenkins 保留调度和插件语义的所有权。CLI 不嵌入 LLM，不运行后台监控服务。
 
-Skill 提供操作路由和经测试的配置模板；`job render` 只把 Jenkinsfile 转成 sandboxed inline Job XML，不重做 Groovy 编译器、SCM provider 或 Job DSL。`run watch` 只在维护者需要同步确认本次执行时使用。
+Skill 提供操作路由和经测试的配置模板；`job render` 只把 Jenkinsfile 转成 sandboxed inline Job XML，`job render-scm` 只生成受限的单分支 GitSCM Pipeline XML，二者都不重做 Groovy 编译器、SCM provider 或 Job DSL。`connection inspect` 只计算 Go HTTP transport 的代理选择，不访问网络。`run watch` 只在维护者需要同步确认本次执行时使用。
 
 ## 边界
 
@@ -12,6 +12,7 @@ Skill 提供操作路由和经测试的配置模板；`job render` 只把 Jenkin
 - 对外 HTTP 错误不回显响应正文和登录跳转参数；只输出白名单响应头。模型可见 JSON 对敏感字段及已知认证字面量脱敏。
 - 脱敏是防御措施，不是任意日志 Secret 检测保证。插件自定义字段、编码或拆分的 Secret 不能保证识别；应在 Jenkins Credentials Binding 和日志源头控制。
 - Raw XML export/recovery 需要私密文件，不进入 stdout。Windows 还需管理父目录 ACL。
+- `--no-proxy` 只改变当前客户端 transport，不修改系统代理；代理检查输出移除 proxy userinfo。对私网目标配置 `NO_PROXY` 仍是长期配置的首选。
 
 ## 异步构建
 
@@ -26,6 +27,8 @@ Watch 仅观察。每个 JSONL 事件含 Controller、Job、queueId、build；ch
 plan 绑定原始字节 SHA 和目标文件 SHA，保存字段路径级 diff 及不可逆内容摘要。XML parser 保留未知插件字段和顺序，仅忽略空白缩进；兼容 XStream XML 1.1 声明中的 XML 1.0 字符子集。DTD、命名空间和 XML 1.1 专有控制字符暂不支持。
 
 apply 重新读源文件、检查 live SHA、写新快照、POST、重新 GET。结构差异不会被忽略；Jenkins 补默认值时返回 verification-required。恢复通过快照重新 plan/apply，不自动覆盖并发修改。客户端 GET+POST 没有原子 compare-and-swap 保证。
+
+SCM renderer 只表达新建 Pipeline 所需的 repository URL、Jenkins credential ID、branch spec、Jenkinsfile 路径和可选递归子模块。它拒绝 URL password 和仓库路径逃逸；不测试凭据、不创建 Folder、不安装插件。已有 Job 的插件字段必须通过 export 后最小修改保留。
 
 ## 复用与实验边界
 

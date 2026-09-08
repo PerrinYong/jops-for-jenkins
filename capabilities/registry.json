@@ -3,9 +3,25 @@
   "schemaVersion": "v1",
   "capabilities": [
     {
+      "id": "connection.inspect",
+      "summary": "Offline inspection of the proxy route selected for a Jenkins URL; reports risky proxying of private targets without contacting Jenkins",
+      "command": ["jops", "connection", "inspect"],
+      "risk": "R0",
+      "idempotent": true,
+      "status": "available"
+    },
+    {
       "id": "job.render",
       "summary": "Locally wrap a UTF-8 Jenkinsfile as sandboxed inline Pipeline XML; no Jenkins connection, no Groovy validation",
       "command": ["jops", "job", "render", "--file", "<Jenkinsfile>", "--out", "<new-pipeline.xml>"],
+      "risk": "R0",
+      "idempotent": false,
+      "status": "available"
+    },
+    {
+      "id": "job.render.scm",
+      "summary": "Locally render Pipeline-from-SCM Git config XML with credential ID, branch, Jenkinsfile path and optional recursive submodules",
+      "command": ["jops", "job", "render-scm", "--scm-url", "<git-url>", "--out", "<new-pipeline.xml>"],
       "risk": "R0",
       "idempotent": false,
       "status": "available"

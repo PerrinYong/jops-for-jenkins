@@ -2,6 +2,16 @@
 
 仅在需要直接调用 HTTP 或实现新能力时读取。
 
+## Connection route
+
+Go 的默认 HTTP transport 会读取 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`。访问私网 Controller 出现 timeout/502 时，先离线检查本进程会选择的路由：
+
+```sh
+jops connection inspect --url http://jenkins.internal.example:8080
+```
+
+优先为目标配置精确的 `NO_PROXY`；一次性请求可加 `--no-proxy` 强制直连。`--no-proxy` 只影响当前 `jops` 进程，不应被用于绕过组织的网络边界。连接检查不会发出网络请求，代理 URL 的 userinfo 不会进入输出。
+
 ## Authentication and CSRF
 
 - 使用 Jenkins username + API token 的 preemptive Basic Auth。Jenkins 通常不会用 `401` 协商认证，而会直接返回 `403`。
