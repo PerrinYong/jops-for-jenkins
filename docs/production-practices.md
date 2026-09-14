@@ -17,8 +17,7 @@ Script Console 是 Controller 和 Agent 的远程代码执行入口，不是通�
 
 ### 2.1 认证
 
-- 自动化使用 Jenkins username + API token 的 preemptive Basic Auth；不要假定网页登录密码可用于 Remote API。
-- Token 只从环境变量、stdin 或受 ACL 保护的文件读取。不要放进命令参数、URL、配置 diff、示例或日志。
+- 默认登录、凭据类型和 Secret 传递规则以 [Jenkins 认证](authentication.md) 为准。核心原则是复用受保护的共享凭据、每次操作重新认证，并把 API Token 视为可选秘密类型而非唯一主路径。
 - API token 在现代 Jenkins 中通常免 crumb。只有响应明确指出缺失 crumb 时，才获取 crumb、保留 cookie 并重试一次。
 - HTML 登录页、外部 IdP 跳转和 `3xx` 是认证/前置代理信号，不是成功响应。
 

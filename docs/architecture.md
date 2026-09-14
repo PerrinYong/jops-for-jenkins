@@ -13,7 +13,7 @@
 
 ## 边界
 
-- API Token 首请求即发送 Basic Auth；任何重定向都返回给调用者，凭据不会随服务端 Location 转移到其他 origin。
+- 配置了 username 和认证秘密时，首请求即发送 Basic Auth；秘密可以是 Controller 支持的账号密码或 API Token。任何重定向都返回给调用者，凭据不会随服务端 Location 转移到其他 origin。
 - Endpoint 必须在配置的 Jenkins base path 内；拒绝 userinfo、父路径、反斜杠与重复编码的路径遍历。
 - 默认 8 MiB 响应上限；日志可单独设置较小预算。429/502/503/504 只对只读请求有限重试；写请求仅在 Jenkins 明确返回无效 crumb 信息后获取 cookie/crumb 重试一次。
 - 对外 HTTP 错误不回显响应正文和登录跳转参数；只输出白名单响应头。模型可见 JSON 对敏感字段及已知认证字面量脱敏。

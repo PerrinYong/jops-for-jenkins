@@ -32,7 +32,7 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 			t.Fatal("cannot read synthetic fixture token")
 		}
 		options.Username = "harness-test"
-		options.Token = string(token)
+		options.Secret = string(token)
 	}
 	c, err := jenkins.New(options)
 	if err != nil {

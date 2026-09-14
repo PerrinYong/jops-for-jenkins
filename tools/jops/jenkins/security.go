@@ -11,8 +11,8 @@ import (
 // Redact is defense in depth, not a guarantee for arbitrary application logs.
 // Callers should select metadata and keep secrets out of Jenkins console output.
 func (c *Client) Redact(s string) string {
-	for _, value := range []string{c.token, base64.StdEncoding.EncodeToString([]byte(c.username + ":" + c.token))} {
-		if value != "" && c.token != "" {
+	for _, value := range []string{c.secret, base64.StdEncoding.EncodeToString([]byte(c.username + ":" + c.secret))} {
+		if value != "" && c.secret != "" {
 			s = strings.ReplaceAll(s, value, "[REDACTED]")
 			s = strings.ReplaceAll(s, url.QueryEscape(value), "[REDACTED]")
 		}

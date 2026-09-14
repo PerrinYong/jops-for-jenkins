@@ -21,8 +21,10 @@ import (
 const DefaultMaxBytes int64 = 8 << 20
 
 type Options struct {
-	BaseURL    string
-	Username   string
+	BaseURL  string
+	Username string
+	Secret   string
+	// Token is retained for source compatibility. New callers should use Secret.
 	Token      string
 	Timeout    time.Duration
 	HTTPClient *http.Client
@@ -34,7 +36,7 @@ type Options struct {
 type Client struct {
 	baseURL  *url.URL
 	username string
-	token    string
+	secret   string
 	http     *http.Client
 	retries  int
 }
@@ -99,8 +101,15 @@ func New(options Options) (*Client, error) {
 	if baseURL.Host == "" || baseURL.User != nil || baseURL.RawQuery != "" || baseURL.Fragment != "" {
 		return nil, errors.New("Jenkins URL must include a host and must not include query or fragment")
 	}
-	if (options.Username == "") != (options.Token == "") {
-		return nil, errors.New("Jenkins username and API token must be provided together")
+	secret := options.Secret
+	if secret != "" && options.Token != "" && secret != options.Token {
+		return nil, errors.New("authentication Secret and legacy Token contain different values")
+	}
+	if secret == "" {
+		secret = options.Token
+	}
+	if (options.Username == "") != (secret == "") {
+		return nil, errors.New("Jenkins username and authentication secret must be provided together")
 	}
 	if strings.ContainsAny(options.Username, ":\r\n") || options.Timeout < 0 || options.Retries < 0 || options.Retries > 5 {
 		return nil, errors.New("invalid username, timeout or retry count (0..5)")
@@ -164,7 +173,7 @@ func New(options Options) (*Client, error) {
 	return &Client{
 		baseURL:  baseURL,
 		username: options.Username,
-		token:    options.Token,
+		secret:   secret,
 		http:     httpClient,
 		retries:  options.Retries,
 	}, nil
@@ -217,7 +226,7 @@ func (c *Client) BaseURL() string {
 }
 
 func (c *Client) HasCredentials() bool {
-	return c.username != "" && c.token != ""
+	return c.username != "" && c.secret != ""
 }
 
 func (c *Client) Do(request Request) (*Response, error) {
@@ -349,7 +358,7 @@ func (c *Client) do(request Request, endpointURL *url.URL, crumbField, crumb str
 		req.Header.Set("Accept", "application/json")
 	}
 	if c.username != "" {
-		req.SetBasicAuth(c.username, c.token)
+		req.SetBasicAuth(c.username, c.secret)
 	}
 	if crumbField != "" {
 		req.Header.Set(crumbField, crumb)

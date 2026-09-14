@@ -23,7 +23,7 @@ func TestClientUsesBasePathAndPreemptiveAuthentication(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := New(Options{BaseURL: server.URL + "/jenkins", Username: "agent", Token: "token"})
+	client, err := New(Options{BaseURL: server.URL + "/jenkins", Username: "agent", Secret: "token"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,6 +33,15 @@ func TestClientUsesBasePathAndPreemptiveAuthentication(t *testing.T) {
 	}
 	if !result["ok"] {
 		t.Fatal("expected decoded response")
+	}
+}
+
+func TestClientAcceptsLegacyTokenAndRejectsAmbiguousSecrets(t *testing.T) {
+	if _, err := New(Options{BaseURL: "https://jenkins.example", Username: "agent", Token: "legacy"}); err != nil {
+		t.Fatalf("legacy Token should remain compatible: %v", err)
+	}
+	if _, err := New(Options{BaseURL: "https://jenkins.example", Username: "agent", Secret: "preferred", Token: "legacy"}); err == nil {
+		t.Fatal("different Secret and legacy Token must be rejected")
 	}
 }
 

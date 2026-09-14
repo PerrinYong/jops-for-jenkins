@@ -17,21 +17,43 @@ tests/contracts/      机器可读输出契约
 
 目录按用途分类，不再按“CLI 产品”“Skill 分发包”和“打包产物”维护三套结构。命令帮助与 `SKILL.md` 是能力入口；不再另设需要同步维护的 capability registry。
 
+## 首选：从受保护的 PSCredential 调用
+
+Windows 本机 Agent 首选使用 `tools/invoke-jops.ps1`。它从 `Export-Clixml` 保存的 DPAPI 加密 `PSCredential` 读取共享 Jenkins 登录凭据，每次操作重新认证，调用结束后恢复环境。API Token 不是默认要求，也不需要为每个 Agent 单独创建。
+
+在不提交的 `.local/jenkins-connection.psd1` 中配置连接信息：
+
+```powershell
+@{
+    JenkinsUrl = 'https://jenkins.example.com/'
+    CredentialPath = 'C:\private\jenkins-admin.credential.xml'
+}
+```
+
+调用时只传普通命令参数，不在命令中设置密码或 Token：
+
+```powershell
+tools/invoke-jops.ps1 -- discover --no-proxy
+tools/invoke-jops.ps1 -- node inspect --no-proxy windows-native
+```
+
+也可以通过 `-JenkinsUrl`、`-CredentialPath` 或环境变量 `JENKINS_URL`、`JENKINS_CREDENTIAL_PATH` 覆盖本地连接文件。完整的凭据类型、跨平台后备方案和安全边界见 [Jenkins 认证](docs/authentication.md)。
+
 ## 直接使用源码
 
-需要 Go 1.24 或更新版本，但不要求预先构建、安装或打包：
+需要 Go 1.24 或更新版本，但不要求预先构建、安装或打包。无法使用 Windows DPAPI 启动器时，从受保护环境提供通用认证秘密：
 
 ```powershell
 $env:JENKINS_URL = "https://jenkins.example.com/jenkins"
 $env:JENKINS_USER = "automation-user"
-$env:JENKINS_TOKEN = Get-Content C:/private/jenkins-token.txt -Raw
+$env:JENKINS_AUTH_SECRET = Get-Content C:/private/jenkins-auth-secret.txt -Raw
 
 go run ./tools/jops discover
 go run ./tools/jops node list
 go run ./tools/jops plugin inventory
 ```
 
-也可以对每次调用使用 `--token-file`。没有 `--token` 参数，避免 Token 进入进程参数。企业 CA 使用 `--ca-file` 或 `JENKINS_CA_FILE`；代理使用 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`。
+也可以对每次调用使用 `--auth-secret-file`。该秘密可以是 Controller 支持的账号密码或 API Token；工具不提供接受秘密字面值的参数。`JENKINS_TOKEN` 和 `--token-file` 只保留向后兼容。企业 CA 使用 `--ca-file` 或 `JENKINS_CA_FILE`；代理使用 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`。
 
 私网访问异常时先离线检查路由；它不会发送网络请求：
 
@@ -82,7 +104,9 @@ go run ./tools/jops run diagnose --max-bytes 65536 --out evidence.json team/app 
 
 ## 文档路由
 
+- [项目接入契约](docs/project-integration.md)：区分通用能力、组织基础设施与项目专属配置，并给出新会话接管清单。
 - [维护生命周期](docs/maintenance.md)：安装、升级、节点、环境、Job 和任务编排。
+- [Jenkins 认证](docs/authentication.md)：共享凭据、DPAPI 启动器、认证秘密类型和跨平台后备方案。
 - [操作闭环](docs/operations.md)：配置 plan/apply、Build ticket、恢复和诊断。
 - [HTTP API](docs/http-api.md)：认证、Crumb、路径、代理、日志和 Queue 状态。
 - [安全边界](docs/safety.md)：写入分级、Secret 和 Script Console 边界。

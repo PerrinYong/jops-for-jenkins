@@ -15,13 +15,14 @@ import (
 )
 
 type connectionFlags struct {
-	url       string
-	username  string
-	tokenFile string
-	timeout   time.Duration
-	caFile    string
-	retries   int
-	noProxy   bool
+	url             string
+	username        string
+	authSecretFile  string
+	legacyTokenFile string
+	timeout         time.Duration
+	caFile          string
+	retries         int
+	noProxy         bool
 }
 
 type headerFlags []string
@@ -197,7 +198,8 @@ func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
 	connection := &connectionFlags{}
 	flags.StringVar(&connection.url, "url", os.Getenv("JENKINS_URL"), "Jenkins base URL (or JENKINS_URL)")
 	flags.StringVar(&connection.username, "user", os.Getenv("JENKINS_USER"), "Jenkins username (or JENKINS_USER)")
-	flags.StringVar(&connection.tokenFile, "token-file", "", "file containing the Jenkins API token")
+	flags.StringVar(&connection.authSecretFile, "auth-secret-file", "", "file containing a Jenkins authentication secret")
+	flags.StringVar(&connection.legacyTokenFile, "token-file", "", "deprecated alias for --auth-secret-file")
 	flags.DurationVar(&connection.timeout, "timeout", 30*time.Second, "request timeout")
 	flags.StringVar(&connection.caFile, "ca-file", os.Getenv("JENKINS_CA_FILE"), "custom PEM CA bundle; TLS verification remains enabled")
 	flags.IntVar(&connection.retries, "retries", 2, "retry count for read-only 429/502/503/504 responses (0..5)")
@@ -206,18 +208,32 @@ func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
 }
 
 func newClient(connection *connectionFlags) (*jenkins.Client, error) {
-	token := os.Getenv("JENKINS_TOKEN")
-	if connection.tokenFile != "" {
-		contents, err := os.ReadFile(connection.tokenFile)
+	secret := os.Getenv("JENKINS_AUTH_SECRET")
+	legacySecret := os.Getenv("JENKINS_TOKEN")
+	if secret != "" && legacySecret != "" && secret != legacySecret {
+		return nil, errors.New("JENKINS_AUTH_SECRET and legacy JENKINS_TOKEN contain different values")
+	}
+	if secret == "" {
+		secret = legacySecret
+	}
+	if connection.authSecretFile != "" && connection.legacyTokenFile != "" {
+		return nil, errors.New("use only one of --auth-secret-file and legacy --token-file")
+	}
+	secretFile := connection.authSecretFile
+	if secretFile == "" {
+		secretFile = connection.legacyTokenFile
+	}
+	if secretFile != "" {
+		contents, err := os.ReadFile(secretFile)
 		if err != nil {
-			return nil, fmt.Errorf("read token file: %w", err)
+			return nil, fmt.Errorf("read authentication secret file: %w", err)
 		}
-		token = strings.TrimSpace(string(contents))
+		secret = strings.TrimSpace(string(contents))
 	}
 	return jenkins.New(jenkins.Options{
 		BaseURL:  connection.url,
 		Username: connection.username,
-		Token:    token,
+		Secret:   secret,
 		Timeout:  connection.timeout,
 		CAFile:   connection.caFile,
 		Retries:  connection.retries,
@@ -408,7 +424,7 @@ func printUsage(output io.Writer) {
 
 Usage:
   jops version
-  jops discover [--url URL] [--user USER] [--token-file FILE]
+  jops discover [--url URL] [--user USER] [--auth-secret-file FILE]
   jops connection inspect [--url URL] [--no-proxy]
   jops api [options] <relative-endpoint>
   jops run trigger|watch|inspect|log|diagnose [options] [job] [number]
@@ -423,8 +439,11 @@ Exit codes: 0 success; 1 request/verification error; 2 usage;
 3 completed non-SUCCESS build; 4 watch timeout/interruption (build continues).
 
 Authentication:
-  Set JENKINS_URL, JENKINS_USER and JENKINS_TOKEN. The token may instead be
-  read with --token-file. No --token flag is provided to avoid process-list leaks.
+  On Windows, prefer tools/invoke-jops.ps1 with a DPAPI-protected PSCredential.
+  Otherwise set JENKINS_URL, JENKINS_USER and JENKINS_AUTH_SECRET. The secret may
+  be a controller-supported password or API token and can be read with
+  --auth-secret-file. JENKINS_TOKEN and --token-file remain compatibility aliases.
+  No inline secret flag is provided to avoid process-list leaks.
   Use connection inspect before authenticated calls when a private Controller may
   be intercepted by HTTP_PROXY/HTTPS_PROXY; --no-proxy applies only to this process.
 

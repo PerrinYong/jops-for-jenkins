@@ -7,17 +7,26 @@ description: Configure, build, operate and repair Jenkins CI/CD systems through 
 
 Treat this repository as one Jenkins maintenance system: this file routes the task, `docs/` holds the maintained knowledge, `tools/` performs deterministic operations, `examples/` supplies adaptable configuration, and `tests/` records what has actually been verified.
 
-Run the tool from source at the repository root:
+On Windows, prefer the protected-credential launcher from any directory:
+
+```powershell
+tools/invoke-jops.ps1 -- <command>
+```
+
+It reads a DPAPI-protected `PSCredential` from `.local/jenkins-connection.psd1`, `JENKINS_CREDENTIAL_PATH`, or `-CredentialPath`; authenticates a fresh `jops` process for each operation; and restores the parent environment afterward. Reuse the approved shared credential instead of creating a token per Agent. Read [authentication](docs/authentication.md) for the maintained credential rules.
+
+The cross-platform fallback is to run the tool from source at the repository root:
 
 ```sh
 go run ./tools/jops <command>
 ```
 
-Set `JENKINS_URL`, `JENKINS_USER`, and `JENKINS_TOKEN`, or use `--token-file`. Never put secrets in arguments, plans, logs, fixtures, diffs, or messages.
+Set `JENKINS_URL`, `JENKINS_USER`, and the generic `JENKINS_AUTH_SECRET`, or use `--auth-secret-file`, when the protected-credential launcher is unavailable. The secret can be a Controller-supported password or API Token; Token is not the default requirement. Never put a secret literal in a command, plan, log, fixture, diff, or message.
 
 ## Route by maintenance situation
 
-- **Unknown Controller or connection failure:** Read [HTTP and authentication](docs/http-api.md). Run `connection inspect`, then `discover`; use `node list`, `queue list`, and `plugin inventory` only for the state needed by the task.
+- **Enter an existing project or design its CI contract:** Read [project integration](docs/project-integration.md), then the target repository's `AGENTS.md`, Jenkinsfile, build scripts, and project-owned CI docs. Keep organization node inventory outside this generic repository.
+- **Unknown Controller or connection failure:** Read [authentication](docs/authentication.md) and [HTTP API](docs/http-api.md). Run `connection inspect`, then `discover`; use `node list`, `queue list`, and `plugin inventory` only for the state needed by the task.
 - **Install, upgrade, add nodes, or configure environments:** Read [maintenance lifecycle](docs/maintenance.md), then the relevant sections of [production practices](docs/production-practices.md). Adapt [Controller/Node JCasC](examples/controller-node.yaml) and verify the actual service identity and executor environment.
 - **Create or change a Job/Pipeline:** Read [operations](docs/operations.md). Prefer the repository-owned Jenkinsfile. For a new inline or single-branch SCM Job, use `job render` or `job render-scm`, then `job plan`, explicit confirmation, `job apply`, re-fetch, and `job verify`.
 - **Orchestrate multiple jobs or platforms:** Read the pipeline and artifact sections in [production practices](docs/production-practices.md). Adapt [orchestration example](examples/orchestrate.Jenkinsfile); pass one immutable revision or artifact identity through the whole build.

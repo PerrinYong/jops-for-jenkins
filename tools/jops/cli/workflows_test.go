@@ -16,6 +16,7 @@ import (
 
 func TestAPIWriteRequiresAcknowledgementAndMasksHeaders(t *testing.T) {
 	t.Setenv("JENKINS_USER", "")
+	t.Setenv("JENKINS_AUTH_SECRET", "")
 	t.Setenv("JENKINS_TOKEN", "")
 	calls := 0
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -40,6 +41,7 @@ func TestAPIWriteRequiresAcknowledgementAndMasksHeaders(t *testing.T) {
 
 func TestTriggerDoesNotSendWhenTicketCannotBeSaved(t *testing.T) {
 	t.Setenv("JENKINS_USER", "")
+	t.Setenv("JENKINS_AUTH_SECRET", "")
 	t.Setenv("JENKINS_TOKEN", "")
 	calls := 0
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++ }))
@@ -84,6 +86,7 @@ func TestJSONRedactionPreservesJSONWhenLogContainsQuotedSecrets(t *testing.T) {
 
 func TestWatchFailedBuildExitCodeAndJournal(t *testing.T) {
 	t.Setenv("JENKINS_USER", "")
+	t.Setenv("JENKINS_AUTH_SECRET", "")
 	t.Setenv("JENKINS_TOKEN", "")
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"number":2,"queueId":9,"result":"FAILURE","building":false}`)
@@ -138,6 +141,7 @@ func TestStructuredOutputPreservesInt64Identity(t *testing.T) {
 
 func TestInterruptedRecoveryCheckpointKeepsResolvedBuild(t *testing.T) {
 	t.Setenv("JENKINS_USER", "")
+	t.Setenv("JENKINS_AUTH_SECRET", "")
 	t.Setenv("JENKINS_TOKEN", "")
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/queue/item/7/api/json" {

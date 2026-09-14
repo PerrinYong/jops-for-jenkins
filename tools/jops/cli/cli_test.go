@@ -27,6 +27,7 @@ func TestHelpRoutesToImplementedCommandGroups(t *testing.T) {
 
 func TestDiscoverReturnsStableEnvelope(t *testing.T) {
 	t.Setenv("JENKINS_USER", "")
+	t.Setenv("JENKINS_AUTH_SECRET", "")
 	t.Setenv("JENKINS_TOKEN", "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -63,6 +64,7 @@ func TestDiscoverReturnsStableEnvelope(t *testing.T) {
 
 func TestDiscoverMissingInventoryIsUnknown(t *testing.T) {
 	t.Setenv("JENKINS_USER", "")
+	t.Setenv("JENKINS_AUTH_SECRET", "")
 	t.Setenv("JENKINS_TOKEN", "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -97,7 +99,8 @@ func TestAPIRejectsAuthorizationHeader(t *testing.T) {
 }
 
 func TestDiscoverRejectsCredentialsThatResolveToAnonymous(t *testing.T) {
-	t.Setenv("JENKINS_TOKEN", "invalid")
+	t.Setenv("JENKINS_AUTH_SECRET", "invalid")
+	t.Setenv("JENKINS_TOKEN", "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -118,6 +121,29 @@ func TestDiscoverRejectsCredentialsThatResolveToAnonymous(t *testing.T) {
 	)
 	if code != 1 || !strings.Contains(stderr.String(), "not accepted") {
 		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+}
+
+func TestNewClientRejectsConflictingAuthenticationEnvironment(t *testing.T) {
+	t.Setenv("JENKINS_AUTH_SECRET", "preferred")
+	t.Setenv("JENKINS_TOKEN", "legacy")
+	_, err := newClient(&connectionFlags{url: "https://jenkins.example", username: "agent"})
+	if err == nil || !strings.Contains(err.Error(), "different values") {
+		t.Fatalf("expected conflicting environment error, got %v", err)
+	}
+}
+
+func TestNewClientRejectsTwoAuthenticationSecretFiles(t *testing.T) {
+	t.Setenv("JENKINS_AUTH_SECRET", "")
+	t.Setenv("JENKINS_TOKEN", "")
+	_, err := newClient(&connectionFlags{
+		url:             "https://jenkins.example",
+		username:        "agent",
+		authSecretFile:  "preferred.txt",
+		legacyTokenFile: "legacy.txt",
+	})
+	if err == nil || !strings.Contains(err.Error(), "use only one") {
+		t.Fatalf("expected duplicate file error, got %v", err)
 	}
 }
 

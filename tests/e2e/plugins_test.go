@@ -31,7 +31,7 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := jenkins.New(jenkins.Options{BaseURL: os.Getenv("JOPS_E2E_URL"), Username: "harness-test", Token: string(token), Timeout: 20 * time.Second})
+	c, err := jenkins.New(jenkins.Options{BaseURL: os.Getenv("JOPS_E2E_URL"), Username: "harness-test", Secret: string(token), Timeout: 20 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 		if command[0] == "discover" {
 			prefix = 1
 		}
-		args := append(append([]string{}, command[:prefix]...), "--url", c.BaseURL(), "--user", "harness-test", "--token-file", os.Getenv("JOPS_E2E_TOKEN_FILE"))
+		args := append(append([]string{}, command[:prefix]...), "--url", c.BaseURL(), "--user", "harness-test", "--auth-secret-file", os.Getenv("JOPS_E2E_TOKEN_FILE"))
 		args = append(args, command[prefix:]...)
 		var out, stderr bytes.Buffer
 		if code := cli.Run(args, nil, &out, &stderr, "e2e"); code != 0 {
@@ -142,7 +142,7 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out, stderr bytes.Buffer
-		code := cli.Run([]string{"jcasc", "check", "--url", c.BaseURL(), "--user", "harness-test", "--token-file", os.Getenv("JOPS_E2E_TOKEN_FILE"), "--file", yamlPath}, nil, &out, &stderr, "e2e")
+		code := cli.Run([]string{"jcasc", "check", "--url", c.BaseURL(), "--user", "harness-test", "--auth-secret-file", os.Getenv("JOPS_E2E_TOKEN_FILE"), "--file", yamlPath}, nil, &out, &stderr, "e2e")
 		if (test.status == 200 && code != 0) || (test.status == 400 && code != 1) {
 			t.Fatalf("unexpected JCasC CLI exit %d", code)
 		}

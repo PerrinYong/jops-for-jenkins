@@ -14,7 +14,8 @@ jops connection inspect --url http://jenkins.internal.example:8080
 
 ## Authentication and CSRF
 
-- 使用 Jenkins username + API token 的 preemptive Basic Auth。Jenkins 通常不会用 `401` 协商认证，而会直接返回 `403`。
+- 凭据来源和默认登录方案以 [Jenkins 认证](authentication.md) 为准；API Token 不是唯一路径或默认要求。
+- `jops` 使用 Jenkins username + 通用认证秘密执行 preemptive Basic Auth。Jenkins 通常不会用 `401` 协商认证，而会直接返回 `403`。
 - API token 请求在现代 Jenkins 中免 CSRF crumb。不要每次 POST 前固定请求 crumb。
 - 只有 `403` 正文明确为 `No valid crumb was included in the request` 时才请求 `/crumbIssuer/api/json`，保存 cookie 并重试一次。其他 `403` 不能被当成 CSRF 错误，禁止盲目重放写入。
 - 遇到 `3xx`、HTML 登录页或外部 IdP URL，报告认证/代理问题，不跟随页面流程。

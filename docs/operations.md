@@ -1,6 +1,6 @@
 # Operations
 
-以下示例在仓库根目录用 `go run ./tools/jops` 调用源码。为了便于阅读，正文缩写为 `jops`；选项放在位置参数前，凭据来自进程环境或 `--token-file`。
+以下示例将工具缩写为 `jops`。Windows 本机 Agent 首选通过 `tools/invoke-jops.ps1 -- <command>` 调用；无法使用启动器时，在仓库根目录使用 `go run ./tools/jops`，通过受保护环境或 `--auth-secret-file` 提供通用认证秘密。认证方案见 [Jenkins 认证](authentication.md)。选项放在位置参数前。
 
 ## 闭合构建反馈
 
