@@ -19,7 +19,7 @@ Script Console can execute code on the controller and agents. Harness supplies n
 
 ### 2.1 Authentication
 
-- [Jenkins authentication](authentication.md) defines login defaults, credential types and secret handling. Reuse protected shared credentials, authenticate per operation and keep API tokens optional.
+- [Jenkins authentication](authentication.md) defines login defaults, credential types and secret handling. Reuse protected shared credentials, authenticate per operation and prefer an API token.
 - Modern Jenkins usually exempts token requests from crumbs. Fetch a crumb, retain the cookie and retry once only after an explicit missing crumb response.
 - Treat HTML logins, external IdP redirects and `3xx` responses as authentication or proxy signals.
 

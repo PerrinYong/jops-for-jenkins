@@ -16,7 +16,7 @@ Prefer an exact `NO_PROXY` entry. For an authorized direct request, use `--no-pr
 
 ## Authentication and CSRF
 
-- [Jenkins authentication](authentication.md) defines credential sources and defaults. API tokens are optional.
+- [Jenkins authentication](authentication.md) defines credential sources and defaults. Prefer API tokens. Compatible password authentication is still supported.
 - `jops` sends preemptive Basic Auth using a username and authentication secret. Jenkins often returns `403` directly without a `401` challenge.
 - Modern Jenkins exempts token requests from CSRF crumbs. Avoid fetching a crumb before every POST.
 - Only a `403` explicitly stating `No valid crumb was included in the request` permits fetching `/crumbIssuer/api/json`, retaining the cookie and retrying once. Never blindly replay writes rejected with other `403` responses.

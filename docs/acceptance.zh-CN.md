@@ -2,6 +2,12 @@
 
 [English](acceptance.md) | 简体中文
 
+## 2026-12-16 · API Token 与构建交付
+
+- 隔离 Windows Jenkins 2.568.3，62 个锁定插件，独立节点。DPAPI 同时配置有效 Token 和不可用密码路径，身份核验成功。实际触发、跟踪、失败诊断、配置修复、下游编排、Pipeline REST 阶段、归档下载和 JCasC 检查通过。一次受控失败的完整检查点 62 个事件、17,405 字节，标准输出 5 个事件、1,722 字节。轮询次数随时序变化。无插件环境也通过。带插件 400 条、无插件 116 条记录通过 Schema 校验。
+- 私有历史构建只读回放。13 个参数、两个节点、两次检出同一 SHA。缺少 Stage API 时看到 33 个阶段入口，逐阶段结果保持未知。回放 11 条记录通过 Schema 校验。报告和单独下载均核对同一份 12,238 字节的清单。未重触发、发布或修改线上配置。
+- 隔离副本验证首次编译、重复命中、修改源码及 Go 选项后失效。跨 Windows PowerShell 与 PowerShell 7 复用。
+
 ## 2026-12-15 · 按参数查询与紧凑跟踪
 
 Windows 上使用一次性本机 Jenkins 2.568.3、62 个锁定插件及独立执行节点。仅使用临时身份和测试 Job。执行 `tests/e2e/test-real-jenkins.ps1 -WithPlugins` 通过，两个 JSONL 文件共 386 条记录通过 `tests/validate_contracts.py`。事件数量随轮询时序浮动。

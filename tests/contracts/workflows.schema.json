@@ -161,7 +161,8 @@
         "result": {"type": ["string", "null"]},
         "timestamp": {"type": "integer"},
         "artifactUrls": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
-        "moreArtifacts": {"type": "boolean"}
+        "moreArtifacts": {"type": "boolean"},
+        "revisions": {"$ref": "#/$defs/revisions"}
       }
     },
     "runLookup": {
@@ -426,6 +427,7 @@
           "$ref": "#/$defs/build"
         },
         "summary": {"$ref": "#/$defs/runSummary"},
+        "progress": {"$ref": "#/$defs/progress"},
         "why": {
           "type": "string"
         }
@@ -556,9 +558,16 @@
         "sha256": {
           "type": "string"
         },
-        "fieldCount": {
-          "type": "integer"
-        }
+        "fieldCount": {"type": "integer"},
+        "definition": {"type": "string"}, "scriptPath": {"type": "string"}, "scm": {"type": "string"},
+        "repositories": {"$ref": "#/$defs/strings"}, "branches": {"$ref": "#/$defs/strings"},
+        "concurrent": {"type": ["boolean","null"]}, "numToKeep": {"type": "string"},
+        "assignedNode": {"type": "string"},
+        "parameters": {"type": "array", "items": {
+          "type": "object", "required": ["name","type"],
+          "properties": {"name": {"type":"string"}, "type": {"type":"string"},
+            "default": {"type":"string"}, "choices": {"$ref":"#/$defs/strings"}}
+        }}
       }
     },
     "verification": {
@@ -632,6 +641,79 @@
         "data": {}
       }
     },
+    "strings": {"type":"array","items":{"type":"string"}},
+    "revisions": {"type":["array","null"],"items":{"type":"string","pattern":"^[a-f0-9]{40}([a-f0-9]{24})?$"}},
+    "nodes": {
+      "type":"array","items":{
+        "type":"object","required":["name","state","executors","idle"],
+        "properties":{
+          "name":{"type":"string"},"executors":{"type":"integer"},"idle":{"type":"integer"},
+          "state":{"enum":["idle","busy","no-executors","offline","temporarily-offline","unknown"]},
+          "labels":{"$ref":"#/$defs/strings"}
+        }
+      }
+    },
+    "progress": {
+      "type":"object","required":["source"],
+      "properties":{
+        "source":{"enum":["wfapi","console","unavailable"]},
+        "nodes":{"$ref":"#/$defs/strings"},"observed":{"$ref":"#/$defs/strings"},
+        "revisions":{"$ref":"#/$defs/revisions"},"checkoutCount":{"type":"integer"},
+        "truncated":{"type":"boolean"},
+        "stages":{"type":"array","items":{
+          "type":"object","required":["name","status"],
+          "properties":{"name":{"type":"string"},"status":{"type":"string"},
+            "id":{"type":"string"},"durationMillis":{"type":"integer"}}
+        }}
+      }
+    },
+    "downloads": {
+      "type":"array","minItems":1,"items":{
+        "type":"object","required":["path","url","file","size","sha256"],
+        "properties":{"path":{"type":"string"},"url":{"type":"string"},"file":{"type":"string"},
+          "size":{"type":"integer","minimum":0},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}}
+      }
+    },
+    "check": {
+      "type":"object","required":["schemaVersion","kind","tls","authenticated","writeAccess"],
+      "properties":{
+        "schemaVersion":{"const":"v1"},"kind":{"enum":["jenkins.auth.check","jenkins.connection.test"]},
+        "authenticated":{"type":"boolean"},"identity":{"type":"string"},"tls":{"type":"boolean"},
+        "job":{"type":"string"},"version":{"type":"string"},
+          "writeAccess":{"const":"unknown"},"jobReadable":{"type":"boolean"},"configReadable":{"type":"boolean"},
+        "route":{"$ref":"#/$defs/connectionRoute"},"apiReadable":{"type":"boolean"}
+      }
+    },
+    "nodeDoctor": {
+      "type":"object","required":["schemaVersion","kind","nodes","findings","unverified"],
+      "properties":{"schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.node.doctor"},
+        "nodes":{"$ref":"#/$defs/nodes"},"missingNodes":{"$ref":"#/$defs/strings"},"findings":{"$ref":"#/$defs/strings"},"unverified":{"$ref":"#/$defs/strings"}}
+    },
+    "configDiff": {
+      "type":"object","required":["schemaVersion","kind","beforeSha","afterSha","changes"],
+      "properties":{"schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.config.diff"},
+        "beforeSha":{"type":"string"},"afterSha":{"type":"string"},"changes":{"type":"array","items":{"$ref":"#/$defs/change"}}}
+    },
+    "preflight": {
+      "type":"object","required":["schemaVersion","kind","lookup","unverified"],
+      "properties":{"schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.run.preflight"},
+        "lookup":{"$ref":"#/$defs/runLookup"},"config":{"$ref":"#/$defs/inspection"},
+        "nodes":{"$ref":"#/$defs/nodes"},"missingNodes":{"$ref":"#/$defs/strings"},"parameterMismatches":{"$ref":"#/$defs/strings"},
+        "unverified":{"$ref":"#/$defs/strings"}}
+    },
+    "report": {
+      "type":"object","required":["schemaVersion","kind","job","summary","queueId","durationMillis","progress","scmRevisions","warnings","unverified"],
+      "properties":{"schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.run.report"},
+        "job":{"type":"string"},"summary":{"$ref":"#/$defs/runSummary"},"build":{"$ref":"#/$defs/build"},
+        "queueId":{"type":"integer"},"durationMillis":{"type":"integer"},"progress":{"$ref":"#/$defs/progress"},
+        "scmRevisions":{"$ref":"#/$defs/revisions"},"downloads":{"$ref":"#/$defs/downloads"},"partial":{"const":true},
+        "warnings":{"$ref":"#/$defs/strings"},"unverified":{"$ref":"#/$defs/strings"}}
+    },
+    "fetch": {
+      "type":"object","required":["schemaVersion","kind","job","number","downloads"],
+      "properties":{"schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.artifact.fetch"},
+        "job":{"type":"string"},"number":{"type":"integer","minimum":1},"downloads":{"$ref":"#/$defs/downloads"},"partial":{"const":true}}
+    },
     "jcascCheck": {
       "type": "object",
       "required": [
@@ -658,6 +740,13 @@
     }
   },
   "oneOf": [
+    {"$ref":"#/$defs/check"},
+    {"$ref":"#/$defs/configDiff"},
+    {"$ref":"#/$defs/nodeDoctor"},
+    {"$ref":"#/$defs/preflight"},
+    {"$ref":"#/$defs/report"},
+    {"$ref":"#/$defs/fetch"},
+
     {"$ref": "#/$defs/runLookup"},
     {"$ref": "#/$defs/pipelineRender"},
     {"$ref": "#/$defs/pipelineSCMRender"},

@@ -2,7 +2,35 @@
 
 [English](operations.md) | 简体中文
 
-以下示例将工具缩写为 `jops`。Windows 本机 Agent 首选通过 `tools/invoke-jops.ps1 -- <command>` 调用；无法使用启动器时，在仓库根目录使用 `go run ./tools/jops`，通过受保护环境或 `--auth-secret-file` 提供通用认证秘密。认证方案见 [Jenkins 认证](authentication.zh-CN.md)。选项放在位置参数前。
+以下示例将工具缩写为 `jops`。Windows 本机 Agent 首选通过 `tools/invoke-jops.ps1 -- <command>` 调用；无法使用启动器时，在仓库根目录使用 `go run ./tools/jops`，通过受保护环境或 `--token-file` 提供 API Token。认证方案见 [Jenkins 认证](authentication.zh-CN.md)。选项放在位置参数前。
+
+## 常用路径
+
+按项目替换非机密输入和节点。只在授权且预检排除重复任务后执行第二条。第三条使用本次回执的实际编号。
+
+```sh
+jops run preflight --param BRANCH=main --node windows --node macos team/app
+jops run trigger --apply --follow --progress stages --out new-ticket.json --param BRANCH=main team/app
+jops run report --match '*manifest*.json' --dir archive-42 team/app 42
+```
+
+1. `lookup` 返回可见队列、运行中编号、最近匹配记录及可见 SCM SHA。默认查最近 25 条，`--limit` 最大 100。`config` 提供 SCM、分支表达式、脚本、并发、保留策略和参数。`--param` 可重复，匹配历史并选择同名字符串默认值。另可用 `--show-default`。布尔、选择项默认展示，敏感名称和密码类型不展示值。核对 `parameterMismatches`、`missingNodes`、`unverified`。预检退出码 0 表示完成查询，不保证可写、分支未移动或没有并发。
+2. `--node` 可重复指定节点名或精确标签。未给时尝试静态 assignedNode。动态 Jenkinsfile 或标签表达式需按项目核实。`--progress stages` 仅输出变化。优先读取 Pipeline REST API，无法获得时尝试增量控制台。`observed` 仅证明看到入口。`truncated` 或 `unavailable` 表示证据不完整。跟踪中断用原 ticket 续查。
+3. 报告含结果、耗时、可见节点、SCM、阶段、归档及未核实项。`--full` 展开构建和归档信息。检查 `summary.result`。额外检出可能属于其他仓库，需按项目核对多节点源码、子模块和外部仓库回执。工具不会按项目格式推断发布成功。
+
+### 按需展开
+
+```sh
+jops job inspect --show-default BRANCH team/app
+jops job diff before.xml after.xml
+jops node inspect --all
+jops node doctor --all
+jops run watch --progress stages --file new-ticket.json
+jops artifact fetch --match '*.json' --sha256 --dir json-42 team/app 42
+```
+
+- `job diff` 离线输出路径和摘要，不显示字段原值。实际修改仍走 export、plan、确认、apply、回读。`node doctor` 仅读取在线状态、标签与执行槽。工具链和工作区权限须另验。身份与路由见[认证](authentication.zh-CN.md)。
+- `run report` 仅在指定 `--match` 时下载。`artifact fetch` 必须指定匹配规则。按文件名或带 `/` 的完整相对路径匹配，`*` 不跨目录。扁平保存至新目录，默认临时目录。拒绝空匹配、重名、危险路径、重定向和覆盖。`--max-bytes` 限制合计字节，默认 512 MiB。每个文件始终记录实际字节数和 SHA-256。大包可调高单次请求 `--timeout`（默认 30 秒）及整体 `--wait`（默认 15 分钟）。使用可信 `--expected-sha` 核验单个匹配。多文件下载中途失败返回非零退出码，`partial=true` 时列出已完成的文件，整批不可当作已验收。
 
 ## 按已知信息选择入口
 

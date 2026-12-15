@@ -2,7 +2,35 @@
 
 English | [简体中文](operations.zh-CN.md)
 
-Examples use `jops` as shorthand. Windows agents should use `tools/invoke-jops.ps1 -- <command>`. Otherwise run `go run ./tools/jops` at the repository root with a protected environment or `--auth-secret-file`. See [Jenkins authentication](authentication.md). Options precede positional arguments.
+Examples use `jops` as shorthand. Windows agents should use `tools/invoke-jops.ps1 -- <command>`. Otherwise run `go run ./tools/jops` at the repository root with a protected environment or `--token-file`. See [Jenkins authentication](authentication.md). Options precede positional arguments.
+
+## Frequent path
+
+Substitute non-secret project inputs and nodes. Only run the second command for an authorized new build after checking for duplicates. Use the actual build number from that ticket in the third command.
+
+```sh
+jops run preflight --param BRANCH=main --node windows --node macos team/app
+jops run trigger --apply --follow --progress stages --out new-ticket.json --param BRANCH=main team/app
+jops run report --match '*manifest*.json' --dir archive-42 team/app 42
+```
+
+1. `lookup` gives visible queue status, running numbers, the latest match and available SCM revisions. The default window is 25 builds, `--limit` up to 100. `config` covers SCM, branch spec, script, concurrency, retention and parameters. Repeat `--param` to match history and include corresponding string defaults. Alternatively use `--show-default`. Boolean defaults and choices appear automatically. Sensitive names and password types omit values. Review `parameterMismatches`, `missingNodes` and `unverified`. Exit 0 confirms the query only. Recheck write permission, moving refs and concurrency separately.
+2. Repeat `--node` for names or exact labels. With no selection preflight tries static assignedNode. Verify dynamic pipelines and complex labels separately. `--progress stages` emits changes, preferring Pipeline REST and trying incremental console markers when unavailable. `observed` proves stage entry only. `truncated` or `unavailable` signals incomplete evidence. Resume with the original ticket.
+3. Reports contain result, duration, visible nodes, SCM, stages, archive links and unknowns. `--full` expands the build and archive listing. Check `summary.result`. Other checkouts can belong to other repositories. Project rules govern multi-node source, gitlinks and external delivery receipts.
+
+### Inspect on demand
+
+```sh
+jops job inspect --show-default BRANCH team/app
+jops job diff before.xml after.xml
+jops node inspect --all
+jops node doctor --all
+jops run watch --progress stages --file new-ticket.json
+jops artifact fetch --match '*.json' --sha256 --dir json-42 team/app 42
+```
+
+- Offline `job diff` reports paths and hashes without raw values. For changes keep export, plan, confirmation, apply and readback. `node doctor` reads state, labels and executors only. Verify tools and workspace access separately. For identity and routes see [authentication](authentication.md).
+- `run report` downloads only with `--match`. `artifact fetch` requires a pattern. Match the basename or a full slash-separated relative path. `*` does not cross directories. Files go into a new flat directory, temporary by default. Empty matches, duplicate names, unsafe paths, redirects and overwrites fail. `--max-bytes` caps total bytes, default 512 MiB. Each file always includes byte count and SHA-256. For large files adjust per-request `--timeout` (30s by default) and overall `--wait` (15m by default). Supply a trusted `--expected-sha` to verify a single match. A nonzero exit with `partial=true` lists completed files before a later failure. Reject the batch until fully verified.
 
 ## Start with what you know
 

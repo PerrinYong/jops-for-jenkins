@@ -27,6 +27,7 @@ type RunLookup struct {
 }
 
 type RunSummary struct {
+	Revisions     []string `json:"revisions,omitempty"`
 	Number        int      `json:"number"`
 	URL           string   `json:"url"`
 	Building      bool     `json:"building"`
@@ -41,7 +42,8 @@ type RunSummary struct {
 type historyRun struct {
 	Build
 	Actions []struct {
-		Parameters []struct {
+		LastBuiltRevision struct{ SHA1 string }
+		Parameters        []struct {
 			Name  string
 			Value json.RawMessage
 		}
@@ -86,6 +88,10 @@ func (r historyRun) matches(filters url.Values) (match, unknown bool) {
 }
 
 func (c *Client) FindRuns(ctx context.Context, job string, filters url.Values, limit int) (*RunLookup, error) {
+	return c.findRuns(ctx, job, filters, limit, false)
+}
+
+func (c *Client) findRuns(ctx context.Context, job string, filters url.Values, limit int, includeSCM bool) (*RunLookup, error) {
 	path, err := JobPath(job)
 	if err != nil {
 		return nil, err
@@ -100,7 +106,9 @@ func (c *Client) FindRuns(ctx context.Context, job string, filters url.Values, l
 	}
 	fields := "number,building,result,timestamp,artifacts[relativePath]{0,6}"
 	if len(filters) > 0 {
-		fields += ",actions[parameters[name,value]]"
+		fields += ",actions[lastBuiltRevision[SHA1],parameters[name,value]]"
+	} else if includeSCM {
+		fields += ",actions[lastBuiltRevision[SHA1]]"
 	}
 	tree := fmt.Sprintf("buildable,inQueue,queueItem[id],property[parameterDefinitions[name]],builds[%s]{0,%d}", fields, limit)
 	var jobData struct {
@@ -144,6 +152,9 @@ func (c *Client) FindRuns(ctx context.Context, job string, filters url.Values, l
 		}
 		r.addLinks(c, path)
 		s := r.Summary()
+		for _, a := range r.Actions {
+			s.Revisions = addRevision(s.Revisions, a.LastBuiltRevision.SHA1)
+		}
 		if summary.Latest == nil || s.Number > summary.Latest.Number {
 			summary.Latest = s
 		}

@@ -125,8 +125,8 @@ func TestDiscoverRejectsCredentialsThatResolveToAnonymous(t *testing.T) {
 }
 
 func TestNewClientRejectsConflictingAuthenticationEnvironment(t *testing.T) {
-	t.Setenv("JENKINS_AUTH_SECRET", "preferred")
-	t.Setenv("JENKINS_TOKEN", "legacy")
+	t.Setenv("JENKINS_AUTH_SECRET", "compat")
+	t.Setenv("JENKINS_TOKEN", "preferred")
 	_, err := newClient(&connectionFlags{url: "https://jenkins.example", username: "agent"})
 	if err == nil || !strings.Contains(err.Error(), "different values") {
 		t.Fatalf("expected conflicting environment error, got %v", err)
@@ -137,10 +137,10 @@ func TestNewClientRejectsTwoAuthenticationSecretFiles(t *testing.T) {
 	t.Setenv("JENKINS_AUTH_SECRET", "")
 	t.Setenv("JENKINS_TOKEN", "")
 	_, err := newClient(&connectionFlags{
-		url:             "https://jenkins.example",
-		username:        "agent",
-		authSecretFile:  "preferred.txt",
-		legacyTokenFile: "legacy.txt",
+		url:            "https://jenkins.example",
+		username:       "agent",
+		authSecretFile: "compat.txt",
+		tokenFile:      "api-token.txt",
 	})
 	if err == nil || !strings.Contains(err.Error(), "use only one") {
 		t.Fatalf("expected duplicate file error, got %v", err)

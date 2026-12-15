@@ -7,6 +7,9 @@ param(
     [string]$CredentialPath,
 
     [Parameter()]
+    [string]$TokenCredentialPath,
+
+    [Parameter()]
     [string]$ConnectionFile,
 
     [Parameter(ValueFromRemainingArguments = $true)]
@@ -38,24 +41,20 @@ if ([string]::IsNullOrWhiteSpace($JenkinsUrl)) {
     }
 }
 
-if ([string]::IsNullOrWhiteSpace($CredentialPath)) {
-    $CredentialPath = if (-not [string]::IsNullOrWhiteSpace($env:JENKINS_CREDENTIAL_PATH)) {
-        $env:JENKINS_CREDENTIAL_PATH
+# Explicit selections override defaults. Never retry rejected tokens with passwords.
+if ($TokenCredentialPath -and $CredentialPath) { throw 'Select one credential source.' }
+if (!$TokenCredentialPath -and !$CredentialPath) {
+    if ($env:JENKINS_TOKEN_CREDENTIAL_PATH) { $TokenCredentialPath = $env:JENKINS_TOKEN_CREDENTIAL_PATH }
+    elseif ($env:JENKINS_CREDENTIAL_PATH) { $CredentialPath = $env:JENKINS_CREDENTIAL_PATH }
+    elseif ($connection.ContainsKey("TokenCredentialPath")) {
+        $TokenCredentialPath = [string]$connection.TokenCredentialPath
+        if ([string]::IsNullOrWhiteSpace($TokenCredentialPath)) { throw 'Empty TokenCredentialPath.' }
     }
-    elseif ($connection.ContainsKey("CredentialPath")) {
-        [string]$connection.CredentialPath
-    }
-    else {
-        Join-Path $repositoryRoot ".local/jenkins-admin.credential.xml"
-    }
+    elseif ($connection.ContainsKey("CredentialPath")) { $CredentialPath = [string]$connection.CredentialPath }
+    else { $CredentialPath = Join-Path $repositoryRoot ".local/jenkins-admin.credential.xml" }
 }
+if ($TokenCredentialPath) { $CredentialPath = $TokenCredentialPath }
 
-if ([string]::IsNullOrWhiteSpace($JenkinsUrl)) {
-    throw "Jenkins URL is required. Set -JenkinsUrl, JENKINS_URL, or JenkinsUrl in $ConnectionFile."
-}
-if (-not (Test-Path -LiteralPath $CredentialPath -PathType Leaf)) {
-    throw "Protected Jenkins PSCredential file does not exist: $CredentialPath"
-}
 if ($null -eq $JopsArguments -or $JopsArguments.Count -eq 0) {
     throw "A jops command is required after --, for example: -- node list --no-proxy"
 }
@@ -66,11 +65,15 @@ if ($JopsArguments.Count -eq 0) {
     throw "A jops command is required after --."
 }
 
-$credential = Import-Clixml -LiteralPath $CredentialPath
-if ($credential -isnot [System.Management.Automation.PSCredential]) {
-    throw "Credential file must contain a PowerShell PSCredential exported with Export-Clixml."
+$inspectRoute = $JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'connection' -and $JopsArguments[1] -eq 'inspect'
+$offline = $inspectRoute -or ($JopsArguments[0] -in @("help","-h","--help","version","--version") -or
+    ($JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'job' -and $JopsArguments[1] -in @('diff','render','render-scm')))
+if (!$offline -and [string]::IsNullOrWhiteSpace($JenkinsUrl)) {
+    throw "Jenkins URL is required. Set -JenkinsUrl, JENKINS_URL, or JenkinsUrl in $ConnectionFile."
 }
-
+if (!$offline -and -not (Test-Path -LiteralPath $CredentialPath -PathType Leaf)) {
+    throw "Protected Jenkins PSCredential file does not exist: $CredentialPath"
+}
 $previousEnvironment = @{
     JENKINS_URL = $env:JENKINS_URL
     JENKINS_USER = $env:JENKINS_USER
@@ -80,23 +83,65 @@ $previousEnvironment = @{
 $networkCredential = $null
 $plainCredential = $null
 $exitCode = 1
-# go run collapses all non-zero program exits to 1. Compile before exposing
-# credentials and keep concurrent invocations independent.
-$buildDir = Join-Path $repositoryRoot '.local/build'
-$executable = Join-Path $buildDir ("jops-" + [guid]::NewGuid().ToString('N') + ".exe")
+# Private, content-addressed cache. No Jenkins credentials are passed to Go.
+function Get-JopsExecutable {
+    $buildDir = Join-Path $repositoryRoot '.local/build'
+    New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+    $identity = & go env -C $repositoryRoot -json GOVERSION GOROOT GOOS GOARCH GOAMD64 GOARM64 GOFLAGS CGO_ENABLED GOEXPERIMENT GOTOOLCHAIN GOWORK
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the Go toolchain.' }
+    $sources = @(Get-ChildItem -LiteralPath (Join-Path $repositoryRoot 'tools/jops') -Recurse -File |
+        Where-Object { $_.Name -notlike '*_test.go' } | Sort-Object FullName)
+    foreach ($item in @('go.mod','go.sum','go.work','go.work.sum')) {
+        $file = Join-Path $repositoryRoot $item
+        if (Test-Path -LiteralPath $file) { $sources += Get-Item -LiteralPath $file }
+    }
+    $fingerprints = foreach ($file in $sources) {
+        $file.FullName + '=' + (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+    }
+    $hasher = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes((@($identity) + $fingerprints) -join "`n")
+        $key = [BitConverter]::ToString($hasher.ComputeHash($bytes)).Replace('-','')
+    } finally { $hasher.Dispose() }
+    $exe = Join-Path $buildDir "jops-$key.exe"
+    $lock = [Threading.Mutex]::new($false, "Local\jenkins-harness-$key")
+    $held = $false
+    try {
+        try { $held = $lock.WaitOne(120000) } catch [Threading.AbandonedMutexException] { $held = $true }
+        if (!$held) { throw 'Timed out waiting for local jops cache.' }
+        if ((Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath "$exe.sha256") -and
+            (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -eq (Get-Content -LiteralPath "$exe.sha256" -Raw).Trim()) {
+            Write-Verbose 'jops cache hit'
+            return $exe
+        }
+        Write-Verbose 'jops cache miss'
+        & go build -C $repositoryRoot -buildvcs=false -o $exe ./tools/jops
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot build jops. No Jenkins request sent.' }
+        (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash | Set-Content -LiteralPath "$exe.sha256" -Encoding ASCII
+        return $exe
+    } finally {
+        if ($held) { $lock.ReleaseMutex() }
+        $lock.Dispose()
+    }
+}
 
 try {
-    New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
-    & go build -C $repositoryRoot -o $executable ./tools/jops
-    if ($LASTEXITCODE -ne 0) { throw "Cannot build jops. No Jenkins request sent." }
+    foreach ($name in $previousEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
+    $executable = Get-JopsExecutable
+    if ($inspectRoute) { $env:JENKINS_URL = $JenkinsUrl }
+    if (!$offline) {
+        $credential = Import-Clixml -LiteralPath $CredentialPath
+        if ($credential -isnot [System.Management.Automation.PSCredential]) {
+            throw "Credential file must contain a PowerShell PSCredential exported with Export-Clixml."
+        }
 
-    $networkCredential = $credential.GetNetworkCredential()
-    $plainCredential = $networkCredential.Password
-    $env:JENKINS_URL = $JenkinsUrl
-    $env:JENKINS_USER = $credential.UserName
-    $env:JENKINS_AUTH_SECRET = $plainCredential
-    Remove-Item -LiteralPath "Env:JENKINS_TOKEN" -ErrorAction SilentlyContinue
-
+        $networkCredential = $credential.GetNetworkCredential()
+        $plainCredential = $networkCredential.Password
+        $env:JENKINS_URL = $JenkinsUrl
+        $env:JENKINS_USER = $credential.UserName
+        if ($TokenCredentialPath) { $env:JENKINS_TOKEN = $plainCredential }
+        else { $env:JENKINS_AUTH_SECRET = $plainCredential }
+    }
     Push-Location $repositoryRoot
     try {
         & $executable @JopsArguments
@@ -119,9 +164,6 @@ finally {
     $plainCredential = $null
     $networkCredential = $null
     $credential = $null
-    if (Test-Path -LiteralPath $executable -PathType Leaf) {
-        Remove-Item -LiteralPath $executable -ErrorAction SilentlyContinue
-    }
 }
 
 exit $exitCode

@@ -2,78 +2,42 @@
 
 English | [简体中文](authentication.zh-CN.md)
 
-This guide owns authentication defaults for `jenkins-harness`. Other documents refer here.
+Prefer HTTPS and a Jenkins username with an [API token](https://www.jenkins.io/doc/book/system-administration/authenticating-scripted-clients/). The user determines access. The protected file stores a credential. Its filename cannot identify the secret type. Reuse an approved identity with the required permissions. Creating, rotating or revoking tokens requires approval.
 
-## Default login
+## Windows
 
-On Windows, reuse the approved shared Jenkins credential through `tools/invoke-jops.ps1`.
+Use a protected `PSCredential` containing the Jenkins username and API token. With approval, provision it once from the user’s Security page. Enter the token at the secure prompt in `Get-Credential` and pipe to `Export-Clixml` at a new private path. DPAPI normally restricts decryption to that Windows user and machine. Reprovision for a different host or account. Keep private files out of Git.
 
-1. Save the PowerShell `PSCredential` with `Export-Clixml` in a DPAPI-encrypted file.
-2. Keep `.local/jenkins-connection.psd1` outside Git. Store only the Jenkins URL and credential path there.
-3. Each invocation reads the credential, starts a new `jops` process and passes the secret temporarily via `JENKINS_AUTH_SECRET`.
-4. The launcher restores the environment afterward. It retains no plaintext password, HTTP cookie or crumb.
-
-Example `.local/jenkins-connection.psd1`
+Set `.local/jenkins-connection.psd1` to the URL and path only.
 
 ```powershell
 @{
     JenkinsUrl = 'https://jenkins.example.com/'
-    CredentialPath = 'C:\private\jenkins-shared.credential.xml'
+    TokenCredentialPath = 'C:\private\jenkins-token.credential.xml'
 }
 ```
 
-Example calls
-
 ```powershell
-tools/invoke-jops.ps1 -- discover --no-proxy
-tools/invoke-jops.ps1 -- node inspect --no-proxy windows-native
+tools/invoke-jops.ps1 -- auth check team/app
+tools/invoke-jops.ps1 -- connection test
 ```
 
-Keep the standalone `--` in an interactive PowerShell call. Omit `--` when another process invokes `powershell.exe -File` or `pwsh -File`, as in `pwsh -File tools/invoke-jops.ps1 run find --no-proxy team/app`. Relative output paths resolve from the Harness root.
+- Source order is explicit `-TokenCredentialPath` or `-CredentialPath`, then `JENKINS_TOKEN_CREDENTIAL_PATH` or `JENKINS_CREDENTIAL_PATH`, then the connection file. At the same level prefer the token. Two explicit paths conflict. With no path the legacy default is `.local/jenkins-admin.credential.xml`. A configured but missing or rejected token never causes a password retry.
+- The launcher passes the secret temporarily through `JENKINS_TOKEN` or legacy `JENKINS_AUTH_SECRET` and restores the environment after each invocation. No session or crumb persists. Omit the standalone `--` with `pwsh -File` or `powershell -File`. Relative outputs resolve from the repository root.
+- The launcher caches the binary in private `.local/build` by source, module files, Go toolchain and build options. It serializes builds and rechecks SHA-256 before reuse. This detects corruption only. Keep the directory trusted. Use `-Verbose` to see hit/miss. No credential is needed for offline `job diff`.
 
-The launcher builds a temporary executable from the current source before passing it the secret. It restores the environment and removes the executable afterward. No manual binary installation or upgrade is needed.
+## Direct CLI
 
-DPAPI normally ties decryption to the original Windows account and machine. For a new account or host, provision the protected credential again. Never transfer the secret in plaintext.
-
-## Authentication secrets
-
-`jops` uses preemptive Basic Auth with a Jenkins username and one of the following secrets.
-
-- An account password allowed by controller policy for the Remote API.
-- An API token.
-
-API tokens are optional in `jenkins-harness`. A successful web login does not establish Remote API password support. Verify access with a read-only command first. Consider a dedicated API token if the controller rejects the shared password, the runtime cannot safely use the existing `PSCredential`, or policy requires a token. Creating, rotating or revoking a token requires explicit authorization.
-
-## Cross-platform and direct use
-
-Without the PowerShell DPAPI launcher, supply the secret through a protected environment or an ACL-controlled file.
-
-```powershell
-$env:JENKINS_URL = 'https://jenkins.example.com/'
-$env:JENKINS_USER = 'automation-user'
-$env:JENKINS_AUTH_SECRET = Get-Content C:\private\jenkins-auth-secret.txt -Raw
-go run ./tools/jops discover
+```sh
+jops auth check --url https://jenkins.example.com/ --user ci-agent --token-file /private/jenkins-token team/app
 ```
 
-Alternatively use `--auth-secret-file`.
+Set `JENKINS_URL` and `JENKINS_USER` to omit those flags. Use `JENKINS_TOKEN` from a protected environment as an alternative to the file. Existing `--auth-secret-file` and `JENKINS_AUTH_SECRET` still accept tokens or a password if the controller permits Remote API password authentication. Choose one source. A file overrides the environment. Two file flags or differing secret variables are rejected. Never print or compare secrets, include them in URLs, commands, plans, logs or fixtures, or automate web login.
 
-```powershell
-go run ./tools/jops discover `
-  --url https://jenkins.example.com/ `
-  --user automation-user `
-  --auth-secret-file C:\private\jenkins-auth-secret.txt
-```
+## Check access
 
-`JENKINS_TOKEN` and `--token-file` are compatibility aliases for existing callers. Use the generic inputs in new scripts, documentation and automation. Conflicting legacy and current inputs are rejected.
+`auth check [JOB]` verifies the identity and optionally checks job and config readability. `connection test` adds controller API access, version when known and TLS/route information. `writeAccess` stays unknown. Use `connection inspect` for offline proxy diagnosis and `--no-proxy` only on approved direct routes.
 
-## Safety boundaries
+Use `--ca-file` or `JENKINS_CA_FILE` for a trusted private CA PEM. Keep TLS verification enabled.
 
-- Keep password and token literals out of command text, URLs, arguments, plans, messages, logs, fixtures and diffs.
-- Trusted execution identities can reuse the approved protected credential. Avoid creating a token for each agent or task.
-- Never commit `PSCredential` files, secret files or `.local/` configuration.
-- Never display, inspect or compare secret contents. Test authentication with low-risk read-only endpoints and identity metadata.
-- Avoid web form login and browser automation as the default Jenkins workflow.
-
-## Crumbs and sessions
-
-Each `invoke-jops.ps1` invocation starts a fresh client without sharing previous HTTP sessions. Modern Jenkins usually exempts API tokens from CSRF crumbs. Password exemptions depend on the instance. Only an explicit `No valid crumb was included in the request` response to a write makes `jops` fetch a cookie and crumb and retry once. Never blindly replay other `403` writes.
+Each client sends Basic authentication on the first request. API tokens normally bypass [CSRF crumbs](https://www.jenkins.io/doc/book/security/csrf-protection/). Only an explicit `No valid crumb was included in the request` response causes a cookie and crumb fetch and a single retry. Investigate other 403 responses without replaying the write.

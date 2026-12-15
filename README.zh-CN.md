@@ -24,6 +24,16 @@
 
 单页速查表见 **[Jenkins 操作速查](docs/agent-playbook.zh-CN.md)**。下方示例用 `jops` 代指 Windows 下的 `tools/invoke-jops.ps1 --` 或跨平台的 `go run ./tools/jops`。
 
+### 三步构建与交付
+
+先[配置 API Token](docs/authentication.zh-CN.md)。按项目替换参数和节点。检查预检结果。仅在确认需要新构建且已授权时执行第二条。已知构建号可直接执行第三条，把 42 换成实际编号。
+
+```sh
+jops run preflight --node worker --param BRANCH=main team/app
+jops run trigger --apply --follow --progress stages --out ticket.json --param BRANCH=main team/app
+jops run report --match '*manifest*.json' --dir evidence-42 team/app 42
+```
+
 ### 1. 按分支或版本参数查找已有构建与制品（避免盲目重跑）
 
 在重跑流水线或发版前，用一条只读命令同时查清：任务是否在排队、是否有正在运行的构建、同参数最新一次结果，以及上一次成功构建的制品链接：
@@ -44,13 +54,13 @@ Jenkins 的队列项在任务开跑约 30 秒后就会变成 `404`（`JENKINS-31
 
 ```bash
 # 确认副作用后触发构建，并以精简状态变化模式跟踪结果
-jops run trigger --apply --follow --out ticket.json --wait 20m --param BRANCH=main team/app
+jops run trigger --apply --follow --progress stages --out ticket.json --wait 20m --param BRANCH=main team/app
 
 # 可选：标准输出保持精简，同时把每次完整轮询落盘到 checkpoint 文件备查
-jops run trigger --apply --follow --out ticket.json --checkpoint events.jsonl --wait 20m --param BRANCH=main team/app
+jops run trigger --apply --follow --progress stages --out ticket.json --checkpoint events.jsonl --wait 20m --param BRANCH=main team/app
 
 # 若终端断开或等待超时，凭原 ticket 继续追踪同一次构建（绝不盲目重发）
-jops run watch --changes-only --file ticket.json
+jops run watch --progress stages --file ticket.json
 ```
 
 在隔离真实 Jenkins LTS 的端到端测试中，`--follow` 将一次受控失败构建的标准输出从 63 条轮询记录（`17,839` 字节）压缩到了 5 条状态变化记录（`1,685` 字节），送入模型上下文的 JSONL 体积减少约 **90%**。
@@ -95,6 +105,7 @@ jops job apply --apply --file plan.json
 # 场景 B：修改存量 Job，完整保留未建模的插件配置与触发器
 jops job export --sensitive-output --out current.xml team/app
 # 对副本 desired.xml 做最小修改后，生成绑定原配置 SHA 的字段级差异计划（敏感值自动脱敏）
+jops job diff current.xml desired.xml
 jops job plan --file desired.xml --out plan.json team/app
 
 # 人工确认 plan.json 后写入：拦截并发漂移、自动保存修改前快照，并回读比对 XML
@@ -114,7 +125,7 @@ jops discover --url http://jenkins.internal.example:8080 --no-proxy
 
 # 排查任务卡在队列的原因，或检查指定构建节点的在线状态与执行槽
 jops queue list
-jops node list
+jops node doctor --all
 jops node inspect windows-builder-01
 
 # 在不触发重载的前提下，对照当前已装插件校验 JCasC YAML（experimental）
@@ -151,12 +162,12 @@ cd jenkins-harness
 export JENKINS_URL="https://jenkins.example.com/jenkins"
 export JENKINS_USER="ci-operator"
 
-# 从受保护文件读取 API Token 或账号密码，命令行不出现任何明文密钥
-go run ./tools/jops discover --auth-secret-file ~/.secrets/jenkins-secret.txt
+# 优先从受保护文件读取 API Token，命令行不出现任何明文密钥
+go run ./tools/jops discover --token-file ~/.secrets/jenkins-token.txt
 
 # 自动化脚本需要区分具体非零退出码（0..4）时，可编译单文件可执行程序
 go build -o jops ./tools/jops
-./jops run find team/app
+./jops run find --token-file ~/.secrets/jenkins-token.txt team/app
 ```
 
 > **[GitHub Releases](https://github.com/PerrinYong/jenkins-harness/releases)** 也提供了打标版本的预编译二进制；如需使用最新的 `run find` 参数查重与紧凑 `--follow` 跟踪，建议直接从 `main` 分支运行或本地 `go build`。
@@ -168,7 +179,7 @@ go build -o jops ./tools/jops
 ```powershell
 @{
     JenkinsUrl     = 'https://jenkins.example.com/'
-    CredentialPath = 'C:\private\jenkins-operator.credential.xml'
+    TokenCredentialPath = 'C:\private\jenkins-token.credential.xml'
 }
 ```
 
@@ -177,7 +188,7 @@ go build -o jops ./tools/jops
 ./tools/invoke-jops.ps1 -- run find --no-proxy team/app
 ```
 
-企业自签 CA（`--ca-file`）、`JENKINS_AUTH_SECRET` 与代理环境变量说明详见 **[Jenkins 认证](docs/authentication.zh-CN.md)**。
+企业自签 CA（`--ca-file`）、`JENKINS_TOKEN` 与代理环境变量说明详见 **[Jenkins 认证](docs/authentication.zh-CN.md)**。
 
 #### 退出码约定（供脚本与 Agent 判断分支）
 
@@ -218,7 +229,7 @@ Jenkins Harness 不打算重做一套大而全的日常管理 CLI，而是专注
 
 当用户将本仓库链接或目录路径交给 `Claude Code`、`Codex`、`OpenCode` 等智能体时，请严格按以下契约执行：
 
-1. **自助挂载与凭据红线**：将本仓库克隆或软链至技能目录（如 `~/.claude/skills/jenkins-harness` 或 `~/.codex/skills/jenkins-harness`）或在本地检出目录调用，确认本机具备 `Go 1.24+`。**严禁要求用户在对话中粘贴密码或 API Token**——仅提示用户在本机配置 `.local/jenkins-connection.psd1`（Windows DPAPI `PSCredential`）或权限受限的密钥文件（通过 `--auth-secret-file` 读取）。
+1. **自助挂载与凭据红线**：将本仓库克隆或软链至技能目录（如 `~/.claude/skills/jenkins-harness` 或 `~/.codex/skills/jenkins-harness`）或在本地检出目录调用，确认本机具备 `Go 1.24+`。**严禁要求用户在对话中粘贴密码或 API Token**——仅提示用户在本机配置 `.local/jenkins-connection.psd1`（Windows DPAPI `PSCredential`）或权限受限的密钥文件（通过 `--token-file` 读取）。
 2. **省上下文路由规则**：接入完成后**停止反复通读 `README`**。执行具体 Jenkins 任务时直接从根目录 **[`SKILL.md`](SKILL.zh-CN.md)** 与 **[`docs/agent-playbook.zh-CN.md`](docs/agent-playbook.zh-CN.md)** 按行命中指令；配合业务项目仓库操作时，同时读取业务仓自身的 `AGENTS.md`、`Jenkinsfile` 及本仓 **[`docs/project-integration.zh-CN.md`](docs/project-integration.zh-CN.md)**；修改本仓库源码或文档时遵守 **[`AGENTS.zh-CN.md`](AGENTS.zh-CN.md)**。
 3. **默认只读与人工确认门禁**：所有操作默认只读。执行任何 `--apply`（触发构建、写入配置、非只读 `api` 请求）前，必须先向用户列明目标 Controller、Job、参数及外部副作用（上传、打标、发布），获得明确确认后方可执行。
 4. **精准直查与退出码保真**：命令行选项必须置于位置参数（如 `<job>`）之前。已知 Job 或构建号时直接调用 `run find`、`run inspect` 或 `run diagnose --max-bytes 8192`，跳过全量 `discover` 盘点。需按退出码 `0..4` 判断分支时，使用 `tools/invoke-jops.ps1 -- <args>`（Windows）或本地编译二进制 `go build -o .local/build/jops ./tools/jops`（`go run` 会将所有非零退出码折叠为 `1`）。

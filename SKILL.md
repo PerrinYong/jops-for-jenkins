@@ -9,13 +9,16 @@ English | [简体中文](SKILL.zh-CN.md)
 
 Start with one row. For recurring build, delivery and configuration decisions, use the [agent playbook](docs/agent-playbook.md). Skip inventory when the job or run is known.
 
-In PowerShell, `tools/invoke-jops.ps1 -- <args>` reuses the approved DPAPI credential. Omit the standalone `--` with `pwsh -File` or `powershell -File`. Else run `go run ./tools/jops <args>` from the repo, or invoke the binary for exact exit codes. Options precede the job. Use `--no-proxy` for approved direct routes. See [authentication](docs/authentication.md) only for setup or login issues. Never put secrets in arguments, output or plans.
+In PowerShell, `tools/invoke-jops.ps1 -- <args>` reuses an approved DPAPI credential, preferably an API token. Omit the standalone `--` with `pwsh -File` or `powershell -File`. Else run `go run ./tools/jops <args>` from the repo, or invoke the binary for exact exit codes. Options precede the job. Use `--no-proxy` for approved direct routes. See [authentication](docs/authentication.md) only for setup or login issues. Never put secrets in arguments, output or plans.
 
 | Need | First action |
 |---|---|
+| Before a new build | `run preflight --node worker --param BRANCH=main team/app`. Verify inputs, SCM, nodes, queue and recent matches. |
+| Collect evidence | `run report --match '*manifest*.json' team/app 42` to download and hash. For files alone use `artifact fetch --match '*.json' team/app 42`. |
+| Access or configuration | `auth check team/app`, `connection test`, `node doctor --all`, `job inspect team/app`, offline `job diff before.xml after.xml`. |
 | Latest run, prior success, queue, active builds, parameter names or artifact links | `run find --param BRANCH=main team/app`. Omit or repeat non-secret filters. A missing match in the visible window proves neither absence nor safety to retrigger. |
 | Known build or failure | `run inspect team/app 42` for all archive links, `run diagnose --max-bytes 8192 team/app 42` for failure evidence. |
-| Authorized build and result | Verify project inputs and side effects. `run trigger --apply --follow --out NEW.json --param BRANCH=main team/app`. Omit `--follow` to return after ticket sync. |
+| Authorized build and result | Verify project inputs and side effects. `run trigger --apply --follow --progress stages --out NEW.json --param BRANCH=main team/app`. Omit `--follow` to return after ticket sync. |
 | Interrupted wait | `run watch --changes-only --file NEW.json` or `--resume events.jsonl`. Never replay an ambiguous write. Check queue and history. |
 | New project or environment | [Project integration](docs/project-integration.md), project AGENTS, target Jenkinsfile and scripts. Keep project semantics and site inventory outside this tool. |
 | Unknown controller, node or plugin | `connection inspect` offline, then only the required `discover`, `node inspect`, `queue list` or `plugin inventory`. |

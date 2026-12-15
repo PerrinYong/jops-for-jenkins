@@ -15,7 +15,7 @@ The harness turns error-prone Jenkins maintenance into verifiable steps for inst
 
 ## Boundaries
 
-- With a username and supported password or API token, the first request sends Basic Auth. Redirects return to the caller. Credentials never follow Location to another origin.
+- With a username and an API token (or a supported password), the first request sends Basic Auth. Redirects return to the caller. Credentials never follow Location to another origin.
 - Endpoints must stay within the Jenkins base path. Reject userinfo, parent segments, backslashes and repeatedly encoded traversal.
 - Responses default to 8 MiB maximum. Logs support smaller budgets. Bounded 429/502/503/504 retries apply to reads only. Retry a write once with a fresh cookie and crumb only after an explicit invalid crumb response.
 - HTTP errors omit response bodies and login redirect parameters. Headers use an allowlist. Model-visible JSON redacts sensitive fields and known authentication literals.

@@ -2,6 +2,12 @@
 
 English | [简体中文](acceptance.zh-CN.md)
 
+## 2026-12-16 · API token and build delivery
+
+- Disposable Windows Jenkins 2.568.3 with 62 pinned plugins and a separate node. A valid DPAPI token and an unavailable password path authenticated successfully. Triggering, tracking, failure diagnosis, configuration repair, downstream orchestration, Pipeline REST stages, archive retrieval and JCasC checks passed. One controlled failure yielded 62 checkpoint events (17,405 bytes) and 5 stdout events (1,722 bytes). Poll timing affects counts. The core-only fixture also passed. Schema checks validated 400 records with plugins and 116 without.
+- Read-only replay of a private historical build found 13 parameters, two nodes and two checkouts of the same SHA. Without the stage API, 33 stage entries were observed. Individual stage results remained unknown. All 11 replay records passed schema validation. Both report and standalone fetch returned the same 12,238-byte manifest. No live trigger, publication or configuration change.
+- An isolated copy exercised cold compilation, cache reuse and invalidation after source and Go flag changes. Windows PowerShell and PowerShell 7 shared the cache.
+
 ## 2026-12-15 · Parameter lookup and compact tracking
 
 A disposable Windows controller ran Jenkins 2.568.3 with 62 pinned plugins and a separate executor node. All jobs and identities were temporary. `tests/e2e/test-real-jenkins.ps1 -WithPlugins` passed. `tests/validate_contracts.py` validated 386 records across two JSONL files. Poll timing affects event counts.

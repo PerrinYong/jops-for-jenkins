@@ -15,6 +15,7 @@
 
 ## 本次已实现
 
+- 令牌优先、启动器缓存、连接和身份核验、Job 预检和离线差异、只读节点诊断、阶段跟踪、构建报告及归档 SHA-256 核验。
 - 有界 HTTP、路径/重定向边界、明确 crumb 重试、敏感头过滤。
 - Build ticket、checkpoint、Queue 404 关联恢复、明确结果/超时退出码。
 - 按服务端偏移读取有界日志尾部，诊断包标注证据可用性。
@@ -39,6 +40,6 @@
 
 优先研究 JCasC live/source 差异和插件原生验证，补齐空集合、supplementary files、Secret Source 与 reload 的实际契约。当前 config.xml 的计划机制不等同于 JCasC 语义 diff，不能以简单文本比对替代。
 
-Node Doctor、环境变量有效值推断、JJB provider、后台事件服务与 MCP adapter 延后；普通管理功能优先调用 jk/官方 CLI。对既有工具的通用缺陷优先准备可复现测试与上游贡献。
+节点远程命令、环境变量有效值推断、JJB provider、后台事件服务与 MCP adapter 延后；普通管理功能优先调用 jk/官方 CLI。对既有工具的通用缺陷优先准备可复现测试与上游贡献。
 
 [历史社区参与草稿](history/2026-09-05-community-participation-drafts.zh-CN.md)在 `docs/history/`；所有对外能力描述必须以当前验证记录为准。

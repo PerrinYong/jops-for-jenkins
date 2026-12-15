@@ -230,6 +230,17 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	if b.Result == nil || *b.Result != "SUCCESS" {
 		t.Fatal("real Pipeline did not succeed")
 	}
+	report, _, err := c.Report(ctx, name, b.Number, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	progress := report["progress"].(jenkins.Progress)
+	if progress.Source != "wfapi" || len(progress.Stages) == 0 {
+		t.Fatal("missing real Pipeline stage statuses")
+	}
+	if err := record(report); err != nil {
+		t.Fatal(err)
+	}
 	lookup, err := c.FindRuns(ctx, name, nil, 1)
 	if err != nil {
 		t.Fatal(err)

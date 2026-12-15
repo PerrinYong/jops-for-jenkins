@@ -122,6 +122,35 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	if _, err = c.ApplyConfig(ctx, *recovery, filepath.Join(dir, "after.xml")); err != nil {
 		t.Fatal(err)
 	}
+	// Test the agent-facing CLI with a synthetic API token. Only this loopback
+	// fixture is allowed to create jobs or submit builds.
+	checkCLI := func(args ...string) map[string]any {
+		t.Helper()
+		var out, diag bytes.Buffer
+		options := []string{"--url", address, "--no-proxy"}
+		if secretFile := os.Getenv("JOPS_E2E_TOKEN_FILE"); secretFile != "" {
+			options = append(options, "--user", "harness-test", "--token-file", secretFile)
+		}
+		cmd := append(append(append([]string{}, args[:2]...), options...), args[2:]...)
+		if code := cli.Run(cmd, nil, &out, &diag, "test"); code != 0 {
+			t.Fatalf("%s: %s", args[1], diag.String())
+		}
+		var data map[string]any
+		if err := json.Unmarshal(out.Bytes(), &data); err != nil {
+			t.Fatal(err)
+		}
+		record(data)
+		return data
+	}
+	checkCLI("connection", "test")
+	checkCLI("auth", "check", name)
+	checkCLI("node", "inspect", "--all")
+	checkCLI("node", "doctor", "--all")
+	checkCLI("job", "inspect", name)
+	pre := checkCLI("run", "preflight", "--param", "CHANNEL=candidate", name)
+	if pre["config"] == nil || pre["parameterMismatches"] != nil {
+		t.Fatal("preflight config missing or incorrect")
+	}
 	ticket, err := c.Trigger(ctx, name, url.Values{"CHANNEL": {"candidate"}})
 	if err != nil {
 		t.Fatal(err)
@@ -134,6 +163,17 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	if build.Result == nil || *build.Result != "SUCCESS" {
 		t.Fatalf("unexpected result: %+v", build)
 	}
+	num := fmt.Sprint(build.Number)
+	destination := filepath.Join(dir, "receipt")
+	report := checkCLI("run", "report", "--match", "*.txt", "--dir", destination, name, num)
+	if report["summary"].(map[string]any)["result"] != "SUCCESS" {
+		t.Fatal("missing summary")
+	}
+	original, err := os.ReadFile(filepath.Join(destination, "receipt.txt"))
+	if err != nil || strings.TrimSpace(string(original)) != "receipt" {
+		t.Fatal("artifact readback failed")
+	}
+	checkCLI("artifact", "fetch", "--match", "*.txt", "--dir", filepath.Join(dir, "verified"), "--expected-sha", jenkins.SHA(original), name, num)
 	bundle, err := c.Diagnose(ctx, name, build.Number, 4096)
 	if err != nil {
 		t.Fatal(err)
@@ -166,13 +206,13 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	// Exercise exactly one failed build via the same entry point used by agents.
 	journal := filepath.Join(dir, "events.jsonl")
 	args := []string{"run", "trigger", "--url", address, "--no-proxy", "--apply", "--follow",
-		"--interval", "150ms", "--wait", "60s", "--out", filepath.Join(dir, "ticket.json"),
+		"--progress", "stages", "--interval", "150ms", "--wait", "60s", "--out", filepath.Join(dir, "ticket.json"),
 		"--checkpoint", journal, "--param", "CHANNEL=candidate"}
 	for _, key := range []string{"JENKINS_USER", "JENKINS_AUTH_SECRET", "JENKINS_TOKEN", "JENKINS_CA_FILE"} {
 		t.Setenv(key, "")
 	}
 	if secretFile := os.Getenv("JOPS_E2E_TOKEN_FILE"); secretFile != "" {
-		args = append(args, "--user", options.Username, "--auth-secret-file", secretFile)
+		args = append(args, "--user", options.Username, "--token-file", secretFile)
 	}
 	var events, diagnostic bytes.Buffer
 	if code := cli.Run(append(args, name), nil, &events, &diagnostic, "test"); code != 3 {

@@ -15,6 +15,7 @@ Reuse JCasC, the official CLI and deployment tooling before adding subcommands. 
 
 ## Implemented
 
+- Token-first launcher with a build cache, connection and identity checks, job preflight and offline diff, read-only node diagnosis, stage tracking, reports and SHA-256 checks for downloads.
 - Bounded HTTP, path and redirect checks, explicit crumb retry and sensitive header filtering.
 - Build tickets, checkpoints, queue 404 recovery and distinct result and timeout exit codes.
 - Bounded log tails using server offsets. Diagnostic bundles indicate evidence availability.
@@ -39,6 +40,6 @@ Reuse JCasC, the official CLI and deployment tooling before adding subcommands. 
 
 Prioritize JCasC live/source drift, native validation, empty collections, supplementary files, Secret Source and reload semantics. The current config.xml plan cannot substitute for semantic JCasC comparison. Plain text comparison is insufficient.
 
-Defer Node Doctor, effective environment inference, a JJB provider, background events and an MCP adapter. Prefer jk or the official CLI for routine administration. Prepare reproducible cases and upstream contributions for general defects.
+Defer remote node commands, effective environment inference, a JJB provider, background events and an MCP adapter. Prefer jk or the official CLI for routine administration. Prepare reproducible cases and upstream contributions for general defects.
 
 [Historical community drafts](history/2026-09-05-community-participation-drafts.md) live in `docs/history/`. Ground public capability claims in current verification records.

@@ -9,13 +9,16 @@ description: 通过稳定 API、JCasC、Jenkinsfile、config.xml、官方 CLI �
 
 按任务选一行。常用构建、交付和配置决策见 [Agent 操作速查](docs/agent-playbook.zh-CN.md)。已知 Job 或构建号时跳过全量盘点。
 
-PowerShell 通过 `tools/invoke-jops.ps1 -- <args>` 复用已授权的 DPAPI 凭据。用 `pwsh -File` 或 `powershell -File` 时省略独立的 `--`。其他环境在仓库根执行 `go run ./tools/jops <args>`，需精确退出码时用二进制程序。选项放在 Job 前。仅在允许直连时用 `--no-proxy`。配置或登录异常查[认证](docs/authentication.zh-CN.md)。参数、输出、计划均不得含秘密。
+PowerShell 通过 `tools/invoke-jops.ps1 -- <args>` 复用已授权的 DPAPI 凭据，首选 API Token。用 `pwsh -File` 或 `powershell -File` 时省略独立的 `--`。其他环境在仓库根执行 `go run ./tools/jops <args>`，需精确退出码时用二进制程序。选项放在 Job 前。仅在允许直连时用 `--no-proxy`。配置或登录异常查[认证](docs/authentication.zh-CN.md)。参数、输出、计划均不得含秘密。
 
 | 目标 | 先做什么 |
 |---|---|
+| 新构建预检 | `run preflight --node worker --param BRANCH=main team/app`。核实参数、SCM、节点、队列和最近匹配记录。 |
+| 构建交付 | `run report --match '*manifest*.json' team/app 42` 同时下载和计算摘要。只取文件用 `artifact fetch --match '*.json' team/app 42`。 |
+| 登录或配置排错 | `auth check team/app`、`connection test`、`node doctor --all`、`job inspect team/app`、离线 `job diff before.xml after.xml`。 |
 | 最新构建、历史成功、排队、运行中任务、参数名、制品链接 | `run find --param BRANCH=main team/app`。非机密过滤条件可省略或重复指定。窗口内无匹配，不能据此认定未触发或安全重发。 |
 | 已知构建号或失败记录 | `run inspect team/app 42` 查完整归档链接，`run diagnose --max-bytes 8192 team/app 42` 查失败证据。 |
-| 已授权构建并取结果 | 核实输入和副作用。执行 `run trigger --apply --follow --out NEW.json --param BRANCH=main team/app`。省略 `--follow` 后保存 ticket 即返回。 |
+| 已授权构建并取结果 | 核实输入和副作用。执行 `run trigger --apply --follow --progress stages --out NEW.json --param BRANCH=main team/app`。省略 `--follow` 后保存 ticket 即返回。 |
 | 等待中断 | `run watch --changes-only --file NEW.json` 或 `--resume events.jsonl`。先查队列和历史，写入结果不明时禁止重发。 |
 | 接手项目或环境 | 读[项目接入](docs/project-integration.zh-CN.md)、项目 AGENTS、目标 Jenkinsfile 和脚本。项目语义和设备清单由项目与组织维护。 |
 | Controller、节点、插件未知 | 离线 `connection inspect`，再按需选 `discover`、`node inspect`、`queue list` 或 `plugin inventory`。 |

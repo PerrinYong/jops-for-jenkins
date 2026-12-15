@@ -15,14 +15,14 @@ import (
 )
 
 type connectionFlags struct {
-	url             string
-	username        string
-	authSecretFile  string
-	legacyTokenFile string
-	timeout         time.Duration
-	caFile          string
-	retries         int
-	noProxy         bool
+	url            string
+	username       string
+	authSecretFile string
+	tokenFile      string
+	timeout        time.Duration
+	caFile         string
+	retries        int
+	noProxy        bool
 }
 
 type headerFlags []string
@@ -51,8 +51,11 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, version strin
 	case "api":
 		return runAPI(args[1:], stdin, stdout, stderr)
 	case "connection":
+		if len(args) > 1 && args[1] == "test" {
+			return runOperation(args[0], args[1:], stdout, stderr)
+		}
 		return runConnection(args[1:], stdout, stderr)
-	case "run", "job", "node", "queue", "plugin", "jcasc":
+	case "auth", "artifact", "run", "job", "node", "queue", "plugin", "jcasc":
 		return runOperation(args[0], args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n\n", args[0])
@@ -199,7 +202,7 @@ func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
 	flags.StringVar(&connection.url, "url", os.Getenv("JENKINS_URL"), "Jenkins base URL (or JENKINS_URL)")
 	flags.StringVar(&connection.username, "user", os.Getenv("JENKINS_USER"), "Jenkins username (or JENKINS_USER)")
 	flags.StringVar(&connection.authSecretFile, "auth-secret-file", "", "file containing a Jenkins authentication secret")
-	flags.StringVar(&connection.legacyTokenFile, "token-file", "", "deprecated alias for --auth-secret-file")
+	flags.StringVar(&connection.tokenFile, "token-file", "", "protected file containing a Jenkins API token")
 	flags.DurationVar(&connection.timeout, "timeout", 30*time.Second, "request timeout")
 	flags.StringVar(&connection.caFile, "ca-file", os.Getenv("JENKINS_CA_FILE"), "custom PEM CA bundle; TLS verification remains enabled")
 	flags.IntVar(&connection.retries, "retries", 2, "retry count for read-only 429/502/503/504 responses (0..5)")
@@ -208,20 +211,20 @@ func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
 }
 
 func newClient(connection *connectionFlags) (*jenkins.Client, error) {
+	token := os.Getenv("JENKINS_TOKEN")
 	secret := os.Getenv("JENKINS_AUTH_SECRET")
-	legacySecret := os.Getenv("JENKINS_TOKEN")
-	if secret != "" && legacySecret != "" && secret != legacySecret {
-		return nil, errors.New("JENKINS_AUTH_SECRET and legacy JENKINS_TOKEN contain different values")
+	if secret != "" && token != "" && secret != token {
+		return nil, errors.New("JENKINS_AUTH_SECRET and JENKINS_TOKEN contain different values")
 	}
-	if secret == "" {
-		secret = legacySecret
+	if token != "" {
+		secret = token
 	}
-	if connection.authSecretFile != "" && connection.legacyTokenFile != "" {
-		return nil, errors.New("use only one of --auth-secret-file and legacy --token-file")
+	if connection.authSecretFile != "" && connection.tokenFile != "" {
+		return nil, errors.New("use only one of --auth-secret-file and --token-file")
 	}
-	secretFile := connection.authSecretFile
+	secretFile := connection.tokenFile
 	if secretFile == "" {
-		secretFile = connection.legacyTokenFile
+		secretFile = connection.authSecretFile
 	}
 	if secretFile != "" {
 		contents, err := os.ReadFile(secretFile)
@@ -229,6 +232,9 @@ func newClient(connection *connectionFlags) (*jenkins.Client, error) {
 			return nil, fmt.Errorf("read authentication secret file: %w", err)
 		}
 		secret = strings.TrimSpace(string(contents))
+		if secret == "" {
+			return nil, errors.New("empty authentication secret file")
+		}
 	}
 	return jenkins.New(jenkins.Options{
 		BaseURL:  connection.url,
@@ -424,14 +430,19 @@ func printUsage(output io.Writer) {
 
 Usage:
   jops version
-  jops discover [--url URL] [--user USER] [--auth-secret-file FILE]
-  jops connection inspect [--url URL] [--no-proxy]
+  jops discover [--url URL] [--user USER] [--token-file FILE]
+  jops auth check [job]
+  jops connection inspect|test [--url URL] [--no-proxy]
   jops api [options] <relative-endpoint>
+  jops run preflight [--node LABEL] [--param KEY=VALUE] [--show-default NAME] <job>
   jops run find [--param KEY=VALUE] [--limit 25] <job>
-  jops run trigger --apply --out ticket.json [--follow] [--param KEY=VALUE] <job>
+  jops run trigger --apply --out ticket.json [--follow --progress stages] [--param KEY=VALUE] <job>
   jops run watch|inspect|log|diagnose [options] [job] [number]
+  jops run report [--full] [--match GLOB --dir NEW] <job> <number>
+  jops artifact fetch --match GLOB [--dir NEW] [--expected-sha SHA256] <job> <number>
+  jops job diff <before.xml> <after.xml>
   jops job render|render-scm|plan|apply|inspect|export|verify [options] [job]
-  jops node list|inspect [options] [node]
+  jops node list|inspect|doctor [--all] [node]
   jops queue list [options]
   jops plugin inventory [options]
   jops jcasc schema|check [options]
@@ -441,10 +452,10 @@ Exit codes: 0 success; 1 request/verification error; 2 usage;
 3 completed non-SUCCESS build; 4 watch timeout/interruption (build continues).
 
 Authentication:
-  On Windows, prefer tools/invoke-jops.ps1 with a DPAPI-protected PSCredential.
-  Otherwise set JENKINS_URL, JENKINS_USER and JENKINS_AUTH_SECRET. The secret may
-  be a controller-supported password or API token and can be read with
-  --auth-secret-file. JENKINS_TOKEN and --token-file remain compatibility aliases.
+  Prefer HTTPS + username + Jenkins API token. On Windows configure
+  TokenCredentialPath for tools/invoke-jops.ps1 (DPAPI). Direct clients use
+  JENKINS_URL, JENKINS_USER and --token-file or JENKINS_TOKEN.
+  JENKINS_AUTH_SECRET / --auth-secret-file also support permitted passwords.
   No inline secret flag is provided to avoid process-list leaks.
   Use connection inspect before authenticated calls when a private Controller may
   be intercepted by HTTP_PROXY/HTTPS_PROXY; --no-proxy applies only to this process.
