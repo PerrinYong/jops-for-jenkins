@@ -1,4 +1,4 @@
-# Jenkins Harness — Deterministic Jenkins CLI (Go) & AI Agent Skill
+# Jenkins Harness — Jenkins CLI (Go) & AI Agent Skill for Build Tracking, Log Diagnosis, and Safe Config Changes
 
 English | [简体中文](README.zh-CN.md)
 
@@ -8,94 +8,77 @@ English | [简体中文](README.zh-CN.md)
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Jenkins Harness** turns fragile, asynchronous Jenkins maintenance into **deterministic, resumable, schema-validated state transitions** for both terminal engineers and AI Coding Agents (`Claude Code`, `OpenCode`, `Codex`).
+**Jenkins Harness** helps engineers and AI coding agents (`Claude Code`, `Codex`, `OpenCode`) inspect, trigger, follow, diagnose, and configure existing Jenkins CI/CD controllers from the command line—**without browser automation, controller-side plugins, MCP servers, or unrestricted Groovy Script Console access**.
 
-It pairs a zero-dependency Go CLI (`jops`) with a root [`SKILL.md`](SKILL.md) routing contract and operational handbooks (`docs/`) to close the full CI/CD maintenance loop—**without browser automation, arbitrary Groovy Script Console execution, or continuous background daemons**:
+It combines three pieces in one repository:
 
-`Discover -> Locate config owner -> Export / Plan (SHA drift check) -> Review & Confirm -> Apply (with snapshot) -> Read-back XML verification -> Trigger / Watch / Bounded failure diagnosis`
+- **`jops` (`tools/jops/`)** — a zero-dependency Go CLI built on the Go standard library and official Jenkins Remote APIs (`config.xml`, queue/build endpoints, progressive console logs, and JCasC validation).
+- **[`SKILL.md`](SKILL.md) + [`docs/agent-playbook.md`](docs/agent-playbook.md)** — a task-first routing entry point so coding agents pick the shortest read-only check before proposing any write.
+- **Operational guides (`docs/`)** — field notes for private-network proxies, credentials, static Windows/macOS/Linux build nodes, Pipeline-from-SCM jobs, and artifact verification.
 
----
-
-## Why Jenkins Harness? (4 Real Failure Modes Solved)
-
-Giving an AI agent raw `curl`, Groovy Script Console access, or a naive REST wrapper against a live Jenkins Controller fails in predictable, dangerous ways:
-
-| Real Jenkins Failure Mode | What Usually Goes Wrong | Deterministic Contract in `jops` |
-| --- | --- | --- |
-| **1. Vanishing Queue Items** (`JENKINS-31039`) | Queue URLs return `404` ~30s after execution starts; naive clients lose the queue-to-build link or dangerously guess `lastBuild`. | **Pre-allocated build ticket** (`ticket.json`) + checkpointed watcher that recovers the exact build from bounded history by `queueId` (or returns explicit `ambiguous`, never guessing). |
-| **2. Multi-Hundred-MB Console Logs** | `300MB+` build logs crash SSE streams, blow up LLM context windows, or silently truncate early while the actual failure sits at the tail. | **Server byte-cursor pagination** (`run diagnose --max-bytes 65536`) producing a bounded, schema-validated `evidence.json` bundle with explicit truncation markers. |
-| **3. Silent XML Normalization & Config Drift** | Posting a template `config.xml` wipes unknown plugin fields; Jenkins fills defaults and returns `HTTP 200`, masking drift or partial failure. | **`export -> SHA-bound plan -> non-overwriting snapshot -> confirmed apply -> XML 1.1-compatible read-back check`**, returning `verification-required` when server normalization differs. |
-| **4. Secrets Leaked in CLI Flags & Agent Logs** | Tokens or passwords passed as literal CLI arguments end up in shell history, process lists, and LLM conversation transcripts. | **Zero secret-literal flags**: `jops` only reads secrets from `--auth-secret-file`, protected env vars, or an optional Windows DPAPI `PSCredential` launcher. |
-
-## How It Compares to Existing Jenkins Tools
-
-Jenkins Harness does **not** reinvent Jenkins itself or clone broad administrative CLIs. It reuses official Jenkins Remote APIs and JCasC endpoints while adding the deterministic state, safety, and evidence layer missing for autonomous or human-reviewed operations:
-
-| Tool | Primary Strength | Boundary & Why Jenkins Harness Exists |
-| --- | --- | --- |
-| **Official Jenkins CLI / Remote API** | Built-in endpoints for triggering builds, streaming logs, and reading/writing `config.xml`. | Low-level transport primitives; does not provide persisted queue-to-build recovery tickets, SHA-bound config `plan/apply/verify`, or bounded JSON failure bundles. |
-| **[`avivsinai/jenkins-cli` (`jk`)](https://github.com/avivsinai/jenkins-cli)** | Broad human/agent CLI covering contexts, keychains, jobs, nodes, credentials, and plugins. | `jenkins-harness` avoids duplicating a general-purpose admin CLI; it focuses narrowly on **drift-checked config changes, non-2xx truth guarantees, and bounded failure evidence**. |
-| **[`ysmaoui/jkit`](https://github.com/ysmaoui/jkit)** | Clean terminal workflow for build trigger/wait and byte-paginated stage logs. | Inspires bounded log pagination, while `jenkins-harness` extends the contract to `config.xml` / JCasC `plan -> apply -> read-back verify`, offline proxy diagnosis, and strict JSON schemas. |
-| **Jenkins MCP Server Plugin** | Official MCP protocol surface hosted inside Jenkins (`2.541.3+`). | Requires installing a controller-side plugin (often blocked on legacy/enterprise LTS controllers) and exposes raw protocol calls rather than client-side plan/snapshot/ticket safety rails. |
+All commands default to read-only. Every server write or build trigger requires `--apply` after reviewing its target and side effects.
 
 ---
 
-## Quick Start
+## Common Workflows & Use Cases
 
-### Option 1: Prebuilt `jops` Binary or Go Source (Linux / macOS / Windows)
+For a one-page command lookup table, see the **[Agent Playbook](docs/agent-playbook.md)**. The examples below use `jops` as shorthand for `tools/invoke-jops.ps1 --` (Windows) or `go run ./tools/jops` (cross-platform).
 
-Download a prebuilt `jops` binary for Linux, macOS, or Windows from **[Releases](https://github.com/PerrinYong/jenkins-harness/releases)**, or run directly from source with **Go 1.24+** (zero external runtime dependencies):
+### 1. Check Whether a Branch or Version Already Built (Before Retriggering)
 
-```bash
-export JENKINS_URL="https://jenkins.example.com/jenkins"
-export JENKINS_USER="automation-user"
-
-# Secret can be an API Token or controller-supported password stored in a protected file
-go run ./tools/jops discover --auth-secret-file /path/to/jenkins-secret.txt
-go run ./tools/jops node list --auth-secret-file /path/to/jenkins-secret.txt
-go run ./tools/jops plugin inventory --auth-secret-file /path/to/jenkins-secret.txt
-```
-
-When internal controllers sit behind corporate proxies that hijack private subnets, inspect routing **offline** (sends zero network requests) and bypass proxy per call:
+Before starting a duplicate build or overwriting release artifacts, check the job's queue state, active runs, latest matching build, and last passing build in one read-only call:
 
 ```bash
-go run ./tools/jops connection inspect --url http://jenkins.internal.example:8080
-go run ./tools/jops discover --url http://jenkins.internal.example:8080 --no-proxy --auth-secret-file /path/to/jenkins-secret.txt
+# Scan the latest 25 runs for exact non-secret parameter matches
+jops run find --param BRANCH=main --param VERSION=1.2.0 team/app
+
+# Omit --param to inspect the latest runs, active builds, queue state, and parameter names
+jops run find team/app
 ```
 
-### Option 2: Install as an AI Agent Skill (`Claude Code` / `OpenCode` / `Codex`)
+If the newest matching run failed or is still running, `run find` also reports `previousSuccess` (when present in the scan window) along with up to 5 artifact URLs so you can compare against the last known-good build.
 
-Point your coding agent to this repository (or symlink/copy it into `~/.claude/skills/jenkins-harness` or `~/.codex/skills/jenkins-harness`). [`SKILL.md`](SKILL.md) routes the agent by maintenance scenario so it inspects live controller state, generates a read-only `plan.json`, asks for explicit human confirmation before any write, and verifies build evidence.
+### 2. Trigger, Follow, and Resume a Build Across Queue 404s
 
-### Option 3: Windows Protected-Credential Launcher (DPAPI `PSCredential`)
-
-On Windows workstations where multiple agent sessions share an approved operator account without minting per-agent tokens, use `tools/invoke-jops.ps1` with a DPAPI-encrypted `Export-Clixml` credential referenced in `.local/jenkins-connection.psd1` (gitignored):
-
-```powershell
-@{
-    JenkinsUrl     = 'https://jenkins.example.com/'
-    CredentialPath = 'C:\private\jenkins-admin.credential.xml'
-}
-```
-
-```powershell
-tools/invoke-jops.ps1 -- discover --no-proxy
-tools/invoke-jops.ps1 -- node inspect --no-proxy windows-native
-```
-
-See [Authentication & Credential Boundaries](docs/authentication.md) for enterprise CA (`--ca-file`), proxy variables, and secret redaction rules.
-
----
-
-## High-Frequency Deterministic Workflows
-
-[Agent quick reference](docs/agent-playbook.md)
-
-### 1. Create or Modify a Pipeline Job (`export -> plan -> apply`)
+Jenkins queue items expire roughly 30 seconds after execution begins (`JENKINS-31039`), and polling a 20-minute build every few seconds can flood an AI agent's context window. `run trigger` reserves a local `ticket.json` before sending the `POST`, syncs the `queueId` immediately, and with `--follow` prints **only state changes**:
 
 ```bash
-# Render a new single-branch Pipeline-from-SCM XML (references Jenkins credential ID only—never raw git secrets)
-go run ./tools/jops job render-scm \
+# Trigger once after confirming job side effects; emit compact state-change JSONL
+jops run trigger --apply --follow --out ticket.json --wait 20m --param BRANCH=main team/app
+
+# Optional: keep every raw poll on disk while keeping stdout compact
+jops run trigger --apply --follow --out ticket.json --checkpoint events.jsonl --wait 20m --param BRANCH=main team/app
+
+# If your terminal or agent session disconnects, resume tracking the exact same build
+jops run watch --changes-only --file ticket.json
+```
+
+In our real Jenkins LTS end-to-end test, `--follow` reduced stdout volume from 63 raw poll records (`17,839` bytes) to 5 state-change records (`1,685` bytes)—about **90% less JSONL output** entering model context.
+
+### 3. Diagnose Failed Builds When Console Logs Are Hundreds of Megabytes
+
+Large C++, Unity, Unreal, or monorepo builds routinely produce `100MB–300MB+` console logs that break streaming connections or blow past LLM token limits while the real error sits near the end:
+
+```bash
+# Collect first failed stage, JUnit test summary, and log tail within an 8 KiB budget
+jops run diagnose --max-bytes 8192 team/app 42
+
+# List all archived artifacts and build metadata for a known build number
+jops run inspect team/app 42
+
+# Page through progressive console output by exact server byte offset when needed
+jops run log --start 0 --max-bytes 65536 team/app 42
+```
+
+Every bounded response marks whether data was truncated (`truncated: true`) and reports the next byte cursor instead of pretending partial output is complete.
+
+### 4. Create or Edit Jenkins Jobs Without Wiping Plugin Fields
+
+Posting a handwritten or LLM-generated `config.xml` directly to an existing Jenkins job often strips unknown plugin blocks and triggers while Jenkins fills defaults and still returns `HTTP 200`. `jops` separates creation from minimal updates and verifies the server's read-back XML:
+
+```bash
+# Case A: Create a new single-branch Pipeline-from-SCM job (stores Jenkins credential ID only, never raw Git secrets)
+jops job render-scm \
   --scm-url ssh://git@git.example.com/team/repository.git \
   --credentials-id team-git-ssh \
   --branch '*/main' \
@@ -104,90 +87,199 @@ go run ./tools/jops job render-scm \
   --parent-credentials \
   --out desired.xml
 
-# Or export an existing Job first so unknown plugin fields, triggers, and properties are preserved
-go run ./tools/jops job export --sensitive-output --out current.xml team/app
-
-# Build a SHA-bound plan (checks controller, job identity, current SHA, and target SHA)
-go run ./tools/jops job plan --file desired.xml --out plan.json team/app
-
-# After human review of plan.json, apply with an automatic non-overwriting pre-change snapshot
-go run ./tools/jops job apply --apply --file plan.json --snapshot before.xml
+jops job plan --create --file desired.xml --out plan.json team/new-service
+jops job apply --apply --file plan.json
 ```
-
-### 2. Find an existing build or follow one authorized trigger
 
 ```bash
-# Read-only. Omit the filter to look up any run of this job.
-go run ./tools/jops run find --param BRANCH=main team/app
+# Case B: Modify an existing job while preserving unknown plugin settings and triggers
+jops job export --sensitive-output --out current.xml team/app
+# Edit a copy (desired.xml) minimally, then generate a SHA-bound field diff (secrets redacted)
+jops job plan --file desired.xml --out plan.json team/app
 
-# Only after authorization. Use a fresh ticket for each new build.
-go run ./tools/jops run trigger --apply --follow --out ticket.json --wait 20m --param BRANCH=main team/app
-
-# After interruption, continue observing the original build.
-go run ./tools/jops run watch --changes-only --file ticket.json
+# Apply after review: rejects concurrent SHA drift, saves a non-overwriting snapshot, and re-fetches XML
+jops job apply --apply --file plan.json --snapshot before.xml
 ```
 
-`run find` reports the latest match and a distinct earlier success when relevant. Use `run inspect team/app 42` for the complete archive list and `run diagnose --max-bytes 8192 team/app 42` for failure evidence. See [operations](docs/operations.md) for bounded history, checkpoints and side effects.
+When Jenkins normalizes XML or injects default fields on write, `job apply` returns `verification-required` with the exact post-write digest instead of silently reporting clean parity.
 
-For automation use the Windows launcher or a compiled binary to preserve exit codes. `go run` collapses nonzero codes to 1.
+### 5. Troubleshoot Corporate Proxy 502s, Blocked Queues, Nodes, and JCasC
 
-- `0` Request completed. A followed build finished successfully.
-- `1` Request or verification error
-- `2` CLI usage error
-- `3` Build ended with a non-success result
-- `4` Client wait interrupted or timed out. The server build may still be running.
+```bash
+# Check offline whether HTTP_PROXY / HTTPS_PROXY is hijacking a private Jenkins URL (sends zero network packets)
+jops connection inspect --url http://jenkins.internal.example:8080
+
+# Connect directly for this call without altering global proxy variables
+jops discover --url http://jenkins.internal.example:8080 --no-proxy
+
+# Check why builds are stuck in queue or whether an executor node went offline
+jops queue list
+jops node list
+jops node inspect windows-builder-01
+
+# Validate JCasC YAML against the controller's live plugins without reloading Jenkins (experimental)
+jops jcasc check --file examples/controller-node.yaml
+```
 
 ---
 
-## Repository Architecture
+## Why Not Just Use `curl`, Browser Automation, or Groovy?
+
+Connecting an AI agent or shell script directly to a production Jenkins controller usually breaks in four places:
+
+| Common Jenkins Trap | What Happens with Raw Scripts / Naive Wrappers | How `jops` Handles It |
+| --- | --- | --- |
+| **Queue items vanish (`JENKINS-31039`)** | Queue URLs return `404` ~30s after a build starts. Scripts lose track or guess `lastBuild`, picking up someone else's run on shared jobs. | Pre-reserves `ticket.json` before `POST`, then recovers the run from recent build history by `queueId` (or reports `ambiguous`—never guesses). |
+| **Multi-hundred-MB console logs** | `300MB+` logs drop connections, exhaust LLM context windows, or truncate the first few MB while the actual linker/signing error sits at the tail. | Reads logs by server byte cursor (`--max-bytes`), probes log tails safely, and emits schema-validated JSON with explicit truncation flags. |
+| **Silent `config.xml` drift & `HTTP 200`** | Overwriting `config.xml` drops unmodeled plugin tags; Jenkins XStream also emits `XML 1.1` headers that standard Go `encoding/xml` rejects. | Handles XStream `XML 1.1`, preserves unknown fields on export, checks live SHA before write, saves a recovery snapshot, and re-reads stored XML. |
+| **Leaked credentials & proxy `502`s** | Passing tokens on CLI flags exposes them in shell history, `ps`, and chat transcripts; corporate proxies intercept internal controllers with `502` timeouts. | Refuses inline secret flags (`--auth-secret-file`, env vars, or Windows DPAPI `PSCredential`), redacts sensitive JSON/headers, and inspects proxy routing offline. |
+
+---
+
+## Quick Start (CLI & AI Agent Skill)
+
+### 1. Run from the Terminal (Linux / macOS / Windows)
+
+`jops` uses only the Go 1.24+ standard library—no third-party Go modules or runtime daemons.
+
+**Cross-platform (`go run` or compiled binary):**
+
+```bash
+git clone https://github.com/PerrinYong/jenkins-harness.git
+cd jenkins-harness
+
+export JENKINS_URL="https://jenkins.example.com/jenkins"
+export JENKINS_USER="ci-operator"
+
+# Authenticate via a protected file (API token or controller-accepted password; never inline CLI flags)
+go run ./tools/jops discover --auth-secret-file ~/.secrets/jenkins-secret.txt
+
+# Or build a local binary when scripts need exact non-zero exit codes (0..4)
+go build -o jops ./tools/jops
+./jops run find team/app
+```
+
+> Tagged prebuilt binaries are also available under **[GitHub Releases](https://github.com/PerrinYong/jenkins-harness/releases)**; build from `main` for the latest `run find` and compact `--follow` workflows.
+
+**Windows workstation with shared DPAPI credentials (`tools/invoke-jops.ps1`):**
+
+On Windows machines where your terminal and local coding agents share an approved operator credential without minting a separate API token per agent, store a DPAPI-encrypted `Export-Clixml` credential path in `.local/jenkins-connection.psd1` (gitignored):
+
+```powershell
+@{
+    JenkinsUrl     = 'https://jenkins.example.com/'
+    CredentialPath = 'C:\private\jenkins-operator.credential.xml'
+}
+```
+
+```powershell
+./tools/invoke-jops.ps1 -- discover --no-proxy
+./tools/invoke-jops.ps1 -- run find --no-proxy team/app
+```
+
+See **[Authentication & Credential Boundaries](docs/authentication.md)** for custom enterprise CAs (`--ca-file`), `JENKINS_AUTH_SECRET`, and proxy setup.
+
+#### Exit Codes for Scripts & Agents
+
+Use the Windows launcher (`tools/invoke-jops.ps1`) or a compiled `jops` binary when automation branches on exit codes (`go run` folds all non-zero exit codes into `1`):
+
+| Exit Code | Meaning |
+| --- | --- |
+| `0` | Command succeeded (or a followed build finished with `SUCCESS`). |
+| `1` | HTTP, authentication, or post-write verification error. |
+| `2` | CLI usage error or missing required confirmation (`--apply`). |
+| `3` | Followed build completed with a non-`SUCCESS` result (`FAILURE`, `ABORTED`, `UNSTABLE`). |
+| `4` | Client wait timed out or was interrupted; the build may still be running on Jenkins. |
+
+### 2. Hand Off Setup to Your AI Agent (`Claude Code` / `Codex` / `OpenCode`)
+
+Clone or symlink this repository into `~/.claude/skills/jenkins-harness` or `~/.codex/skills/jenkins-harness`, or copy-paste this prompt directly to your coding agent:
 
 ```text
-SKILL.md              Single Agent Skill entry point routing by maintenance scenario
-docs/                 Operational handbooks: API, auth, safety, production nodes, acceptance
-tools/jops/           Zero-dependency Go CLI implementation and unit/protocol regression tests
-examples/             Adaptable JCasC controller-node YAML and Pipeline Jenkinsfiles
-tests/e2e/            Isolated loopback Jenkins LTS controller + 62-plugin locked E2E harness
-tests/contracts/      Draft 2020-12 JSON Schemas validating machine-readable CLI outputs
+Clone https://github.com/PerrinYong/jenkins-harness into your skills directory (or read it locally), follow its "For AI Coding Agents" section and root SKILL.md, tell me which local credential file to prepare without asking for secrets in chat, and run a read-only check on my Jenkins job.
+```
+
+---
+
+## Choosing the Right Jenkins Tool
+
+Jenkins Harness focuses on verifiable config changes, resumable build tracking, and bounded failure evidence rather than duplicating broad administrative CLIs:
+
+| Tool | Best For | How Jenkins Harness Differs or Complements It |
+| --- | --- | --- |
+| **Official Jenkins CLI / Remote API** | Built-in endpoints on every Jenkins controller for triggering jobs, streaming logs, and reading/writing `config.xml`. | `jops` builds on these official endpoints, adding durable `queueId` recovery tickets, SHA-checked `plan/apply`, XML 1.1 handling, and bounded JSON outputs. |
+| **[`avivsinai/jenkins-cli` (`jk`)](https://github.com/avivsinai/jenkins-cli)** | Full-featured day-to-day Jenkins CLI with contexts, OS keychains, credential management, nodes, and plugins. | Use `jk` when you want broad `gh`-style admin coverage; use `jenkins-harness` when you want strict `export -> plan -> snapshot -> verify` rails and low-token agent playbooks. |
+| **[`ysmaoui/jkit`](https://github.com/ysmaoui/jkit)** | Lightweight terminal workflow for triggering builds and paging stage logs. | Inspired our byte-cursor log pagination; `jenkins-harness` adds `config.xml` / JCasC checks, parameter run lookup (`run find`), offline proxy inspection, and JSON Schema contracts. |
+| **Jenkins MCP Server Plugin** | Native MCP protocol endpoint hosted inside modern Jenkins controllers (`2.541.3+`). | Requires installing a plugin on the controller (often restricted on enterprise LTS instances) and still leaves client-side drift checks, snapshots, and log budgets to the caller. |
+
+---
+
+## For AI Coding Agents (Onboarding & Execution Contract)
+
+If a user pointed you (`Claude Code`, `Codex`, `OpenCode`, or another coding agent) to this repository or URL, follow these rules verbatim:
+
+1. **Bootstrap & Credential Safety:** Clone or symlink this repository to your skills directory (e.g. `~/.claude/skills/jenkins-harness` or `~/.codex/skills/jenkins-harness`) or invoke from a local checkout. Verify `go version` (`1.24+`). **Never ask the user to paste passwords or API tokens in chat**—instruct them to populate `.local/jenkins-connection.psd1` (Windows DPAPI `PSCredential`) or a `0600` local file passed via `--auth-secret-file`.
+2. **Stop Re-reading `README.md` After Setup:** For daily Jenkins tasks, route directly from root **[`SKILL.md`](SKILL.md)** and **[`docs/agent-playbook.md`](docs/agent-playbook.md)** to minimize context tokens. When working on a business repository, read that project's `AGENTS.md` + `Jenkinsfile` and follow **[`docs/project-integration.md`](docs/project-integration.md)**. When modifying `jenkins-harness` itself, read **[`AGENTS.md`](AGENTS.md)**.
+3. **Read-Only Default & Human Confirmation Gate:** Never pass `--apply` (triggers, config writes, mutating `api` calls) until you state the exact controller, job, parameters, and external side effects (uploads, tags, releases) and receive explicit human approval.
+4. **Targeted Queries & Exact Exit Codes:** Options must precede positional arguments. When job or build number is known, call `run find`, `run inspect`, or `run diagnose --max-bytes 8192` directly and skip full `discover`. Use `tools/invoke-jops.ps1 -- <args>` (Windows) or a compiled binary (`go build -o .local/build/jops ./tools/jops`) when branching on exit codes `0..4` (`go run` collapses non-zero codes to `1`).
+5. **No Blind Retriggers & Verify Real Delivery:** On `exit 4` (timeout/interruption), network errors, or `latest=null`, reconcile `ticket.json` and `queue list` before acting—never retrigger blindly. Never infer artifact delivery from `SUCCESS` alone; check commit SHA, artifacts, checksums, and `truncated` markers.
+
+---
+
+## Repository Layout & Guides
+
+```text
+SKILL.md              Single Agent Skill entry point routed by operational task
+docs/                 Focused operational guides (playbook, operations, auth, nodes, safety, acceptance)
+tools/jops/           Zero-dependency Go CLI source and unit / protocol regression tests
+tools/invoke-jops.ps1 Windows DPAPI credential launcher preserving exact CLI exit codes
+examples/             Reference JCasC controller-node YAML and Pipeline Jenkinsfiles
+tests/e2e/            Disposable local Jenkins LTS + 62 SHA-256-locked plugin E2E suite
+tests/contracts/      Draft 2020-12 JSON Schemas validating CLI machine outputs
 ```
 
 ### Documentation Map
 
-- [Repository guidance](AGENTS.md) · [Agent playbook](docs/agent-playbook.md)
-- **Contract & Onboarding:** [`docs/project-integration.md`](docs/project-integration.md)
-- **Lifecycle & Node Operations:** [`docs/maintenance.md`](docs/maintenance.md) · [`docs/production-practices.md`](docs/production-practices.md)
-- **Auth, HTTP & Safety Rails:** [`docs/authentication.md`](docs/authentication.md) · [`docs/http-api.md`](docs/http-api.md) · [`docs/operations.md`](docs/operations.md) · [`docs/safety.md`](docs/safety.md)
-- **Architecture, Acceptance & Roadmap:** [`docs/architecture.md`](docs/architecture.md) · [`docs/acceptance.md`](docs/acceptance.md) · [`docs/roadmap.md`](docs/roadmap.md)
+- **Start Here:** [Repository Guidance (`AGENTS.md`)](AGENTS.md) · [Task-First Agent Playbook](docs/agent-playbook.md) · [Job & Build Operations](docs/operations.md)
+- **Project & Node Operations:** [Project Integration](docs/project-integration.md) · [Maintenance Lifecycle](docs/maintenance.md) · [Multi-Platform Node Production Practices](docs/production-practices.md)
+- **Auth, API & Safety:** [Authentication](docs/authentication.md) · [HTTP API & Stability Tiers](docs/http-api.md) · [Safety Rails](docs/safety.md)
+- **Design & Evidence:** [System Architecture](docs/architecture.md) · [Acceptance Records](docs/acceptance.md) · [Roadmap](docs/roadmap.md)
 
 ---
 
-## Verification & Honest Acceptance Boundary
+## Verification & Current Scope Boundaries
 
-Run unit tests, static checks, contract validation, and the isolated real-Jenkins E2E fixture:
+Every push runs Go unit tests across Linux, macOS, and Windows (including `-race` and JSON Schema validation on Linux) plus an isolated **real Jenkins LTS controller E2E suite** on Windows (`core` and `62 pinned plugins`):
 
 ```powershell
 gofmt -w ./tools/jops
 go test ./...
 go vet ./...
+go build -o .local/build/jops ./tools/jops
+
 python -m pip install jsonschema==4.26.0
 python tests/validate_contracts.py
 
-# Spins up an isolated loopback Jenkins LTS controller with synthetic credentials (never touches user Jenkins)
+# Launches a disposable loopback Jenkins LTS controller with synthetic credentials (never touches your Jenkins)
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.ps1 -WithPlugins
 ```
 
-> **Evidence & Scope Boundary (see [`docs/acceptance.md`](docs/acceptance.md)):**
-> - **Verified against a real isolated Jenkins LTS 2.568.3 controller** (Windows x64, Temurin JRE 21, `/jenkins/` subpath, JCasC + 62 SHA-256-locked plugins, WebSocket inbound agent, 516 JSON Schema-validated output records) plus multi-OS (`ubuntu`, `macos`, `windows`) Go CI unit/race suites.
-> - **Explicitly not yet claimed as production-verified:** live Linux/macOS build agents (cross-compiled CLI binaries are provided for convenience), enterprise OIDC/SSO front-doors, live multibranch SCM checkouts, concurrent multi-writer controller locks, or automatic transactional rollback. JCasC commands remain marked `experimental`.
+**What is verified vs. not yet claimed (full details in [`docs/acceptance.md`](docs/acceptance.md)):**
 
-## Engineering Deep Dives (on `pystone.net`)
+- **Verified:** Real isolated Jenkins LTS `2.568.3` on Windows x64 (Temurin JRE 21, `/jenkins/` subpath, JCasC with 62 SHA-256-pinned plugins, separate WebSocket inbound executor node, parameter lookup, compact `--follow` tracking, `config.xml` drift/recovery, and hundreds of Draft 2020-12 schema-validated JSONL records) plus 3-OS Go unit and protocol regression suites.
+- **Not yet production-verified:** Live Linux or macOS build nodes, complex enterprise SSO/OIDC login gateways, live private multibranch SCM checkouts, or concurrent multi-writer controller locks (SHA checks guard against accidental drift, not atomic server-side transactions). `jcasc` commands remain marked `experimental`.
 
-This repository is paired with production CI/CD and Jenkins internals notes published on **[pystone.net](https://www.pystone.net/)**:
+---
 
-- [CI Tool Selection in the Agent Era: Woodpecker CI vs. Jenkins under Native Multi-OS & Agent API Constraints](https://www.pystone.net/en/notes/agent-era-ci-tool-selection/) ([中文版](https://www.pystone.net/notes/agent-era-ci-tool-selection/))
-- [Jenkins Architecture and Execution Internals: Executors, Workspaces, and `@tmp` Durable Tasks](https://www.pystone.net/en/notes/jenkins-architecture-internals/) ([中文版](https://www.pystone.net/notes/jenkins-architecture-internals/))
-- [Jenkins Script Invocation & Exit Codes Across C#, Batch, and Shell Stages](https://www.pystone.net/en/notes/jenkins-cross-language-integration/) ([中文版](https://www.pystone.net/notes/jenkins-cross-language-integration/))
+## Related Jenkins & CI Engineering Notes
+
+Companion engineering articles on **[pystone.net](https://www.pystone.net/)**:
+
+- [CI Tool Selection in the Agent Era: Comparing Woodpecker CI and Jenkins under Native Multi-OS & Agent API Constraints](https://www.pystone.net/en/notes/agent-era-ci-tool-selection/) ([中文版](https://www.pystone.net/notes/agent-era-ci-tool-selection/))
+- [Jenkins Architecture and Execution Internals: Executors, Workspaces, and `@tmp` Control Files](https://www.pystone.net/en/notes/jenkins-architecture-internals/) ([中文版](https://www.pystone.net/notes/jenkins-architecture-internals/))
+- [Jenkins Script Invocation & Exit Codes Across Pipeline, Batch, Shell, and C# Processes](https://www.pystone.net/en/notes/jenkins-cross-language-integration/) ([中文版](https://www.pystone.net/notes/jenkins-cross-language-integration/))
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE). A [Simplified Chinese translation](LICENSE.zh-CN.md) is available for reference.
+Licensed under the [Apache License 2.0](LICENSE). A [Simplified Chinese reference translation](LICENSE.zh-CN.md) is also included.

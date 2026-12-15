@@ -1,4 +1,4 @@
-# Jenkins Harness — 面向 AI Agent 与终端工程师的确定性 Jenkins 运维工具（Go CLI + Agent Skill）
+# Jenkins Harness — 面向日常构建排障与 AI Agent 协作的 Jenkins 命令行工具与运维技能库
 
 [English](README.md) | 简体中文
 
@@ -8,94 +8,77 @@
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.zh-CN.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Jenkins Harness** 将易出错、异步且带副作用的 Jenkins 配置、构建与排障操作，收敛为 **可恢复、可校验、机器输出受 JSON Schema 约束的确定性状态转换**，同时服务于终端工程师与 AI 编程智能体（`Claude Code`、`OpenCode`、`Codex`）。
+**Jenkins Harness** 让工程师和 AI 编程助手（`Claude Code`、`Codex`、`OpenCode`）直接通过命令行完成存量 Jenkins 的构建查询、触发跟踪、大日志失败定位与 Job 配置变更——**无需打开浏览器点页面，无需在 Jenkins 服务端加装插件或运行 MCP Server，也不必默认开放高风险的 Groovy Script Console**。
 
-仓库由零外部运行时依赖的 Go 命令行工具 `jops`、根级统一能力路由 [`SKILL.md`](SKILL.zh-CN.md) 以及经过实测校核的维护手册 `docs/` 组成——**不依赖脆弱的浏览器自动化、不默认开放高风险 Groovy Script Console、也不要求常驻后台守护进程**：
+仓库由三部分组成：
 
-`了解现状 (Discover) -> 定位配置所有者 -> 导出或最小修改 -> 生成带 SHA 漂移检查的 Plan -> 人工审阅确认 -> 带快照 Apply -> 写后回读 XML 校验 -> 触发 / 可恢复监听 / 有界失败诊断`
+- **`jops`（`tools/jops/`）**：仅依赖 Go 标准库的命令行程序，基于 Jenkins 官方 Remote API、`config.xml`、渐进式控制台日志与 JCasC 校验接口构建。
+- **[`SKILL.md`](SKILL.zh-CN.md) + [`docs/agent-playbook.zh-CN.md`](docs/agent-playbook.zh-CN.md)**：按具体任务路由的极简入口，让 Agent 先用最短只读命令拿齐证据，再在需要写入前停下来交由人工确认。
+- **运维实践手册（`docs/`）**：沉淀了内网代理排查、凭据保护、Windows/macOS/Linux 静态构建节点、GitSCM 流水线以及制品核验的操作基线。
 
----
-
-## 为什么需要 Jenkins Harness？（解决 4 类真实生产故障）
-
-让 AI Agent 直接裸调 `curl`、拼接 `config.xml` 或通过无状态包装器操作真实 Jenkins Controller，极易触发以下四类严重问题：
-
-| 真实 Jenkins 运维痛点 | 裸调 API / 普通脚本的典型翻车方式 | `jops` 的确定性契约 |
-| --- | --- | --- |
-| **1. 构建队列快速消失**（`JENKINS-31039`） | 任务开跑约 30 秒后 Queue URL 即返回 `404`；客户端极易丢失 `queue -> build` 映射，甚至危险地去猜 `lastBuild`。 | **触发前预留持久化 `ticket.json`** + `checkpoint` 断点恢复：Queue 过期后按 `queueId` 在有界构建历史中精确找回同一构建（无法唯一确认时显式返回 `ambiguous`，绝不猜测）。 |
-| **2. 数百 MB 超大控制台日志** | `300MB+` 构建日志直接拉爆 SSE 连接与大模型上下文窗口，或只截前几 MB 漏掉真正位于尾部的编译报错。 | **按服务端字节游标有界分页读取**（`run diagnose --max-bytes 65536`），输出带显式截断标记与测试/阶段摘要的 `evidence.json` 诊断包。 |
-| **3. 盲写覆盖与 `HTTP 200` 假成功** | 用模板直接覆盖已有 Job 会抹掉未知插件字段与触发器；Jenkins 写后自动补默认字段并返回 `200`，掩盖配置漂移。 | **`export -> SHA 绑定 plan -> 不覆盖快照 -> 确认后 apply -> 兼容 XML 1.1 的写后回读比对`**；服务端发生归一化差异时返回 `verification-required`，绝不仅凭 `2xx` 谎报成功。 |
-| **4. 命令行参数泄露凭据** | 把密码或 API Token 直接写在命令行字面量中，导致密钥进入终端历史、进程列表与 Agent 对话日志。 | **零明文密钥参数设计**：仅接受 `--auth-secret-file`、受保护环境变量或可选的 Windows DPAPI 加密凭据启动器。 |
-
-## 与现有 Jenkins 工具的生态边界对比
-
-本项目不重复造“大而全的 Jenkins 管理 CLI”，而是在官方 Remote API 与 JCasC 之上补齐**面向自动化与 Agent 审阅的确定性状态机与安全护栏**：
-
-| 工具 / 方案 | 核心优势 | 边界差异与本项目定位 |
-| --- | --- | --- |
-| **Jenkins 官方 CLI / Remote API** | 原生提供触发构建、流式日志与 `config.xml` 读写接口。 | 属底层传输原语；不包含跨进程持久化构建 Ticket、带 SHA 漂移拦截的 `plan/apply/verify` 闭环及有界 JSON 诊断包。 |
-| **[`avivsinai/jenkins-cli` (`jk`)](https://github.com/avivsinai/jenkins-cli)** | 覆盖上下文、密钥链、Job、节点、凭据与插件的广谱管理 CLI。 | 本项目不复制广谱管理面，专注聚焦于 **配置变更前后的漂移校验、严格非 2xx 错误语义与有界失败证据提取**。 |
-| **[`ysmaoui/jkit`](https://github.com/ysmaoui/jkit)** | 面向终端构建触发、等待与字节分页日志的轻量工具。 | 吸收了有界日志游标思路，并进一步扩展至 `config.xml` / JCasC 的 `plan -> apply -> read-back verify`、离线代理排障与严格输出 Schema。 |
-| **Jenkins MCP Server 官方插件** | Controller 端原生托管的 MCP 协议插件（要求 `Jenkins 2.541.3+`）。 | 许多存量企业 LTS 实例无法随意加装新插件，且 MCP 仅提供协议暴露，仍缺少客户端侧的快照、漂移比对与有界诊断契约。 |
+所有操作默认只读；任何修改配置或触发构建的请求都必须显式传入 `--apply`。
 
 ---
 
-## 快速开始
+## 常见使用场景与命令示例
 
-### 方式一：预编译跨平台二进制或 Go 源码直接运行（Linux / macOS / Windows）
+单页速查表见 **[Jenkins 操作速查](docs/agent-playbook.zh-CN.md)**。下方示例用 `jops` 代指 Windows 下的 `tools/invoke-jops.ps1 --` 或跨平台的 `go run ./tools/jops`。
 
-可直接在 **[Releases](https://github.com/PerrinYong/jenkins-harness/releases)** 下载 `linux`、`darwin`、`windows` 单文件可执行程序 `jops`，或在安装 **Go 1.24+** 的环境中零构建直接运行源码：
+### 1. 按分支或版本参数查找已有构建与制品（避免盲目重跑）
 
-```bash
-export JENKINS_URL="https://jenkins.example.com/jenkins"
-export JENKINS_USER="automation-user"
-
-# 从受保护文件读取 API Token 或账号密码，命令中不出现任何秘密字面量
-go run ./tools/jops discover --auth-secret-file /path/to/jenkins-secret.txt
-go run ./tools/jops node list --auth-secret-file /path/to/jenkins-secret.txt
-go run ./tools/jops plugin inventory --auth-secret-file /path/to/jenkins-secret.txt
-```
-
-当内网 Jenkins 因系统代理劫持出现连接异常时，可先**纯离线诊断路由**（不发送任何网络请求），再按需显式直连：
+在重跑流水线或发版前，用一条只读命令同时查清：任务是否在排队、是否有正在运行的构建、同参数最新一次结果，以及上一次成功构建的制品链接：
 
 ```bash
-go run ./tools/jops connection inspect --url http://jenkins.internal.example:8080
-go run ./tools/jops discover --url http://jenkins.internal.example:8080 --no-proxy --auth-secret-file /path/to/jenkins-secret.txt
+# 在最近 25 次构建中按非机密参数精确匹配
+jops run find --param BRANCH=main --param VERSION=1.2.0 team/app
+
+# 省略 --param 可查看该 Job 最新构建、排队状态、运行中编号与已注册参数名
+jops run find team/app
 ```
 
-### 方式二：作为 AI Agent Skill 挂载（`Claude Code` / `OpenCode` / `Codex`）
+如果最新匹配记录失败或尚未跑完，`run find` 会同时单列出窗口内较早的同参数成功记录（`previousSuccess`）及最多 5 条归档链接，方便直接比对或回溯。
 
-将本仓库克隆或软链接至 Agent 的技能目录（如 `~/.claude/skills/jenkins-harness` 或 `~/.codex/skills/jenkins-harness`）。根目录 [`SKILL.md`](SKILL.zh-CN.md) 会按具体运维场景引导 Agent 先探测现状、输出只读 `plan.json` 供人类确认副作用，再执行变更并回读校验构建证据。
+### 2. 触发构建、低噪跟踪与断线恢复（绕开队列 30 秒 404）
 
-### 方式三：Windows 本机受保护凭据启动器（DPAPI `PSCredential` 可选增强）
-
-在 Windows 工作站上，若多个本机 Agent 会话需复用已审批的共享运维凭据（无需为每个 Agent 单独签发 Token），可使用 `tools/invoke-jops.ps1` 读取 `Export-Clixml` 保存的 DPAPI 加密凭据（连接文件 `.local/jenkins-connection.psd1` 不入库）：
-
-```powershell
-@{
-    JenkinsUrl     = 'https://jenkins.example.com/'
-    CredentialPath = 'C:\private\jenkins-admin.credential.xml'
-}
-```
-
-```powershell
-tools/invoke-jops.ps1 -- discover --no-proxy
-tools/invoke-jops.ps1 -- node inspect --no-proxy windows-native
-```
-
-企业自签 CA（`--ca-file`）、代理环境变量与跨平台凭据边界详见 [Jenkins 认证说明](docs/authentication.zh-CN.md)。
-
----
-
-## 高频确定性闭环
-
-[Agent 操作速查](docs/agent-playbook.zh-CN.md)
-
-### 1. 创建或最小化修改 Job（`export -> plan -> apply`）
+Jenkins 的队列项在任务开跑约 30 秒后就会变成 `404`（`JENKINS-31039`）；而让 AI 盯着一个跑 20 分钟的任务每两秒刷一行状态，又会把上下文迅速塞满。`run trigger` 会在发请求前先在本地预留 `ticket.json`，拿到 `queueId` 立即落盘；配合 `--follow` **只在状态真正变化时才向标准输出打印记录**：
 
 ```bash
-# 生成受约束的单分支 Pipeline-from-SCM 配置（仅引用 Jenkins Credential ID，不接触代码库私钥）
-go run ./tools/jops job render-scm \
+# 确认副作用后触发构建，并以精简状态变化模式跟踪结果
+jops run trigger --apply --follow --out ticket.json --wait 20m --param BRANCH=main team/app
+
+# 可选：标准输出保持精简，同时把每次完整轮询落盘到 checkpoint 文件备查
+jops run trigger --apply --follow --out ticket.json --checkpoint events.jsonl --wait 20m --param BRANCH=main team/app
+
+# 若终端断开或等待超时，凭原 ticket 继续追踪同一次构建（绝不盲目重发）
+jops run watch --changes-only --file ticket.json
+```
+
+在隔离真实 Jenkins LTS 的端到端测试中，`--follow` 将一次受控失败构建的标准输出从 63 条轮询记录（`17,839` 字节）压缩到了 5 条状态变化记录（`1,685` 字节），送入模型上下文的 JSONL 体积减少约 **90%**。
+
+### 3. 从数百 MB 控制台日志中按字节预算提取失败证据
+
+C++、Unity、Unreal 或大型多模块仓库一次构建打出 `100MB~300MB+` 日志并不罕见。全量拉取容易断流或撑爆大模型上下文，只截开头几 MB 又会漏掉真正位于尾部的链接或签名报错：
+
+```bash
+# 在 8 KiB 预算内提取首个失败阶段、JUnit 测试摘要与日志尾部关键片段
+jops run diagnose --max-bytes 8192 team/app 42
+
+# 查看指定构建号的完整归档制品列表与运行元数据
+jops run inspect team/app 42
+
+# 需要翻查更多日志时，按服务端精确字节偏移量分页读取
+jops run log --start 0 --max-bytes 65536 team/app 42
+```
+
+所有限额读取都会显式标注是否发生截断（`truncated: true`）以及下一段字节游标，不会把半截日志伪装成完整结果。
+
+### 4. 新建或修改 Job 配置（保留未知插件字段，写后回读校验）
+
+把手工编写或 AI 生成的 `config.xml` 直接 POST 到存量 Job 上，很容易抹掉原有的未知插件字段和触发器；Jenkins 服务端还会自动补默认字段并返回 `HTTP 200`，造成“接口返回成功、配置其实已丢”的假象。`jops` 将新建与存量修改分开，并在写入后回读校验服务端实际保存的 XML：
+
+```bash
+# 场景 A：新建单分支 Pipeline-from-SCM 任务（只引用 Jenkins Credential ID，绝不写入代码库私钥）
+jops job render-scm \
   --scm-url ssh://git@git.example.com/team/repository.git \
   --credentials-id team-git-ssh \
   --branch '*/main' \
@@ -104,80 +87,194 @@ go run ./tools/jops job render-scm \
   --parent-credentials \
   --out desired.xml
 
-# 修改已有 Job 时：先导出原始配置做最小修改，避免覆盖未知插件字段与触发器
-go run ./tools/jops job export --sensitive-output --out current.xml team/app
-
-# 生成绑定 Controller、Job 与原配置 SHA 的变更计划
-go run ./tools/jops job plan --file desired.xml --out plan.json team/app
-
-# 审阅 plan.json 确认无误后执行写入（自动保存不覆盖的修改前快照并执行写后回读校验）
-go run ./tools/jops job apply --apply --file plan.json --snapshot before.xml
+jops job plan --create --file desired.xml --out plan.json team/new-service
+jops job apply --apply --file plan.json
 ```
-
-### 2. 查已有构建，或跟踪一次已授权的构建
 
 ```bash
-# 只读。省略过滤条件可查看此 Job 的最新构建
-go run ./tools/jops run find --param BRANCH=main team/app
+# 场景 B：修改存量 Job，完整保留未建模的插件配置与触发器
+jops job export --sensitive-output --out current.xml team/app
+# 对副本 desired.xml 做最小修改后，生成绑定原配置 SHA 的字段级差异计划（敏感值自动脱敏）
+jops job plan --file desired.xml --out plan.json team/app
 
-# 获得授权后执行一次，每次使用新 ticket
-go run ./tools/jops run trigger --apply --follow --out ticket.json --wait 20m --param BRANCH=main team/app
-
-# 仅在等待中断后恢复原构建的跟踪
-go run ./tools/jops run watch --changes-only --file ticket.json
+# 人工确认 plan.json 后写入：拦截并发漂移、自动保存修改前快照，并回读比对 XML
+jops job apply --apply --file plan.json --snapshot before.xml
 ```
 
-`run find` 分开列出最新匹配记录和必要时可参考的较早成功记录。完整归档用 `run inspect team/app 42`，失败诊断用 `run diagnose --max-bytes 8192 team/app 42`。查询范围、断点和副作用见[操作手册](docs/operations.zh-CN.md)。
+当 Jenkins 写后自动补充了默认字段或发生归一化差异时，`job apply` 会如实返回 `verification-required` 和写后真实摘要，而不是只看 `200` 就报告一致。
 
-自动化使用 Windows 启动器或编译后的程序保留退出码。`go run` 将非零退出码统一返回为 1。
+### 5. 排查内网代理 502、阻塞队列、离线节点与 JCasC 配置
 
-- `0` 请求完成。跟踪到终态时表示构建成功。
-- `1` 请求或校验失败
-- `2` 命令用法错误
-- `3` 构建终态非 SUCCESS
-- `4` 等待中断或超时，服务端可能仍在执行
+```bash
+# 纯离线检查本机 HTTP_PROXY / HTTPS_PROXY 是否错误接管了内网 Jenkins 地址（不发任何网络包）
+jops connection inspect --url http://jenkins.internal.example:8080
+
+# 本次调用显式直连内网实例，不改动系统全局代理环境变量
+jops discover --url http://jenkins.internal.example:8080 --no-proxy
+
+# 排查任务卡在队列的原因，或检查指定构建节点的在线状态与执行槽
+jops queue list
+jops node list
+jops node inspect windows-builder-01
+
+# 在不触发重载的前提下，对照当前已装插件校验 JCasC YAML（experimental）
+jops jcasc check --file examples/controller-node.yaml
+```
 
 ---
 
-## 目录与文档路由
+## 为什么不直接裸调 `curl`、点网页或开 Script Console？
+
+把存量生产 Jenkins 直接交给脚本或 AI Agent 操作时，最容易在以下四个地方翻车：
+
+| 常见故障场景 | 裸调 API / 普通脚本容易出的问题 | `jops` 的处理方式 |
+| --- | --- | --- |
+| **队列项 30 秒消失（`JENKINS-31039`）** | 构建启动约 30 秒后 Queue URL 即返回 `404`；脚本丢掉关联后去猜 `lastBuild`，在共用 Job 上极易盯错别人的构建。 | 发请求前先落盘 `ticket.json`，Queue `404` 后按同 Job 最近构建的 `queueId` 精确找回；无法唯一确认时返回 `ambiguous`，绝不猜测。 |
+| **数百 MB 超大构建日志** | `300MB+` 控制台输出拉爆连接或塞满模型上下文；只读前几 MB 又会漏掉真正位于尾部的报错。 | 按服务端字节游标分页读取（`--max-bytes`），安全探测日志尾部，输出带明确截断标记的结构化 JSON。 |
+| **`config.xml` 盲写丢配置与 `XML 1.1`** | 模板覆盖会抹掉老插件字段且接口照样返回 `200`；Jenkins XStream 还会输出 `XML 1.1` 声明导致 Go 标准 `encoding/xml` 直接报错。 | 兼容 XStream `XML 1.1`，导出保留未知字段，写入前核对原配置 SHA 并留存快照，写后重新拉取 XML 核验。 |
+| **命令行泄密与内网代理 `502`** | 命令行直接传 Token 会留在终端历史、进程参数和聊天记录里；开发机挂代理访问私网 Jenkins 常报超时或 `502`。 | 拒绝任何明文密码参数（仅从受保护文件、环境变量或 Windows DPAPI 凭据读取），响应脱敏，并提供离线代理路由检查。 |
+
+---
+
+## 快速开始（终端运行与 Agent Skill 接入）
+
+### 1. 在终端直接运行（Linux / macOS / Windows）
+
+`jops` 仅使用 Go 1.24+ 标准库，没有任何第三方 Go 依赖或后台常驻服务。
+
+**跨平台源码运行或本地编译：**
+
+```bash
+git clone https://github.com/PerrinYong/jenkins-harness.git
+cd jenkins-harness
+
+export JENKINS_URL="https://jenkins.example.com/jenkins"
+export JENKINS_USER="ci-operator"
+
+# 从受保护文件读取 API Token 或账号密码，命令行不出现任何明文密钥
+go run ./tools/jops discover --auth-secret-file ~/.secrets/jenkins-secret.txt
+
+# 自动化脚本需要区分具体非零退出码（0..4）时，可编译单文件可执行程序
+go build -o jops ./tools/jops
+./jops run find team/app
+```
+
+> **[GitHub Releases](https://github.com/PerrinYong/jenkins-harness/releases)** 也提供了打标版本的预编译二进制；如需使用最新的 `run find` 参数查重与紧凑 `--follow` 跟踪，建议直接从 `main` 分支运行或本地 `go build`。
+
+**Windows 本机共享 DPAPI 凭据启动器（`tools/invoke-jops.ps1`）：**
+
+在 Windows 开发机上，若你的终端和多个本地 Agent 会话希望安全复用同一个已获批的运维账号（不必给每个 Agent 单独签发管理一堆 Token），可在 `.local/jenkins-connection.psd1`（已被 `.gitignore` 排除）中指向 `Export-Clixml` 保存的 DPAPI 加密凭据：
+
+```powershell
+@{
+    JenkinsUrl     = 'https://jenkins.example.com/'
+    CredentialPath = 'C:\private\jenkins-operator.credential.xml'
+}
+```
+
+```powershell
+./tools/invoke-jops.ps1 -- discover --no-proxy
+./tools/invoke-jops.ps1 -- run find --no-proxy team/app
+```
+
+企业自签 CA（`--ca-file`）、`JENKINS_AUTH_SECRET` 与代理环境变量说明详见 **[Jenkins 认证](docs/authentication.zh-CN.md)**。
+
+#### 退出码约定（供脚本与 Agent 判断分支）
+
+自动化场景请使用 `tools/invoke-jops.ps1` 或编译后的 `jops` 二进制（`go run` 会把所有非零退出码统一折叠为 `1`）：
+
+| 退出码 | 含义 |
+| --- | --- |
+| `0` | 请求成功（若使用了 `--follow` / `watch`，表示构建以 `SUCCESS` 结束）。 |
+| `1` | HTTP 请求、认证失败或写后校验未通过。 |
+| `2` | 命令参数用法错误，或写操作缺少必需的 `--apply` 确认。 |
+| `3` | 跟踪的构建已结束，但终态不是 `SUCCESS`（如 `FAILURE`、`ABORTED`、`UNSTABLE`）。 |
+| `4` | 客户端等待超时或被中断；Jenkins 服务端构建可能仍在继续运行。 |
+
+### 2. 一句话交给你的 AI 编程助手接入（`Claude Code` / `Codex` / `OpenCode`）
+
+可将本仓库克隆或软链接到 `~/.claude/skills/jenkins-harness` 或 `~/.codex/skills/jenkins-harness`，也可以直接复制下面这段话发给你的 Agent，让它按规范自助完成挂载与只读自检：
 
 ```text
-SKILL.md              唯一 Agent Skill 能力入口；按运维情景路由
-docs/                 维护生命周期、HTTP API、认证、安全边界、生产节点实践与验收证据
-tools/jops/           Jenkins 确定性操作 Go CLI 源码及单元/协议回归测试
-examples/             可按实际环境改造的 JCasC 与 Jenkinsfile 样板
-tests/e2e/            隔离 Loopback 真实 Jenkins LTS + 62 插件锁定验收套件
-tests/contracts/      Draft 2020-12 JSON Schema 机器输出契约校验
+请读取 https://github.com/PerrinYong/jenkins-harness（或本机克隆目录），严格遵守其中的「AI Agent 接入与执行契约」以及根目录 SKILL.md：先挂载到你的 skills 目录，告诉我需要在本机准备哪个凭据文件（不要让我在聊天框粘贴任何密码或 Token），然后对我的 Jenkins 任务执行一次只读状态检查。
+```
+
+---
+
+## 与其他 Jenkins 工具怎么配合或取舍
+
+Jenkins Harness 不打算重做一套大而全的日常管理 CLI，而是专注于配置变更前后的漂移核验、断线可恢复的构建跟踪以及有界失败证据提取：
+
+| 工具 / 方案 | 擅长场景 | 与 Jenkins Harness 的边界及配合关系 |
+| --- | --- | --- |
+| **Jenkins 官方 CLI / Remote API** | 每台 Jenkins 自带的底层接口，支持触发构建、流式日志与 `config.xml` 读写。 | `jops` 直接构建在这些官方接口之上，补齐了本地 `queueId` 恢复凭据、带 SHA 检查的 `plan/apply`、`XML 1.1` 兼容与有界 JSON 输出。 |
+| **[`avivsinai/jenkins-cli` (`jk`)](https://github.com/avivsinai/jenkins-cli)** | 类似 `gh` 的全功能管理 CLI，覆盖多上下文、系统密钥链、凭据、节点与插件管理。 | 需要广谱管理命令时可直接用 `jk`；需要严控 `export -> plan -> snapshot -> verify` 配置改动与低 Token 消耗的 Agent 操作规范时用本项目。 |
+| **[`ysmaoui/jkit`](https://github.com/ysmaoui/jkit)** | 面向终端的轻量构建触发、等待与阶段日志分页工具。 | 本项目吸收了其字节游标分页思路，并进一步覆盖了 `config.xml` / JCasC 校验、按参数查重（`run find`）、离线代理诊断与 JSON Schema 输出契约。 |
+| **Jenkins MCP Server 官方插件** | 运行在现代 Jenkins Controller 内部的官方 MCP 协议服务端（需 `2.541.3+`）。 | 许多企业的存量 LTS 实例不允许随便加装新插件；且 MCP 仅负责暴露调用协议，客户端侧的快照、漂移拦截和日志预算仍需工具层兜底。 |
+
+---
+
+## AI Agent 接入与执行契约（供 AI 直接读取）
+
+当用户将本仓库链接或目录路径交给 `Claude Code`、`Codex`、`OpenCode` 等智能体时，请严格按以下契约执行：
+
+1. **自助挂载与凭据红线**：将本仓库克隆或软链至技能目录（如 `~/.claude/skills/jenkins-harness` 或 `~/.codex/skills/jenkins-harness`）或在本地检出目录调用，确认本机具备 `Go 1.24+`。**严禁要求用户在对话中粘贴密码或 API Token**——仅提示用户在本机配置 `.local/jenkins-connection.psd1`（Windows DPAPI `PSCredential`）或权限受限的密钥文件（通过 `--auth-secret-file` 读取）。
+2. **省上下文路由规则**：接入完成后**停止反复通读 `README`**。执行具体 Jenkins 任务时直接从根目录 **[`SKILL.md`](SKILL.zh-CN.md)** 与 **[`docs/agent-playbook.zh-CN.md`](docs/agent-playbook.zh-CN.md)** 按行命中指令；配合业务项目仓库操作时，同时读取业务仓自身的 `AGENTS.md`、`Jenkinsfile` 及本仓 **[`docs/project-integration.zh-CN.md`](docs/project-integration.zh-CN.md)**；修改本仓库源码或文档时遵守 **[`AGENTS.zh-CN.md`](AGENTS.zh-CN.md)**。
+3. **默认只读与人工确认门禁**：所有操作默认只读。执行任何 `--apply`（触发构建、写入配置、非只读 `api` 请求）前，必须先向用户列明目标 Controller、Job、参数及外部副作用（上传、打标、发布），获得明确确认后方可执行。
+4. **精准直查与退出码保真**：命令行选项必须置于位置参数（如 `<job>`）之前。已知 Job 或构建号时直接调用 `run find`、`run inspect` 或 `run diagnose --max-bytes 8192`，跳过全量 `discover` 盘点。需按退出码 `0..4` 判断分支时，使用 `tools/invoke-jops.ps1 -- <args>`（Windows）或本地编译二进制 `go build -o .local/build/jops ./tools/jops`（`go run` 会将所有非零退出码折叠为 `1`）。
+5. **禁止盲目重发与交付核验**：遇到退出码 `4`（等待超时/中断）、网络异常或 `run find` 返回 `latest=null` 时，必须先核对现有 `ticket.json` 与 `queue list`，严禁盲目重发触发请求。不得仅凭 `SUCCESS` 推断交付成功，须按项目契约核对源码 SHA、制品哈希、外部回执及输出截断标记 `truncated`。
+
+---
+
+## 仓库结构与运维手册导航
+
+```text
+SKILL.md              唯一 Agent Skill 入口（中文对照见 SKILL.zh-CN.md），按任务路由
+docs/                 分主题运维手册（操作速查、Job/构建闭环、认证、多平台节点、安全与验收记录）
+tools/jops/           零外部依赖的 Go CLI 源码及单元、协议回归测试
+tools/invoke-jops.ps1 保留精确退出码的 Windows DPAPI 共享凭据启动器
+examples/             可按实际环境改造的 JCasC 节点配置与 Jenkinsfile 样板
+tests/e2e/            一次性隔离本机 Jenkins LTS + 62 个 SHA-256 锁定插件的端到端验收套件
+tests/contracts/      校验 CLI 机器可读输出的 Draft 2020-12 JSON Schema
 ```
 
 ### 文档索引
 
-- [仓库协作约定](AGENTS.zh-CN.md) · [Agent 操作速查](docs/agent-playbook.zh-CN.md)
-- [项目接入契约](docs/project-integration.zh-CN.md) · [维护生命周期](docs/maintenance.zh-CN.md) · [操作闭环](docs/operations.zh-CN.md)
-- [Jenkins 认证](docs/authentication.zh-CN.md) · [HTTP API](docs/http-api.zh-CN.md) · [安全边界](docs/safety.zh-CN.md) · [多平台节点生产实践](docs/production-practices.zh-CN.md)
-- [系统架构](docs/architecture.zh-CN.md) · [验收证据与边界](docs/acceptance.zh-CN.md) · [演进路线](docs/roadmap.zh-CN.md)
+- **上手必读：** [仓库协作约定（`AGENTS.zh-CN.md`）](AGENTS.zh-CN.md) · [Jenkins 操作速查](docs/agent-playbook.zh-CN.md) · [Job 与构建操作手册](docs/operations.zh-CN.md)
+- **项目与节点运维：** [项目接入契约](docs/project-integration.zh-CN.md) · [维护生命周期](docs/maintenance.zh-CN.md) · [多平台静态节点生产实践](docs/production-practices.zh-CN.md)
+- **认证、接口与安全：** [Jenkins 认证](docs/authentication.zh-CN.md) · [HTTP API 与稳定性分层](docs/http-api.zh-CN.md) · [安全边界](docs/safety.zh-CN.md)
+- **设计与验收证据：** [系统架构](docs/architecture.zh-CN.md) · [验收记录与边界](docs/acceptance.zh-CN.md) · [路线图](docs/roadmap.zh-CN.md)
 
-## 本地验证与诚实验收边界
+---
+
+## 测试验证与当前适用边界
+
+每次代码推送都会在 Linux、macOS、Windows 上运行 Go 单元测试（含 Linux `-race` 并发检查与 JSON Schema 校验），并在 Windows Action 环境拉起**隔离的真实 Jenkins LTS 实例**跑完核心与 62 插件两套端到端验收：
 
 ```powershell
 gofmt -w ./tools/jops
 go test ./...
 go vet ./...
+go build -o .local/build/jops ./tools/jops
+
 python -m pip install jsonschema==4.26.0
 python tests/validate_contracts.py
 
-# 启动隔离的本机 Loopback 真实 Jenkins LTS 实例执行端到端验收（不触碰任何真实业务 Jenkins）
+# 在本机随机 Loopback 端口拉起一次性隔离 Jenkins LTS 实例测试（使用临时凭据，不触碰任何业务 Jenkins）
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.ps1 -WithPlugins
 ```
 
-> **已验证范围与未验证边界（详见 [验收记录](docs/acceptance.zh-CN.md)）**：
-> - **已完成真实隔离 Jenkins LTS 2.568.3 端到端验收**（Windows x64 + Temurin JRE 21 + `/jenkins/` 子路径 + JCasC + 62 个 SHA-256 锁定插件 + WebSocket 独立节点，共 516 条记录通过 JSON Schema 校验）以及三平台（Linux / macOS / Windows）Go 单元与并发竞态 CI 检查。
-> - **明确尚未宣称生产级验证的场景**：Release 中的 Linux/macOS 二进制为交叉编译提供便捷命令行分发，尚未在真实 Linux/macOS 构建节点、企业级复杂 SSO/OIDC 网关、真实多分支私有仓库检出或高并发多写者环境下做生产成熟度承诺；SHA 检查非服务端原子锁，JCasC 相关命令仍标注为 `experimental`。
+**已验证范围与尚未宣称的边界（完整记录见 [`docs/acceptance.zh-CN.md`](docs/acceptance.zh-CN.md)）：**
 
-## 延伸工程阅读（`pystone.net` 同源实践系列）
+- **已实测验证：** Windows x64 上的隔离真实 Jenkins LTS `2.568.3`（Temurin JRE 21、`/jenkins/` 子路径、JCasC 挂载 62 个 SHA-256 锁定插件、独立 WebSocket 构建节点、参数查重、精简 `--follow` 跟踪、`config.xml` 漂移拦截与恢复，全部输出通过 Draft 2020-12 JSON Schema 校验），以及三平台 Go 单元与协议回归测试。
+- **尚未做生产级验证：** 真实 Linux / macOS 构建节点、企业复杂 SSO/OIDC 前置登录网关、真实私有仓库 Multibranch 检出，以及多写者并发锁（客户端 SHA 核对用于防止误覆盖，并非服务端原子事务锁）；`jcasc` 相关命令仍标为 `experimental`。
 
-本仓库与作者在 **[石心博客 · pystone.net](https://www.pystone.net/)** 上持续维护的 CI/CD 与 Jenkins 底层机制文章互为配套：
+---
+
+## 延伸阅读（`pystone.net` 生产实践系列）
+
+本仓库与作者在 **[石心博客 · pystone.net](https://www.pystone.net/)** 上整理的 CI/CD 与 Jenkins 底层机制笔记互为配套：
 
 - [Agent 时代 CI 工具选型：原生多平台节点与 Agent API 约束下的 Woodpecker CI 与 Jenkins 对照](https://www.pystone.net/notes/agent-era-ci-tool-selection/)（[English](https://www.pystone.net/en/notes/agent-era-ci-tool-selection/)）
 - [【Jenkins】底层架构和逻辑相关：Executor、并发工作区与 `@tmp` 控制文件机制](https://www.pystone.net/notes/jenkins-architecture-internals/)（[English](https://www.pystone.net/en/notes/jenkins-architecture-internals/)）
@@ -185,4 +282,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 
 ## 开源许可证
 
-本项目采用 [Apache License 2.0 英文原文](LICENSE)。另附[中文参考译文](LICENSE.zh-CN.md)。
+本项目采用 [Apache License 2.0 英文原文](LICENSE) 授权，另附[简体中文参考译文](LICENSE.zh-CN.md)。
