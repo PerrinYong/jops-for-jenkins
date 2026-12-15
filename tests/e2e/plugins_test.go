@@ -230,6 +230,16 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	if b.Result == nil || *b.Result != "SUCCESS" {
 		t.Fatal("real Pipeline did not succeed")
 	}
+	lookup, err := c.FindRuns(ctx, name, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lookup.Latest == nil || lookup.Latest.Number != b.Number || lookup.PreviousSuccess != nil || len(lookup.Latest.ArtifactURLs) == 0 {
+		t.Fatalf("unexpected Pipeline history: %+v", lookup)
+	}
+	if err := record(lookup); err != nil {
+		t.Fatal(err)
+	}
 	bundle, err := c.Diagnose(ctx, name, b.Number, 4096)
 	if err != nil {
 		t.Fatal(err)

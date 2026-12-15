@@ -25,6 +25,7 @@ func JobPath(name string) (string, error) {
 }
 
 type Build struct {
+	URL       string     `json:"url,omitempty"`
 	Number    int        `json:"number"`
 	QueueID   int64      `json:"queueId"`
 	Building  bool       `json:"building"`
@@ -35,6 +36,7 @@ type Build struct {
 	Artifacts []Artifact `json:"artifacts"`
 }
 type Artifact struct {
+	URL          string `json:"url,omitempty"`
 	FileName     string `json:"fileName"`
 	RelativePath string `json:"relativePath"`
 }
@@ -102,6 +104,7 @@ func (c *Client) Build(ctx context.Context, job string, number int) (*Build, err
 	if build.Number != number {
 		return nil, errors.New("Jenkins build response does not match requested number")
 	}
+	build.addLinks(c, path)
 	return &build, nil
 }
 

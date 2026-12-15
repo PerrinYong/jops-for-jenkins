@@ -42,20 +42,11 @@
 1. 阅读本仓库 `SKILL.md`，按任务路由到认证、操作、维护或生产实践文档。
 2. 阅读目标项目 `AGENTS.md` 和其 CI 入口文档，确认当前 Git 分支与未提交修改。
 3. 读取当前 revision 的 Jenkinsfile 和实际调用脚本，不从旧构建截图或个人记忆推断流程。
-4. 使用只读命令核验 Jenkins：`connection inspect`、`discover`、`node list/inspect`、`job inspect`；只收集本次任务需要的信息。
+4. 已知 Job 时用 [run find](operations.md) 查询可见历史、在线参数名、排队和运行状态。已知构建号时直接 inspect 或 diagnose。仅在缺少连接、节点或配置证据时追加对应查询。
 5. 对照组织基础设施资料核验节点路径、工具变量和最后验证时间。在线状态是瞬时事实，应注明观察时间。
 6. 需要变更或触发构建时，先明确外部副作用，再遵循 `inspect -> plan -> confirm -> apply -> re-fetch -> verify`。
 
-Windows 上若已部署共享受保护凭据，默认从目标项目目录或 Harness 目录调用：
-
-```powershell
-./tools/invoke-jops.ps1 -- connection inspect --no-proxy
-./tools/invoke-jops.ps1 -- discover --no-proxy
-./tools/invoke-jops.ps1 -- node list --no-proxy
-./tools/invoke-jops.ps1 -- job inspect --no-proxy <job>
-```
-
-`--no-proxy` 仅用于已确认应直连的内网 Controller。认证事实源仍是 [Jenkins 认证](authentication.md)，不为新 Agent 重复创建 Token。
+Windows 入口及直连示例见[认证说明](authentication.md)。
 
 ## 5. 变更后的同步规则
 

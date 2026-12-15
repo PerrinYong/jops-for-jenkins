@@ -427,7 +427,9 @@ Usage:
   jops discover [--url URL] [--user USER] [--auth-secret-file FILE]
   jops connection inspect [--url URL] [--no-proxy]
   jops api [options] <relative-endpoint>
-  jops run trigger|watch|inspect|log|diagnose [options] [job] [number]
+  jops run find [--param KEY=VALUE] [--limit 25] <job>
+  jops run trigger --apply --out ticket.json [--follow] [--param KEY=VALUE] <job>
+  jops run watch|inspect|log|diagnose [options] [job] [number]
   jops job render|render-scm|plan|apply|inspect|export|verify [options] [job]
   jops node list|inspect [options] [node]
   jops queue list [options]

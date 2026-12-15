@@ -41,4 +41,12 @@ SCM renderer 只表达新建 Pipeline 所需的 repository URL、Jenkins credent
 
 jk 提供日常管理与 keychain；JJB 可产出 XML 后输入 plan；JCasC 原生 schema/check 作为实验入口，尚无 JCasC 事务/plan/reload 引擎。内部 endpoint 即使广泛使用也按插件版本相关接口记录，不宣称为长期稳定 API。
 
-`tests/contracts/workflows.schema.json` 描述 ticket、event、log、plan、receipt 和 evidence。能力由根 `SKILL.md` 按情景路由，并由命令帮助给出具体参数；不再维护容易漂移的第二份 capability registry，也不提供打包脚本。
+`tests/contracts/workflows.schema.json` 描述 lookup、ticket、event、log、plan、receipt 和 evidence。能力由根 `SKILL.md` 按情景路由，并由命令帮助给出具体参数；不再维护容易漂移的第二份 capability registry，也不提供打包脚本。
+
+## 面向 Agent 的工具边界
+
+调用者表达目标并决定授权，工具完成可重复的协议处理，Jenkins 负责执行和保存运行状态。判断一个步骤是否值得做成通用工具，先问它能否脱离仓库名、节点名、制品格式和发布策略独立验证。
+
+- 高频步骤优先减少往返和上下文。已知 Job 就直接查询，已知构建号就定位该次运行。按需选择字段、限制历史和输出长度，重复轮询留在本地。返回继续操作所需的编号、链接和不确定性。
+- 保留深入操作路径。摘要有界，完整证据按需获取。Job XML 的未知字段、Jenkinsfile 的执行能力、JCasC 和官方接口均保留。新增快捷入口复用同一套认证、授权、脱敏、恢复和错误处理。
+- 查询、触发、交付有独立证据。Job 在线参数不能证明目标源码已检出。成功记录不能证明制品仍可下载。制品是否允许发布、发往何处以及是否打标签由项目决定。

@@ -27,6 +27,10 @@ tools/invoke-jops.ps1 -- discover --no-proxy
 tools/invoke-jops.ps1 -- node inspect --no-proxy windows-native
 ```
 
+在 PowerShell 会话中直接调用脚本时保留上面的 `--`。若从其他进程使用 `powershell.exe -File` 或 `pwsh -File`，省略独立的 `--`，例如 `pwsh -File tools/invoke-jops.ps1 run find --no-proxy team/app`。相对输出路径从 Harness 根目录解析。
+
+启动器按当前源码生成独立的临时程序，构建成功后才将认证秘密传给该程序。执行结束恢复环境并清理临时程序。无需预先安装或更新 jops 二进制文件。
+
 DPAPI 文件通常只能由创建它的 Windows 用户在原机器上解密。自动化运行账户不同或迁移机器时，应为该运行身份重新安全部署凭据文件，而不是复制明文秘密。
 
 ## 认证秘密的类型

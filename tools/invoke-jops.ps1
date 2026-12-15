@@ -80,8 +80,16 @@ $previousEnvironment = @{
 $networkCredential = $null
 $plainCredential = $null
 $exitCode = 1
+# go run collapses all non-zero program exits to 1. Compile before exposing
+# credentials and keep concurrent invocations independent.
+$buildDir = Join-Path $repositoryRoot '.local/build'
+$executable = Join-Path $buildDir ("jops-" + [guid]::NewGuid().ToString('N') + ".exe")
 
 try {
+    New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
+    & go build -C $repositoryRoot -o $executable ./tools/jops
+    if ($LASTEXITCODE -ne 0) { throw "Cannot build jops. No Jenkins request sent." }
+
     $networkCredential = $credential.GetNetworkCredential()
     $plainCredential = $networkCredential.Password
     $env:JENKINS_URL = $JenkinsUrl
@@ -91,7 +99,7 @@ try {
 
     Push-Location $repositoryRoot
     try {
-        & go run ./tools/jops @JopsArguments
+        & $executable @JopsArguments
         $exitCode = $LASTEXITCODE
     }
     finally {
@@ -111,6 +119,9 @@ finally {
     $plainCredential = $null
     $networkCredential = $null
     $credential = $null
+    if (Test-Path -LiteralPath $executable -PathType Leaf) {
+        Remove-Item -LiteralPath $executable -ErrorAction SilentlyContinue
+    }
 }
 
 exit $exitCode

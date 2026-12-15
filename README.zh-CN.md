@@ -112,18 +112,28 @@ go run ./tools/jops job plan --file desired.xml --out plan.json team/app
 go run ./tools/jops job apply --apply --file plan.json --snapshot before.xml
 ```
 
-### 2. 触发构建、断点续连监听与有界失败诊断
+### 2. 查已有构建，或跟踪一次已授权的构建
 
 ```bash
-# 触发前预留 ticket，客户端中断或 Queue 过期后均可继续追踪同一构建
-go run ./tools/jops run trigger --apply --out ticket.json --param BRANCH=main team/app
-go run ./tools/jops run watch --file ticket.json --checkpoint events.jsonl --wait 20m
+# 只读。省略过滤条件可查看此 Job 的最新构建
+go run ./tools/jops run find --param BRANCH=main team/app
 
-# 对任意既有失败构建直接按字节上限提取诊断证据包，无需先跑 watch
-go run ./tools/jops run diagnose --max-bytes 65536 --out evidence.json team/app 128
+# 获得授权后执行一次，每次使用新 ticket
+go run ./tools/jops run trigger --apply --follow --out ticket.json --wait 20m --param BRANCH=main team/app
+
+# 仅在等待中断后恢复原构建的跟踪
+go run ./tools/jops run watch --changes-only --file ticket.json
 ```
 
-**确定性退出码约定：** `0` 完成且构建 `SUCCESS`；`1` 请求、认证、漂移或回读校验失败；`2` 参数用法错误；`3` Jenkins 构建以非 `SUCCESS` 结束；`4` 客户端观察超时或中断（**不会取消**服务端正在运行的构建）。
+`run find` 分开列出最新匹配记录和必要时可参考的较早成功记录。完整归档用 `run inspect team/app 42`，失败诊断用 `run diagnose --max-bytes 8192 team/app 42`。查询范围、断点和副作用见[操作手册](docs/operations.md)。
+
+自动化使用 Windows 启动器或编译后的程序保留退出码。`go run` 将非零退出码统一返回为 1。
+
+- `0` 请求完成。跟踪到终态时表示构建成功。
+- `1` 请求或校验失败
+- `2` 命令用法错误
+- `3` 构建终态非 SUCCESS
+- `4` 等待中断或超时，服务端可能仍在执行
 
 ---
 

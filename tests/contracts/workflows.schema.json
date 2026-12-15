@@ -150,6 +150,40 @@
         }
       }
     },
+    "runSummary": {
+      "type": "object",
+      "required": ["number", "url", "building", "result", "timestamp"],
+      "additionalProperties": false,
+      "properties": {
+        "number": {"type": "integer", "minimum": 1},
+        "url": {"type": "string"},
+        "building": {"type": "boolean"},
+        "result": {"type": ["string", "null"]},
+        "timestamp": {"type": "integer"},
+        "artifactUrls": {"type": "array", "maxItems": 5, "items": {"type": "string"}},
+        "moreArtifacts": {"type": "boolean"}
+      }
+    },
+    "runLookup": {
+      "type": "object",
+      "required": ["schemaVersion", "kind", "job", "buildable", "inQueue", "parameterNames", "scanned", "limit", "running", "latest"],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {"const": "v1"},
+        "kind": {"const": "jenkins.run.lookup"},
+        "job": {"type": "string"},
+        "buildable": {"type": ["boolean", "null"]},
+        "inQueue": {"type": ["boolean", "null"]},
+        "queueId": {"type": "integer"},
+        "parameterNames": {"type": ["array", "null"], "items": {"type": "string"}},
+        "scanned": {"type": "integer", "minimum": 0, "maximum": 100},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+        "unverified": {"type": "integer", "minimum": 0},
+        "running": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+        "latest": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/runSummary"}]},
+        "previousSuccess": {"$ref": "#/$defs/runSummary"}
+      }
+    },
     "build": {
       "type": "object",
       "required": [
@@ -163,6 +197,7 @@
         "artifacts"
       ],
       "properties": {
+        "url": {"type": "string"},
         "number": {
           "type": "integer",
           "minimum": 1
@@ -200,6 +235,7 @@
               "relativePath"
             ],
             "properties": {
+              "url": {"type": "string"},
               "fileName": {
                 "type": "string"
               },
@@ -389,6 +425,7 @@
         "build": {
           "$ref": "#/$defs/build"
         },
+        "summary": {"$ref": "#/$defs/runSummary"},
         "why": {
           "type": "string"
         }
@@ -621,6 +658,7 @@
     }
   },
   "oneOf": [
+    {"$ref": "#/$defs/runLookup"},
     {"$ref": "#/$defs/pipelineRender"},
     {"$ref": "#/$defs/pipelineSCMRender"},
     {"$ref": "#/$defs/connectionRoute"},

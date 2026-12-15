@@ -112,23 +112,28 @@ go run ./tools/jops job plan --file desired.xml --out plan.json team/app
 go run ./tools/jops job apply --apply --file plan.json --snapshot before.xml
 ```
 
-### 2. Trigger, Resumable Watch, and Bounded Failure Diagnosis
+### 2. Find an existing build or follow one authorized trigger
 
 ```bash
-# Reserve a ticket before triggering; survives client restarts and queue item expiration
-go run ./tools/jops run trigger --apply --out ticket.json --param BRANCH=main team/app
-go run ./tools/jops run watch --file ticket.json --checkpoint events.jsonl --wait 20m
+# Read-only. Omit the filter to look up any run of this job.
+go run ./tools/jops run find --param BRANCH=main team/app
 
-# Diagnose any existing failed build directly with a bounded byte budget
-go run ./tools/jops run diagnose --max-bytes 65536 --out evidence.json team/app 128
+# Only after authorization. Use a fresh ticket for each new build.
+go run ./tools/jops run trigger --apply --follow --out ticket.json --wait 20m --param BRANCH=main team/app
+
+# After interruption, continue observing the original build.
+go run ./tools/jops run watch --changes-only --file ticket.json
 ```
 
-**Deterministic exit codes:**
-- `0` — Completed / `SUCCESS`
-- `1` — Request, authentication, drift, or verification failure
-- `2` — CLI usage error
-- `3` — Jenkins build finished with non-`SUCCESS` (`FAILURE`, `ABORTED`, `UNSTABLE`)
-- `4` — Client watch timeout or interruption (**does not cancel** the server build; resume anytime from `ticket.json`)
+`run find` reports the latest match and a distinct earlier success when relevant. Use `run inspect team/app 42` for the complete archive list and `run diagnose --max-bytes 8192 team/app 42` for failure evidence. See [operations](docs/operations.md) for bounded history, checkpoints and side effects.
+
+For automation use the Windows launcher or a compiled binary to preserve exit codes. `go run` collapses nonzero codes to 1.
+
+- `0` Request completed. A followed build finished successfully.
+- `1` Request or verification error
+- `2` CLI usage error
+- `3` Build ended with a non-success result
+- `4` Client wait interrupted or timed out. The server build may still be running.
 
 ---
 

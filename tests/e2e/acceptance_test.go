@@ -3,6 +3,8 @@
 package e2e
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -13,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/PerrinYong/jenkins-harness/tools/jops/cli"
 	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
 )
 
@@ -64,7 +67,7 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	name := fmt.Sprintf("harness-acceptance-%d", time.Now().UnixNano())
 	dir := t.TempDir()
 	desired := filepath.Join(dir, "desired.xml")
-	xml := `<project><actions/><description>before</description><keepDependencies>false</keepDependencies><properties/><scm class="hudson.scm.NullSCM"/><canRoam>true</canRoam><disabled>false</disabled><blockBuildWhenDownstreamBuilding>false</blockBuildWhenDownstreamBuilding><blockBuildWhenUpstreamBuilding>false</blockBuildWhenUpstreamBuilding><triggers/><concurrentBuild>false</concurrentBuild><builders><hudson.tasks.BatchFile><command>@echo off&#10;echo ACCEPTANCE_SENTINEL&#10;exit /b 0</command></hudson.tasks.BatchFile></builders><publishers/><buildWrappers/></project>`
+	xml := `<project><actions/><description>before</description><keepDependencies>false</keepDependencies><properties><hudson.model.ParametersDefinitionProperty><parameterDefinitions><hudson.model.StringParameterDefinition><name>CHANNEL</name><defaultValue>default</defaultValue></hudson.model.StringParameterDefinition></parameterDefinitions></hudson.model.ParametersDefinitionProperty></properties><scm class="hudson.scm.NullSCM"/><canRoam>true</canRoam><disabled>false</disabled><blockBuildWhenDownstreamBuilding>false</blockBuildWhenDownstreamBuilding><blockBuildWhenUpstreamBuilding>false</blockBuildWhenUpstreamBuilding><triggers/><concurrentBuild>false</concurrentBuild><builders><hudson.tasks.BatchFile><command>@echo off&#10;echo receipt&gt;receipt.txt&#10;echo ACCEPTANCE_SENTINEL&#10;exit /b 0</command></hudson.tasks.BatchFile></builders><publishers><hudson.tasks.ArtifactArchiver><artifacts>receipt.txt</artifacts></hudson.tasks.ArtifactArchiver></publishers><buildWrappers/></project>`
 	if os.Getenv("JOPS_E2E_REQUIRE_PLUGINS") == "true" {
 		xml = strings.Replace(xml, "<canRoam>true</canRoam>", "<assignedNode>harness-worker</assignedNode><canRoam>false</canRoam>", 1)
 	}
@@ -119,7 +122,7 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	if _, err = c.ApplyConfig(ctx, *recovery, filepath.Join(dir, "after.xml")); err != nil {
 		t.Fatal(err)
 	}
-	ticket, err := c.Trigger(ctx, name, nil)
+	ticket, err := c.Trigger(ctx, name, url.Values{"CHANNEL": {"candidate"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,16 +163,64 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	if _, err = c.ApplyConfig(ctx, *p, filepath.Join(dir, "pre-failure.xml")); err != nil {
 		t.Fatal(err)
 	}
-	ticket, err = c.Trigger(ctx, name, nil)
+	// Exercise exactly one failed build via the same entry point used by agents.
+	journal := filepath.Join(dir, "events.jsonl")
+	args := []string{"run", "trigger", "--url", address, "--no-proxy", "--apply", "--follow",
+		"--interval", "150ms", "--wait", "60s", "--out", filepath.Join(dir, "ticket.json"),
+		"--checkpoint", journal, "--param", "CHANNEL=candidate"}
+	for _, key := range []string{"JENKINS_USER", "JENKINS_AUTH_SECRET", "JENKINS_TOKEN", "JENKINS_CA_FILE"} {
+		t.Setenv(key, "")
+	}
+	if secretFile := os.Getenv("JOPS_E2E_TOKEN_FILE"); secretFile != "" {
+		args = append(args, "--user", options.Username, "--auth-secret-file", secretFile)
+	}
+	var events, diagnostic bytes.Buffer
+	if code := cli.Run(append(args, name), nil, &events, &diagnostic, "test"); code != 3 {
+		t.Fatalf("expected failed build exit 3, got %d: %s", code, diagnostic.String())
+	}
+	full, err := os.ReadFile(journal)
 	if err != nil {
 		t.Fatal(err)
 	}
-	build, err = c.Watch(ctx, ticket, 100*time.Millisecond, func(any) error { return nil })
+	t.Logf("same run: journal %d events / %d bytes; stdout %d events / %d bytes",
+		bytes.Count(full, []byte("\n")), len(full), bytes.Count(events.Bytes(), []byte("\n")), events.Len())
+	if bytes.Count(events.Bytes(), []byte("\n")) > 5 {
+		t.Fatal("repeated states in compact watch")
+	}
+	scanner := bufio.NewScanner(&events)
+	var failed int
+	for scanner.Scan() {
+		var event struct {
+			State   string
+			Summary *jenkins.RunSummary
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &event); err != nil {
+			t.Fatal(err)
+		}
+		record(json.RawMessage(scanner.Bytes()))
+		if event.State == "completed" && event.Summary != nil && event.Summary.Result != nil && *event.Summary.Result == "FAILURE" {
+			failed = event.Summary.Number
+		}
+	}
+	if scanner.Err() != nil || failed <= build.Number {
+		t.Fatal("missing failed build identity")
+	}
+	lookup, err := c.FindRuns(ctx, name, url.Values{"CHANNEL": {"candidate"}}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if build.Result == nil || *build.Result != "FAILURE" {
-		t.Fatalf("expected real build failure: %+v", build)
+	record(lookup)
+	if lookup.Latest == nil || lookup.Latest.Number != failed || lookup.PreviousSuccess == nil || lookup.PreviousSuccess.Number != build.Number || len(lookup.PreviousSuccess.ArtifactURLs) != 1 || len(lookup.ParameterNames) != 1 || lookup.ParameterNames[0] != "CHANNEL" {
+		t.Fatalf("unexpected history: %+v", lookup)
 	}
+	rel, err := c.RelativeLocation(lookup.PreviousSuccess.ArtifactURLs[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := c.Do(jenkins.Request{Context: ctx, Method: "GET", Endpoint: rel})
+	if err != nil || res.StatusCode != 200 || strings.TrimSpace(string(res.Body)) != "receipt" {
+		t.Fatal("archived receipt unavailable")
+	}
+	t.Log("verified: parameter filtering, distinct failed/successful runs and artifact readback")
 	t.Log("verified: create, normalization reporting, update, stale plan rejection, recovery, queue/build mapping, SUCCESS/FAILURE, bounded evidence and absent plugins")
 }

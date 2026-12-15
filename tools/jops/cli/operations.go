@@ -89,6 +89,18 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 	wait := fs.Duration("wait", 15*time.Minute, "total watch/diagnose deadline")
 	start := fs.Int64("start", 0, "progressive log server byte offset")
 	budget := fs.Int64("max-bytes", 64<<10, "maximum log bytes to collect")
+	var follow, changesOnly bool
+	var limit int
+	if group == "run" {
+		switch op {
+		case "find":
+			fs.IntVar(&limit, "limit", 25, "visible builds to scan (1..100)")
+		case "trigger":
+			fs.BoolVar(&follow, "follow", false, "sync ticket then watch state changes until completion")
+		case "watch":
+			fs.BoolVar(&changesOnly, "changes-only", false, "omit repeated queue and running polls from stdout")
+		}
+	}
 	var params headerFlags
 	fs.Var(&params, "param", "non-secret build parameter KEY=VALUE; repeatable")
 	if err := fs.Parse(args[1:]); err != nil {
@@ -110,6 +122,10 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, *wait)
 	defer cancel()
+	if group == "run" && op == "trigger" && (*file != "" || *resume != "" || (*checkpoint != "" && !follow)) {
+		fmt.Fprintln(stderr, "use run watch to resume; --checkpoint on trigger requires --follow")
+		return 2
+	}
 	var result any
 	var resultFile *os.File
 	if *out != "" {
@@ -127,9 +143,27 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		}
 		return nil
 	}
+	var journal *os.File
+	var triggered *jenkins.Ticket
 	switch group + " " + op {
+	case "run find":
+		if err = require(1); err != nil {
+			break
+		}
+		var values url.Values
+		if values, err = runParameters(params); err != nil {
+			break
+		}
+		var lookup *jenkins.RunLookup
+		if lookup, err = c.FindRuns(ctx, fs.Arg(0), values, limit); err == nil {
+			result = lookup
+		}
 	case "run trigger":
 		if err = require(1); err != nil {
+			break
+		}
+		var values url.Values
+		if values, err = runParameters(params); err != nil {
 			break
 		}
 		if !*apply {
@@ -140,22 +174,35 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 			err = errors.New("trigger requires --out ticket.json so the queue ID can be recovered after interruption")
 			break
 		}
-		values := url.Values{}
-		for _, p := range params {
-			k, v, ok := strings.Cut(p, "=")
-			if !ok || k == "" {
-				err = errors.New("parameter must be KEY=VALUE")
+		if *checkpoint != "" {
+			// Reserve both files before the first POST.
+			journal, err = openJournal(*checkpoint)
+			if err != nil {
 				break
 			}
-			values.Add(k, v)
+			defer journal.Close()
 		}
+		triggered, err = c.Trigger(ctx, fs.Arg(0), values)
 		if err != nil {
 			break
 		}
-		result, err = c.Trigger(ctx, fs.Arg(0), values)
+		if err = writeJSON(resultFile, c, triggered); err == nil {
+			err = resultFile.Sync()
+		}
+		if err != nil {
+			_ = writeJSON(stdout, c, triggered)
+			err = fmt.Errorf("build accepted, queueId %d; ticket persistence failed, do not retrigger: %w", triggered.QueueID, err)
+			break
+		}
+		if !follow {
+			return 0
+		}
+		fallthrough
 	case "run watch":
 		var ticket jenkins.Ticket
-		if *resume != "" {
+		if triggered != nil {
+			ticket = *triggered
+		} else if *resume != "" {
 			if *file != "" {
 				err = errors.New("--file and --resume are mutually exclusive")
 			} else if err = require(0); err == nil {
@@ -175,18 +222,18 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			break
 		}
-		if *out != "" {
+		if triggered == nil && *out != "" {
 			err = errors.New("watch writes JSON Lines to stdout; --out is not supported")
 			break
 		}
-		var journal *os.File
-		if *checkpoint != "" {
-			journal, err = os.OpenFile(*checkpoint, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if triggered == nil && *checkpoint != "" {
+			journal, err = openJournal(*checkpoint)
 			if err != nil {
 				break
 			}
 			defer journal.Close()
 		}
+		var lastState string
 		var b *jenkins.Build
 		b, err = c.Watch(ctx, &ticket, *interval, func(event any) error {
 			if journal != nil {
@@ -195,6 +242,21 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 				}
 				if e := journal.Sync(); e != nil {
 					return e
+				}
+			}
+			if follow || changesOnly {
+				fields, _ := event.(map[string]any)
+				state, _ := fields["state"].(string)
+				// Queue.why can include a countdown that changes on every poll.
+				// The first reason is useful, later samples stay in the journal.
+				if (state == "running" || state == "queue") && state == lastState {
+					return nil
+				}
+				lastState = state
+				if build, ok := fields["build"].(*jenkins.Build); ok {
+					// The durable journal above retains the full event.
+					fields["summary"] = build.Summary()
+					delete(fields, "build")
 				}
 			}
 			return writeJSON(stdout, c, event)
@@ -382,6 +444,22 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	return code
+}
+
+func runParameters(params []string) (url.Values, error) {
+	values := url.Values{}
+	for _, p := range params {
+		k, v, ok := strings.Cut(p, "=")
+		if !ok || k == "" {
+			return nil, errors.New("parameter must be KEY=VALUE")
+		}
+		values.Add(k, v)
+	}
+	return values, nil
+}
+
+func openJournal(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 }
 
 func loadCheckpoint(path string) (jenkins.Ticket, error) {
