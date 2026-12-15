@@ -1,98 +1,100 @@
-# 验收记录
+# Acceptance records
 
-## 2026-12-15 · 按参数查询与紧凑跟踪
+English | [简体中文](acceptance.zh-CN.md)
 
-Windows 上使用一次性本机 Jenkins 2.568.3、62 个锁定插件及独立执行节点。仅使用临时身份和测试 Job。执行 `tests/e2e/test-real-jenkins.ps1 -WithPlugins` 通过，两个 JSONL 文件共 386 条记录通过 `tests/validate_contracts.py`。事件数量随轮询时序浮动。
+## 2026-12-15 · Parameter lookup and compact tracking
 
-- 在相同参数下先成功再失败。用 `run find` 找到最新失败和较早成功，实际下载较早成功的归档并核对内容。另验证 Pipeline 查询、JCasC、节点执行、故障修复和下游编排。
-- 同一次受控失败中，`run trigger --follow` 返回退出码 3。150 ms 轮询下，完整 checkpoint 为 63 条、17,839 字节，标准输出为 5 条、1,685 字节。后者少约 90.6%。这个比例只描述该次 JSONL 的字节数，不能换算为固定的模型 token 节省比例。
-- 模拟接口验证参数值不回显、无匹配与无可见历史的区别、链接编码、排队倒计时去重、触发前文件预留、恢复不重复触发。另用本机模拟 HTTP 服务和临时 DPAPI 身份分别验证 Windows PowerShell 与 PowerShell 7 启动器传递退出码 2、3、4。
-- Go 单元测试、vet 和 build 通过。未使用生产 Controller，未验证真实项目外部分发、Linux 或 macOS 节点。
+A disposable Windows controller ran Jenkins 2.568.3 with 62 pinned plugins and a separate executor node. All jobs and identities were temporary. `tests/e2e/test-real-jenkins.ps1 -WithPlugins` passed. `tests/validate_contracts.py` validated 386 records across two JSONL files. Poll timing affects event counts.
 
-## 2026-09-05 · 初次验收
+- A success and a failure used identical inputs. `run find` distinguished the latest failure from the earlier success. We downloaded and verified the earlier archive. Tests also covered Pipeline queries, JCasC, node execution, repair and downstream orchestration.
+- For the same controlled failure, `run trigger --follow` exited with 3. At 150 ms polling intervals the full checkpoint contained 63 events and 17,839 bytes. Stdout contained 5 events and 1,685 bytes, about 90.6% fewer bytes. This measures JSONL size for one run. Model token savings vary.
+- Simulated endpoints covered parameter privacy, missing matches versus unavailable history, link encoding, queue countdown suppression, file reservation and resume without retriggering. A local HTTP fixture and temporary DPAPI identity verified launcher exit codes 2, 3 and 4 on Windows PowerShell and PowerShell 7.
+- Go unit tests, vet and build passed. No production controller, external project distribution, Linux or macOS node was tested.
 
-本记录区分真实 Jenkins 验收、协议模拟、交叉编译和未验证场景。当前交付为候选版本，不等于普遍生产成熟度。
+## 2026-09-05 · Initial acceptance
 
-## 真实 Controller
+This record distinguishes real Jenkins runs, protocol simulations, cross-compilation and untested scenarios. The candidate had yet to establish broad production readiness.
 
-Windows x64、Temurin JRE 21.0.12.1、Jenkins LTS 2.568.3、`/jenkins/` 子路径、随机 loopback 端口、每次独立 JENKINS_HOME。测试身份和 API Token 每次随机生成，只存在被 gitignore 排除的 fixture 目录；没有使用用户 Jenkins 或真实凭据。
+## Real controller
 
-已通过 Core Freestyle 测试：创建、更新、拒绝过期计划、快照恢复、触发、Queue→Build、SUCCESS、FAILURE、有界日志和可选插件缺失。认证版本执行耗时 16.53 秒，留下 61 条通过 JSON Schema 校验的记录。
+Windows x64, Temurin JRE 21.0.12.1, Jenkins LTS 2.568.3, `/jenkins/` context, random loopback port and a separate JENKINS_HOME per run. Random test identities and API tokens stayed in ignored fixture directories. No user controller or real credentials were used.
 
-真实测试揭示并修复了两项模拟测试未覆盖的约束：
+Core Freestyle passed creation, updates, stale plan rejection, snapshot recovery, trigger, queue-to-build mapping, SUCCESS, FAILURE, bounded logs and absent optional plugin checks. The authenticated run took 16.53 seconds and produced 61 schema-valid records.
 
-- Jenkins XStream 返回 XML 1.1 声明；解析器兼容其中 XML 1.0 的字符子集。
-- `createItem` 会补默认配置。首次创建返回 `verification-required` 和 2 个差异；从服务器导出后更新得到 `verified`，没有把归一化差异掩盖成成功。
+Real execution exposed two gaps in simulated coverage. Both were fixed.
 
-本机证据：`.local/e2e-9030f02a0aad495e98a67a39b5988465/contracts.jsonl`。目录还含原始配置和测试身份，不应提交或公开整目录。
+- Jenkins XStream emits XML 1.1 declarations. The parser accepts the XML 1.0 character subset.
+- `createItem` supplies defaults. Creation returned `verification-required` and two differences. Updating from a server export then returned `verified`. The initial normalization remained visible.
+
+Local evidence lives in `.local/e2e-9030f02a0aad495e98a67a39b5988465/contracts.jsonl`. Never publish or commit the whole directory. It includes raw settings and test identities.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.ps1
-# 可选插件组合测试，联网下载并核验官方插件及其依赖。
+# Optional plugin suite. Download and verify official plugins and dependencies.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.ps1 -WithPlugins
-# 开发验证依赖，不是 jops 运行时依赖。
+# Development validation dependency only.
 python -m pip install jsonschema==4.26.0
-python tests/validate_contracts.py <本次证据目录>/contracts.jsonl
+python tests/validate_contracts.py <evidence-directory>/contracts.jsonl
 ```
 
-## 按需维护闭环：真实插件组合
+## On-demand maintenance with real plugins
 
-最新一次在 `.local/e2e-c3fa8865c3704fb7981b8165b117e8cf` 完成验收，Go E2E 总耗时 78.140 秒（不含下载/启动），其中维护用例 60.17 秒；两个 JSONL 文件共 375 条记录通过 workflow schema 校验。
+The run in `.local/e2e-c3fa8865c3704fb7981b8165b117e8cf` took 78.140 seconds for Go E2E excluding download and startup, including 60.17 seconds for maintenance. The workflow schema validated 375 records across two JSONL files.
 
-- 官方 Plugin Installation Manager 2.15.0 解析兼容依赖，62 个插件的版本、GAV 和 SHA256 固定于 `tests/e2e/plugins.lock.json`，其中包含 SCM renderer 验收所需的 Git/Git Client 及其依赖。不重复实现依赖求解器。
-- 下载采用官方 Jenkins artifact repository，保留 archive 源选项，支持受保护的代理环境、已验证缓存和断点续传；完整文件 SHA256 不匹配时绝不安装。此前 archive 限速导致的反复超时已不再阻塞本次验收。
-- 直接使用 `examples/controller-node.yaml`：Controller executors=0，JCasC 创建独立 Windows inbound Node，WebSocket 接入；Node Secret 从文件读取，不出现在进程参数。
-- 直接使用 `examples/maintenance.Jenkinsfile`：实际 Node 上验证全局 `CI_SITE`、节点 `JAVA_HOME`/`TOOLCHAIN_CHANNEL`、Job `withEnv`，运行 Java，生成 JUnit 和 artifact。
-- 实际创建 inline Pipeline 和 Pipeline-from-SCM Job；真实 Jenkins 保留 GitSCM、Jenkinsfile 路径和递归子模块配置。inline Pipeline 执行成功；修改源码制造受控 FAILURE；收集测试/日志/stage 证据；通过 plan/apply 修改修复后重新执行 SUCCESS。SCM Job 使用不可访问的保留示例域名，仅验证配置契约，不执行外部 checkout。
-- 使用 `orchestrate.Jenkinsfile` 在仅一个 worker executor 的情况下编排两个检查再打包，上游不占用 executor 等待下游。逻辑 windows/macos 分支都调用 Windows fixture Job，**不代表已经验证 macOS**。
-- 实际 CLI 验证 discover、Node 查询、插件清单、JCasC schema/check；合法 YAML 返回成功，非法 YAML 返回退出码 1 和 JSON diagnostics；check 没有应用目标 systemMessage。
+- Official Plugin Installation Manager 2.15.0 resolved dependencies. `tests/e2e/plugins.lock.json` pins versions, GAV and SHA256 for 62 plugins, including Git, Git Client and the dependencies needed by the SCM renderer.
+- Downloads use the official Jenkins artifact repository with an archive option, protected proxies, verified caching and resume. Installation requires matching whole-file SHA256. Archive throttling previously caused timeouts and no longer blocked this run.
+- `examples/controller-node.yaml` set controller executors to zero. JCasC created a separate inbound Windows node connected via WebSocket. Its secret came from a file and stayed out of process arguments.
+- `examples/maintenance.Jenkinsfile` checked global `CI_SITE`, node `JAVA_HOME` and `TOOLCHAIN_CHANNEL`, and job `withEnv` on the node. It ran Java and produced JUnit and an artifact.
+- Jenkins created inline and Pipeline-from-SCM jobs and retained GitSCM, Jenkinsfile path and recursive submodules. The inline run succeeded. A controlled source change produced FAILURE. After collecting test, log and stage evidence, a plan/apply repair restored SUCCESS. The SCM job used an unreachable reserved domain to test configuration only, without external checkout.
+- `orchestrate.Jenkinsfile` scheduled two checks and packaging with one worker executor. The upstream job held no executor while waiting. Both logical windows/macos branches invoked the Windows fixture. **macOS remained untested.**
+- The CLI verified discovery, node lookup, plugin inventory and JCasC schema/check. Valid YAML succeeded. Invalid YAML returned exit 1 and JSON diagnostics. The check left systemMessage unchanged.
 
-JCasC 接口仍标注 experimental：只验证上述版本和配置，没有实现通用 JCasC 语义 diff/事务。测试 Controller 和 Node 进程均由启动脚本停止；缓存/原始配置/合成身份留在 gitignore 排除的 `.local` 中，不公开整目录。
+JCasC remains experimental. Only the listed versions and configuration were tested. No general semantic diff or transaction engine exists. The launcher stopped controller and node processes. Never publish the ignored `.local` directory containing caches, raw settings and synthetic identities.
 
-## 协议与 CLI 回归
+## Protocol and CLI regression
 
-`go test ./...`、`go vet ./...`、`go build -o .local/build/jops ./tools/jops` 已通过，修改的 Go 文件已执行 `gofmt`。重点覆盖：
+`go test ./...`, `go vet ./...` and `go build -o .local/build/jops ./tools/jops` passed. Changed Go files were formatted with `gofmt`. Coverage included the following.
 
-- Queue 404 后按 queueId 找到正确 build，不能误选较新的另一次构建。
-- 395 MiB **虚拟**日志的末尾错误、有界读取和截断游标；不冒称真实 395 MiB Jenkins 压测。
-- 非 2xx / HTML 登录响应、重定向、编码路径逃逸、敏感头及 JSON 脱敏。
-- POST 遇到普通 403 / 500 / 503 不重放；只对明确 crumb 拒绝进行一次握手重试。
-- 触发前输出文件不可创建时不发请求；checkpoint 断行恢复；失败结果退出码 3；监听超时不取消服务器构建。
-- config.xml 漂移、原始快照、写后差异和不支持的 XML 输入。
+- Queue 404 recovery by queueId avoided selecting a different newer build.
+- A 395 MiB **virtual** log tested tail failures, bounded reads and truncation cursors. No real Jenkins load test of this size was performed.
+- Non-2xx responses, HTML logins, redirects, encoded path escapes, sensitive headers and JSON redaction.
+- POST did not replay on ordinary 403, 500 or 503. Explicit crumb rejection allowed one handshake retry.
+- Output reservation failure blocked the request. Checkpoints recovered torn lines. Failed builds returned 3. Client timeout left the server build running.
+- config.xml drift, raw snapshots, post-write differences and unsupported XML inputs.
 
-历史版本的 capability registry 与 workflow schema 曾通过 Draft 2020-12 校验；当前由根 `SKILL.md` 和命令帮助描述能力，不再维护重复 registry。workflow schema 继续校验机器输出。测试覆盖离线 Jenkinsfile render 的源码保真/sandbox/拒绝覆盖、int64 身份保真，以及 Build 查询失败前持久化已恢复的关联。CI 配置覆盖三平台 Go 验证、Linux race 和 Windows Core/插件组合；本机没有执行远端 CI，也没有声称本机运行了 race 检查。
+Earlier capability registry and workflow schemas passed Draft 2020-12 validation. Root `SKILL.md` and command help now describe capabilities. Workflow schemas still validate output. Tests covered offline Jenkinsfile rendering, source fidelity, sandboxing, overwrite refusal, int64 identity and persisting recovered correlations before build request failure. CI defines Go checks on three platforms, Linux race checks and Windows Core/plugin suites. Neither remote CI nor the race detector ran locally.
 
-历史 Skill 包曾通过结构校验，并由独立 Agent 在“追加 Windows Node、配置 JDK、创建/编排任务、分析既有失败”的只读场景中使用。检查促使手册明确保留现有 Node/TCP 配置、固定同一源码 revision、UNSTABLE 不等于通过。这不是实际用户效率试验。当前改为仓库根部唯一的 `SKILL.md`。
+An independent agent used the structurally validated historical skill package for a read-only scenario involving a Windows node, JDK configuration, job creation and orchestration, and failure diagnosis. This clarified node/TCP preservation, shared revisions and rejection of UNSTABLE. No user efficiency study was performed. The sole entry point is now root `SKILL.md`.
 
-## 架构收敛与剩余门槛
+## Architecture and remaining acceptance criteria
 
-当前从仓库源码运行工具，不再维护跨平台二进制、Skill ZIP 或打包脚本。历史三目标交叉编译只证明编译可行，不能作为 Linux/macOS 运行验证。
+Run from source. The repository no longer maintains cross-platform binaries, skill ZIPs or packaging scripts. Earlier three-target cross-compilation established build feasibility only. Runtime behavior on Linux and macOS remains unverified.
 
-未验证：真实 Multibranch、Linux/macOS 节点、企业 SSO 和代理组合、生产并发写入、Controller 重启、真实用户定位耗时。SHA 检查不是服务端原子锁，快照恢复不是事务回滚，脱敏不保证识别任意插件产生的 Secret。
+Untested areas included real Multibranch, Linux/macOS nodes, enterprise SSO with proxies, production concurrent writes, controller restarts and real user diagnosis times. SHA checks provide no atomic server lock. Snapshot recovery lacks transactional rollback. Plugin secrets may evade redaction.
 
-正式发布还需要确定 LICENSE、完成目标环境试用并收集耗时/恢复率/证据遗漏率。社区参与仅有草稿，未对外发布、未宣称已获得市场验证。
+At this stage, release still required licensing decisions, target environment pilots, and measurements of time, recovery rate and missing evidence. Community drafts remained unpublished. Market validation was outstanding.
 
-## 生产实践回灌 · 2026-09-08
+## Field experience · 2026-09-08
 
-本轮依据一次真实多平台 Jenkins 迁移与发布维护过程做匿名化回灌，新增：
+The following additions came from an anonymized multi-platform Jenkins migration and release.
 
-- `connection inspect` 离线识别主机代理对私网 Controller 的错误接管，全部 HTTP 工作流支持本次调用显式 `--no-proxy`；
-- `job render-scm` 生成 Pipeline-from-SCM GitSCM XML，覆盖 Jenkins credential ID、branch、Jenkinsfile 路径、递归子模块和父仓库凭据复用；
-- 静态 Windows/macOS 节点、Remote root、executor 隔离、Agent Java、服务身份环境、GitSCM、产物所有权、发布部分成功和跨运行时 URI 签名的实践手册。
+- `connection inspect` detects private controller proxy interception offline. All HTTP workflows support per-call `--no-proxy`.
+- `job render-scm` generates Pipeline-from-SCM GitSCM XML covering Jenkins credential ID, branch, Jenkinsfile path, recursive submodules and parent credential reuse.
+- Guidance covers static Windows/macOS nodes, remote roots, executor isolation, agent Java, service identity, GitSCM, artifact ownership, partial publication and cross-runtime URI signing.
 
-当时能力注册表表现为 22 项。已执行本地 Go 单元/CLI 测试；它们验证离线代理检查、直连 transport、SCM XML 结构、字段约束、敏感 URL 拒绝和文件不覆盖。新增 SCM 配置已通过上述 `-WithPlugins` 隔离真实 Jenkins 验收。生产过程证明这些问题与决策真实存在，但不等于新 `jops` 命令已经对原生产 Controller 执行；此次没有接触生产地址、凭据或配置，也没有将任何具体项目、仓库、节点路径和构建实现写入仓库。
+The registry then listed 22 capabilities. Local Go unit and CLI tests covered offline proxy inspection, direct transport, SCM XML, field constraints, sensitive URL rejection and exclusive output files. SCM configuration passed isolated Jenkins acceptance with `-WithPlugins`. The production case motivated the changes. The new `jops` commands did not touch production endpoints, credentials or configuration. Project identities, repositories, node paths and build implementations were excluded.
 
-## 单一能力系统重构 · 2026-09-08
+## Single capability system · 2026-09-08
 
-目录按用途收敛为根 `SKILL.md`、`docs/`、`tools/`、`examples/` 和 `tests/`。移除旧的 Skill 分发包、独立 capability registry、打包脚本以及 `cmd/internal` 顶层产品结构；`jops` 行为代码归入 `tools/jops/`，通过 `go run ./tools/jops` 直接使用源码。
+The repository consolidated around root `SKILL.md`, `docs/`, `tools/`, `examples/` and `tests/`. It dropped separate skill distributions, capability registry, packaging scripts and the top-level `cmd/internal` product layout. Run the `jops` source under `tools/jops/` with `go run ./tools/jops`.
 
-重构后重新验证：
+Post-refactor verification covered the following.
 
-- `gofmt -w ./tools/jops`、`go test ./...`、`go vet ./...`、`go build -o .local/build/jops ./tools/jops` 通过；
-- `go run ./tools/jops help` 与离线 `connection inspect` 通过；
-- Core 隔离验收 21.966 秒，通过配置、漂移、恢复、Queue/Build、SUCCESS/FAILURE 和诊断闭环；
-- 62 插件验收 80.671 秒，通过 JCasC、独立 Windows Agent、inline/SCM Pipeline、失败修复、JUnit/artifacts/stages 和单 executor 编排；
-- 两次验收产生的 3 个 JSONL 文件共 516 条记录，通过 Draft 2020-12 workflow schema；
-- 当前 Markdown 相对链接、PowerShell fixture 语法和 Git diff whitespace 检查通过。
+- `gofmt -w ./tools/jops`, `go test ./...`, `go vet ./...` and `go build -o .local/build/jops ./tools/jops` passed.
+- `go run ./tools/jops help` and offline `connection inspect` passed.
+- Core acceptance took 21.966 seconds for configuration, drift, recovery, queue/build, SUCCESS, FAILURE and diagnosis.
+- The 62-plugin suite took 80.671 seconds for JCasC, a separate Windows agent, inline/SCM pipelines, repair, JUnit/artifacts/stages and single-executor orchestration.
+- Three JSONL files across both runs contained 516 records valid under the Draft 2020-12 workflow schema.
+- Relative Markdown links, PowerShell fixture syntax and Git diff whitespace checks passed.
 
-此次是结构收敛和路径迁移，没有扩大功能支持范围；真实私有 SCM checkout、Linux/macOS Agent、企业 SSO 和生产负载仍未验证。
+This refactor changed layout and paths only. Real private SCM checkout, Linux/macOS agents, enterprise SSO and production workloads remained unverified.

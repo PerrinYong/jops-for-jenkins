@@ -5,12 +5,12 @@
 [![Validate](https://github.com/PerrinYong/jenkins-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/PerrinYong/jenkins-harness/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/PerrinYong/jenkins-harness)](https://github.com/PerrinYong/jenkins-harness/releases)
 [![Go 1.24+](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](go.mod)
-[![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.md)
+[![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.zh-CN.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 **Jenkins Harness** 将易出错、异步且带副作用的 Jenkins 配置、构建与排障操作，收敛为 **可恢复、可校验、机器输出受 JSON Schema 约束的确定性状态转换**，同时服务于终端工程师与 AI 编程智能体（`Claude Code`、`OpenCode`、`Codex`）。
 
-仓库由零外部运行时依赖的 Go 命令行工具 `jops`、根级统一能力路由 [`SKILL.md`](SKILL.md) 以及经过实测校核的维护手册 `docs/` 组成——**不依赖脆弱的浏览器自动化、不默认开放高风险 Groovy Script Console、也不要求常驻后台守护进程**：
+仓库由零外部运行时依赖的 Go 命令行工具 `jops`、根级统一能力路由 [`SKILL.md`](SKILL.zh-CN.md) 以及经过实测校核的维护手册 `docs/` 组成——**不依赖脆弱的浏览器自动化、不默认开放高风险 Groovy Script Console、也不要求常驻后台守护进程**：
 
 `了解现状 (Discover) -> 定位配置所有者 -> 导出或最小修改 -> 生成带 SHA 漂移检查的 Plan -> 人工审阅确认 -> 带快照 Apply -> 写后回读 XML 校验 -> 触发 / 可恢复监听 / 有界失败诊断`
 
@@ -65,7 +65,7 @@ go run ./tools/jops discover --url http://jenkins.internal.example:8080 --no-pro
 
 ### 方式二：作为 AI Agent Skill 挂载（`Claude Code` / `OpenCode` / `Codex`）
 
-将本仓库克隆或软链接至 Agent 的技能目录（如 `~/.claude/skills/jenkins-harness` 或 `~/.codex/skills/jenkins-harness`）。根目录 [`SKILL.md`](SKILL.md) 会按具体运维场景引导 Agent 先探测现状、输出只读 `plan.json` 供人类确认副作用，再执行变更并回读校验构建证据。
+将本仓库克隆或软链接至 Agent 的技能目录（如 `~/.claude/skills/jenkins-harness` 或 `~/.codex/skills/jenkins-harness`）。根目录 [`SKILL.md`](SKILL.zh-CN.md) 会按具体运维场景引导 Agent 先探测现状、输出只读 `plan.json` 供人类确认副作用，再执行变更并回读校验构建证据。
 
 ### 方式三：Windows 本机受保护凭据启动器（DPAPI `PSCredential` 可选增强）
 
@@ -83,13 +83,13 @@ tools/invoke-jops.ps1 -- discover --no-proxy
 tools/invoke-jops.ps1 -- node inspect --no-proxy windows-native
 ```
 
-企业自签 CA（`--ca-file`）、代理环境变量与跨平台凭据边界详见 [Jenkins 认证说明](docs/authentication.md)。
+企业自签 CA（`--ca-file`）、代理环境变量与跨平台凭据边界详见 [Jenkins 认证说明](docs/authentication.zh-CN.md)。
 
 ---
 
 ## 高频确定性闭环
 
-[Agent 操作速查](docs/agent-playbook.md)
+[Agent 操作速查](docs/agent-playbook.zh-CN.md)
 
 ### 1. 创建或最小化修改 Job（`export -> plan -> apply`）
 
@@ -127,7 +127,7 @@ go run ./tools/jops run trigger --apply --follow --out ticket.json --wait 20m --
 go run ./tools/jops run watch --changes-only --file ticket.json
 ```
 
-`run find` 分开列出最新匹配记录和必要时可参考的较早成功记录。完整归档用 `run inspect team/app 42`，失败诊断用 `run diagnose --max-bytes 8192 team/app 42`。查询范围、断点和副作用见[操作手册](docs/operations.md)。
+`run find` 分开列出最新匹配记录和必要时可参考的较早成功记录。完整归档用 `run inspect team/app 42`，失败诊断用 `run diagnose --max-bytes 8192 team/app 42`。查询范围、断点和副作用见[操作手册](docs/operations.zh-CN.md)。
 
 自动化使用 Windows 启动器或编译后的程序保留退出码。`go run` 将非零退出码统一返回为 1。
 
@@ -150,9 +150,12 @@ tests/e2e/            隔离 Loopback 真实 Jenkins LTS + 62 插件锁定验收
 tests/contracts/      Draft 2020-12 JSON Schema 机器输出契约校验
 ```
 
-- [项目接入契约](docs/project-integration.md) · [维护生命周期](docs/maintenance.md) · [操作闭环](docs/operations.md)
-- [Jenkins 认证](docs/authentication.md) · [HTTP API](docs/http-api.md) · [安全边界](docs/safety.md) · [多平台节点生产实践](docs/production-practices.md)
-- [系统架构](docs/architecture.md) · [验收证据与边界](docs/acceptance.md) · [演进路线](docs/roadmap.md)
+### 文档索引
+
+- [仓库协作约定](AGENTS.zh-CN.md) · [Agent 操作速查](docs/agent-playbook.zh-CN.md)
+- [项目接入契约](docs/project-integration.zh-CN.md) · [维护生命周期](docs/maintenance.zh-CN.md) · [操作闭环](docs/operations.zh-CN.md)
+- [Jenkins 认证](docs/authentication.zh-CN.md) · [HTTP API](docs/http-api.zh-CN.md) · [安全边界](docs/safety.zh-CN.md) · [多平台节点生产实践](docs/production-practices.zh-CN.md)
+- [系统架构](docs/architecture.zh-CN.md) · [验收证据与边界](docs/acceptance.zh-CN.md) · [演进路线](docs/roadmap.zh-CN.md)
 
 ## 本地验证与诚实验收边界
 
@@ -168,7 +171,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.ps1 -WithPlugins
 ```
 
-> **已验证范围与未验证边界（详见 [`docs/acceptance.md`](docs/acceptance.md)）**：
+> **已验证范围与未验证边界（详见 [验收记录](docs/acceptance.zh-CN.md)）**：
 > - **已完成真实隔离 Jenkins LTS 2.568.3 端到端验收**（Windows x64 + Temurin JRE 21 + `/jenkins/` 子路径 + JCasC + 62 个 SHA-256 锁定插件 + WebSocket 独立节点，共 516 条记录通过 JSON Schema 校验）以及三平台（Linux / macOS / Windows）Go 单元与并发竞态 CI 检查。
 > - **明确尚未宣称生产级验证的场景**：Release 中的 Linux/macOS 二进制为交叉编译提供便捷命令行分发，尚未在真实 Linux/macOS 构建节点、企业级复杂 SSO/OIDC 网关、真实多分支私有仓库检出或高并发多写者环境下做生产成熟度承诺；SHA 检查非服务端原子锁，JCasC 相关命令仍标注为 `experimental`。
 
@@ -182,4 +185,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 
 ## 开源许可证
 
-本项目采用 [Apache License 2.0](LICENSE) 开源许可。
+本项目采用 [Apache License 2.0 英文原文](LICENSE)。另附[中文参考译文](LICENSE.zh-CN.md)。

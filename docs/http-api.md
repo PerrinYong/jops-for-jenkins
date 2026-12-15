@@ -1,24 +1,26 @@
 # Jenkins HTTP API
 
-仅在需要直接调用 HTTP 或实现新能力时读取。
+English | [简体中文](http-api.zh-CN.md)
+
+Read this when calling HTTP directly or implementing a new capability.
 
 ## Connection route
 
-Go 的默认 HTTP transport 会读取 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`。访问私网 Controller 出现 timeout/502 时，先离线检查本进程会选择的路由：
+Go's default HTTP transport reads `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`. For a private controller timeout or 502, first check the process route offline.
 
 ```sh
 jops connection inspect --url http://jenkins.internal.example:8080
 ```
 
-优先为目标配置精确的 `NO_PROXY`；一次性请求可加 `--no-proxy` 强制直连。`--no-proxy` 只影响当前 `jops` 进程，不应被用于绕过组织的网络边界。连接检查不会发出网络请求，代理 URL 的 userinfo 不会进入输出。
+Prefer an exact `NO_PROXY` entry. For an authorized direct request, use `--no-proxy`. The `--no-proxy` flag applies to this `jops` process only. Respect organizational network controls. Inspection sends no requests and omits proxy URL userinfo.
 
 ## Authentication and CSRF
 
-- 凭据来源和默认登录方案以 [Jenkins 认证](authentication.md) 为准；API Token 不是唯一路径或默认要求。
-- `jops` 使用 Jenkins username + 通用认证秘密执行 preemptive Basic Auth。Jenkins 通常不会用 `401` 协商认证，而会直接返回 `403`。
-- API token 请求在现代 Jenkins 中免 CSRF crumb。不要每次 POST 前固定请求 crumb。
-- 只有 `403` 正文明确为 `No valid crumb was included in the request` 时才请求 `/crumbIssuer/api/json`，保存 cookie 并重试一次。其他 `403` 不能被当成 CSRF 错误，禁止盲目重放写入。
-- 遇到 `3xx`、HTML 登录页或外部 IdP URL，报告认证/代理问题，不跟随页面流程。
+- [Jenkins authentication](authentication.md) defines credential sources and defaults. API tokens are optional.
+- `jops` sends preemptive Basic Auth using a username and authentication secret. Jenkins often returns `403` directly without a `401` challenge.
+- Modern Jenkins exempts token requests from CSRF crumbs. Avoid fetching a crumb before every POST.
+- Only a `403` explicitly stating `No valid crumb was included in the request` permits fetching `/crumbIssuer/api/json`, retaining the cookie and retrying once. Never blindly replay writes rejected with other `403` responses.
+- Report `3xx`, HTML login pages and external IdP URLs as authentication or proxy issues. Do not follow the browser flow.
 
 ## Stable endpoints
 
@@ -37,13 +39,13 @@ GET  /job/<path>/<number>/testReport/api/json
 GET  /job/<path>/config.xml
 ```
 
-Folder 中每一级都必须编码为 `/job/<segment>`；单独 URL encode 每个 segment，不要对整个路径一次性编码。使用 `tree` 缩小 JSON 响应，只有确有需要时才增加 `depth`。
+Encode each folder level as `/job/<segment>` and URL-encode individual segments separately. Narrow JSON with `tree` and increase `depth` only as needed.
 
 ## Build state machine
 
-触发请求成功后读取 `Location` 指向的 queue item。轮询 queue item，直到得到 `executable.number`、被取消，或超过明确 timeout；随后轮询 build，直到 `building=false` 并读取 `result`。网络超时不等于 Jenkins Build 失败，重试触发操作前必须先用 queue/build 证据排除重复提交。
+After triggering, follow the queue item in `Location`. Poll until `executable.number`, cancellation or an explicit timeout. Then poll the build until `building=false` and read `result`. Network timeouts leave the build result unknown. Rule out duplicate submission using queue and build evidence before retrying.
 
-完整消费 Progressive log 响应后才能使用 `X-Text-Size` 作为下一 offset。客户端截断响应时，该头可能指向尚未消费的服务器末尾；不得跳过去。`jops run log` 此时保留原 `next=start` 并标记 truncated，`serverEnd` 仅用于定位。诊断包用有界 tail，不能把“取了前几 KB”误称为“取到了失败原因”。Queue 404 时可按 Job 的 builds[].queueId 恢复关联；找不到时报告未知，不猜 lastBuild。
+Use `X-Text-Size` as the next offset only after consuming the entire progressive log response. Client truncation can leave unread bytes before the server end. In that case `jops run log` keeps `next=start`, marks truncation and reports `serverEnd` for positioning only. Diagnostics use a bounded tail. Initial kilobytes alone may omit the failure. On queue 404 correlate by builds[].queueId for the job. Report unknown if missing. Never guess from lastBuild.
 
 ## Sources
 

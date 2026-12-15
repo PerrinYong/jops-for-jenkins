@@ -1,17 +1,19 @@
-# Jenkins 认证
+# Jenkins authentication
 
-本文是 `jenkins-harness` 的认证方案事实源。其他文档只引用这里，不另行定义一套默认路径。
+English | [简体中文](authentication.zh-CN.md)
 
-## 默认方案
+This guide owns authentication defaults for `jenkins-harness`. Other documents refer here.
 
-Windows 本机 Agent 默认复用经批准的共享 Jenkins 登录凭据，并通过 `tools/invoke-jops.ps1` 执行操作：
+## Default login
 
-1. 登录凭据以 PowerShell `PSCredential` 保存到 `Export-Clixml` 生成的 DPAPI 加密文件中。
-2. 不提交的 `.local/jenkins-connection.psd1` 只记录 Jenkins URL 和凭据文件路径，不保存密码。
-3. 启动器在每次调用时读取凭据，启动一个新的 `jops` 进程，并通过 `JENKINS_AUTH_SECRET` 临时传递认证秘密。
-4. 调用完成后恢复进程环境，不持久化明文密码、HTTP Cookie 或 Crumb。
+On Windows, reuse the approved shared Jenkins credential through `tools/invoke-jops.ps1`.
 
-`.local/jenkins-connection.psd1` 示例：
+1. Save the PowerShell `PSCredential` with `Export-Clixml` in a DPAPI-encrypted file.
+2. Keep `.local/jenkins-connection.psd1` outside Git. Store only the Jenkins URL and credential path there.
+3. Each invocation reads the credential, starts a new `jops` process and passes the secret temporarily via `JENKINS_AUTH_SECRET`.
+4. The launcher restores the environment afterward. It retains no plaintext password, HTTP cookie or crumb.
+
+Example `.local/jenkins-connection.psd1`
 
 ```powershell
 @{
@@ -20,31 +22,31 @@ Windows 本机 Agent 默认复用经批准的共享 Jenkins 登录凭据，并�
 }
 ```
 
-调用示例：
+Example calls
 
 ```powershell
 tools/invoke-jops.ps1 -- discover --no-proxy
 tools/invoke-jops.ps1 -- node inspect --no-proxy windows-native
 ```
 
-在 PowerShell 会话中直接调用脚本时保留上面的 `--`。若从其他进程使用 `powershell.exe -File` 或 `pwsh -File`，省略独立的 `--`，例如 `pwsh -File tools/invoke-jops.ps1 run find --no-proxy team/app`。相对输出路径从 Harness 根目录解析。
+Keep the standalone `--` in an interactive PowerShell call. Omit `--` when another process invokes `powershell.exe -File` or `pwsh -File`, as in `pwsh -File tools/invoke-jops.ps1 run find --no-proxy team/app`. Relative output paths resolve from the Harness root.
 
-启动器按当前源码生成独立的临时程序，构建成功后才将认证秘密传给该程序。执行结束恢复环境并清理临时程序。无需预先安装或更新 jops 二进制文件。
+The launcher builds a temporary executable from the current source before passing it the secret. It restores the environment and removes the executable afterward. No manual binary installation or upgrade is needed.
 
-DPAPI 文件通常只能由创建它的 Windows 用户在原机器上解密。自动化运行账户不同或迁移机器时，应为该运行身份重新安全部署凭据文件，而不是复制明文秘密。
+DPAPI normally ties decryption to the original Windows account and machine. For a new account or host, provision the protected credential again. Never transfer the secret in plaintext.
 
-## 认证秘密的类型
+## Authentication secrets
 
-`jops` 使用 Jenkins username 和认证秘密执行 preemptive Basic Auth。认证秘密可以是：
+`jops` uses preemptive Basic Auth with a Jenkins username and one of the following secrets.
 
-- Controller 策略允许用于 Remote API 的账号密码；
-- Jenkins API Token。
+- An account password allowed by controller policy for the Remote API.
+- An API token.
 
-API Token 是一种可选的秘密类型，不是 `jenkins-harness` 的唯一认证路径，也不是默认要求。网页登录成功不能证明账号密码可用于 Remote API；首次接入应先执行只读命令验证。如果共享账号密码不被 Controller 接受、运行环境无法安全使用现有 `PSCredential`，或安全策略明确要求 Token，再评估使用专用 API Token。创建、轮换或撤销 Token 属于 Jenkins 凭据变更，必须先获得明确授权。
+API tokens are optional in `jenkins-harness`. A successful web login does not establish Remote API password support. Verify access with a read-only command first. Consider a dedicated API token if the controller rejects the shared password, the runtime cannot safely use the existing `PSCredential`, or policy requires a token. Creating, rotating or revoking a token requires explicit authorization.
 
-## 跨平台与直接调用
+## Cross-platform and direct use
 
-无法使用 PowerShell DPAPI 启动器时，可从受保护环境或 ACL 受控文件提供通用认证秘密：
+Without the PowerShell DPAPI launcher, supply the secret through a protected environment or an ACL-controlled file.
 
 ```powershell
 $env:JENKINS_URL = 'https://jenkins.example.com/'
@@ -53,7 +55,7 @@ $env:JENKINS_AUTH_SECRET = Get-Content C:\private\jenkins-auth-secret.txt -Raw
 go run ./tools/jops discover
 ```
 
-也可以使用 `--auth-secret-file`：
+Alternatively use `--auth-secret-file`.
 
 ```powershell
 go run ./tools/jops discover `
@@ -62,16 +64,16 @@ go run ./tools/jops discover `
   --auth-secret-file C:\private\jenkins-auth-secret.txt
 ```
 
-`JENKINS_TOKEN` 和 `--token-file` 仅为已有调用保留兼容性。新脚本、新文档和新自动化不得把它们作为主路径；同时提供新旧值且内容不一致时，工具会拒绝执行。
+`JENKINS_TOKEN` and `--token-file` are compatibility aliases for existing callers. Use the generic inputs in new scripts, documentation and automation. Conflicting legacy and current inputs are rejected.
 
-## 安全边界
+## Safety boundaries
 
-- 不在命令文本、URL、参数、计划、消息、日志、fixture 或 diff 中写入密码或 Token 字面值。
-- 不因新的 Agent 或任务重复创建 Token；可信运行身份可以复用同一份受保护共享凭据。
-- 不把 `PSCredential` 文件、秘密文件或 `.local/` 配置提交到 Git。
-- 不输出、检查或比较秘密正文。验证认证时只使用低风险的只读接口及 Jenkins 返回的身份元数据。
-- 不将 Web 表单登录或浏览器自动化作为 Jenkins 自动化主路径。
+- Keep password and token literals out of command text, URLs, arguments, plans, messages, logs, fixtures and diffs.
+- Trusted execution identities can reuse the approved protected credential. Avoid creating a token for each agent or task.
+- Never commit `PSCredential` files, secret files or `.local/` configuration.
+- Never display, inspect or compare secret contents. Test authentication with low-risk read-only endpoints and identity metadata.
+- Avoid web form login and browser automation as the default Jenkins workflow.
 
-## Crumb 与会话
+## Crumbs and sessions
 
-每次 `invoke-jops.ps1` 调用都创建新的客户端进程，不复用上一操作的 HTTP 会话。API Token 请求在现代 Jenkins 中通常免 CSRF Crumb；账号密码是否免 Crumb 取决于实例配置。`jops` 只在写请求收到明确的 `No valid crumb was included in the request` 响应后获取 Cookie/Crumb 并重试一次，不对其他 `403` 盲目重放写操作。
+Each `invoke-jops.ps1` invocation starts a fresh client without sharing previous HTTP sessions. Modern Jenkins usually exempts API tokens from CSRF crumbs. Password exemptions depend on the instance. Only an explicit `No valid crumb was included in the request` response to a write makes `jops` fetch a cookie and crumb and retry once. Never blindly replay other `403` writes.

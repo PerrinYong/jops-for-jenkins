@@ -1,43 +1,45 @@
-# Jenkins 操作速查
+# Jenkins agent playbook
 
-按需查一行。默认只读。写入前确认目标和副作用。下表省略 `jops` 前缀，示例值换成项目实参。
+English | [简体中文](agent-playbook.zh-CN.md)
 
-PowerShell 用 `./tools/invoke-jops.ps1 -- <命令>`。参数只传非机密值。
+Pick one row. Default to read-only. Confirm the target and effects before writes. Commands omit the `jops` prefix. Substitute project inputs.
 
-## 查构建
+In PowerShell use `./tools/invoke-jops.ps1 -- <command>`. Pass only non-secret parameters.
 
-| 已知 | 直接执行 | 看什么 |
+## Find a build
+
+| Known | Run | Check |
 |---|---|---|
-| Job、分支、版本 | `run find --param BRANCH=main --param VERSION=1.2 team/app` | `latest` 看最新匹配，`previousSuccess` 仅供追溯 |
-| 构建号 | `run inspect team/app 42` | 终态、归档路径、URL |
-| 失败编号 | `run diagnose --max-bytes 8192 team/app 42` | 首个失败阶段、日志尾部。另查外部回执 |
-| 卡在队列 | `queue list` → `node inspect worker-1` | 排队原因、标签、离线、执行槽 |
-| 客户端中断 | `run watch --changes-only --file ticket.json` | 追原 queueId，禁止重发 |
+| Job, branch, version | `run find --param BRANCH=main --param VERSION=1.2 team/app` | `latest` is the newest match. Use `previousSuccess` only for history |
+| Build number | `run inspect team/app 42` | Result, archive paths, URLs |
+| Failed run | `run diagnose --max-bytes 8192 team/app 42` | First failed stage and log tail. Check external receipts separately |
+| Queue delay | `queue list` → `node inspect worker-1` | Reason, labels, offline status, executors |
+| Interrupted client | `run watch --changes-only --file ticket.json` | Follow the original queueId. Never retrigger blindly |
 
-## 构建与交付
+## Build and deliver
 
-1. 查目标提交的 Jenkinsfile。确认只编译、出包或发布，列清仓库写入、上传、标签。
-2. 核对 Jenkinsfile 来源分支、目标 SHA 和子模块指针。多节点锁同一 SHA。
-3. 查 Job 排队状态 `inQueue` 和可见窗口内的 `running`。复用前核对范围、参数、SHA。空结果不能证明未触发。
-4. 已授权且需新建时执行 `run trigger --apply --follow --out new-ticket.json --param BRANCH=main --param VERSION=1.2 team/app`。显式补齐项目范围和发布开关。
-5. 核实各节点实际检出。交付时按项目契约回读清单、包和符号，核对批次、大小、SHA-256、下载地址、仓库 revision、上传回执和标签。
+1. Read the target Jenkinsfile. Establish compile, package or release intent. List repository writes, uploads and tags.
+2. Check the Jenkinsfile branch, target SHA and submodule pins. Lock all nodes to one SHA.
+3. Check job-wide `inQueue` and visible `running` builds. Verify scope, parameters and SHA before reuse. Empty results cannot rule out a previous trigger.
+4. For an authorized new build use `run trigger --apply --follow --out new-ticket.json --param BRANCH=main --param VERSION=1.2 team/app`. Supply explicit scope and release flags.
+5. Verify each checkout. Read back manifests, packages and symbols per project contract. Match batch, size, SHA-256, URL, repository revision, upload receipts and tags.
 
-**交付**　构建链接 · 结果 · 实际 SHA · 版本/批次 · 制品 URL/大小/哈希 · 外部写入 · 未验证项
+**Report**　Build URL · result · actual SHA · version/batch · artifact URL/size/hash · external writes · unverified items
 
-## 配置与维护
+## Configure and maintain
 
-| 场景 | 最短处理路径 |
+| Situation | Shortest path |
 |---|---|
-| 私网超时或 502 | `connection inspect` 查代理。允许直连时加 `--no-proxy`。POST 超时先查写入结果 |
-| 登录失败 | 复用受保护凭据。401 核对身份，403 查权限及 crumb 提示。无需为每个 Agent 新建 Token |
-| 参数未出现 | `run find team/app` 看 `parameterNames` → 查 SCM 分支及参数注册位置。禁止为刷新参数误发生产包 |
-| 新建或修改 Job | 新建用 `job render-scm`，更新用 `job export` 私存 XML 并改副本。执行 `job plan` → 授权后 `job apply` → 回读差异。更新须留快照 |
-| 节点在线，构建缺工具 | 在实际执行节点核对服务账号、PATH、工具版本和目录权限。跨节点分别验证 Git、SVN 连通性 |
-| 配置归属 | 工具链归节点，项目路径归流水线，可选输入归参数，秘密归 Credentials，仅在使用阶段绑定 |
-| 调整流水线 | 按检出、环境、平台编译、组装、校验、交付拆 stage。保留依赖顺序和产物身份 |
-| 多节点构建慢 | 独立任务并行，共享工作副本串行。全量重编时保留 Git 对象，仅清理专用工作区的旧输出，复核依赖哈希，比较冷、热检出耗时 |
-| 成功却无包 | 查实际参数 → 跳过的组包阶段 → 归档规则 → 外部 manifest。仅编译成功不能交付 |
-| 发布中断 | 先查提交、上传、标签各自结果。只续缺失步骤，身份或哈希不符即停 |
-| 发布已验收批次 | 项目支持时固定原批次和仓库 revision，校验原包后发布。禁止静默重编、覆盖旧包或移动标签 |
+| Private network timeout or 502 | Check proxy with `connection inspect`. Use `--no-proxy` where permitted. Reconcile timed-out POSTs first |
+| Login failure | Reuse protected credentials. Check identity for 401 and permissions or crumb messages for 403. No token per agent |
+| Missing parameter | Check `parameterNames` via `run find team/app`, then the SCM branch and parameter registration. Never release just to refresh parameters |
+| Create or edit a job | Create with `job render-scm` or privately copy XML via `job export`. Run `job plan` → authorize → `job apply` → review readback. Snapshot before updates |
+| Online node lacks a tool | Check service identity, PATH, versions and permissions on the executor. Test Git and SVN from each node |
+| Configuration ownership | Tools on nodes, paths in pipelines, inputs in parameters, secrets in Credentials bound only when used |
+| Restructure a pipeline | Split checkout, environment, platform builds, assembly, verification and delivery. Preserve dependencies and artifact identity |
+| Slow multi-node build | Parallelize independent work. Serialize shared copies. Keep Git objects on rebuild, clear only dedicated stale outputs, verify hashes and time cold/warm checkouts |
+| Success without packages | Check inputs → skipped packaging → archive rules → external manifest. Compilation alone proves no delivery |
+| Partial release | Check commits, uploads and tags separately. Resume missing steps only. Stop on identity or hash mismatch |
+| Release an accepted batch | Where supported, pin the original batch and repository revision. Verify original bytes. Never silently rebuild, overwrite or retag |
 
-[命令与恢复](operations.md) · [认证](authentication.md) · [节点与多平台](production-practices.md) · [配置维护](maintenance.md) · [深入 API](http-api.md)
+[Commands and recovery](operations.md) · [Authentication](authentication.md) · [Nodes and platforms](production-practices.md) · [Maintenance](maintenance.md) · [API](http-api.md)

@@ -1,0 +1,57 @@
+# 操作手册
+
+[English](operations.md) | 简体中文
+
+以下示例将工具缩写为 `jops`。Windows 本机 Agent 首选通过 `tools/invoke-jops.ps1 -- <command>` 调用；无法使用启动器时，在仓库根目录使用 `go run ./tools/jops`，通过受保护环境或 `--auth-secret-file` 提供通用认证秘密。认证方案见 [Jenkins 认证](authentication.zh-CN.md)。选项放在位置参数前。
+
+## 按已知信息选择入口
+
+已知构建号直接用 `jops run inspect team/app 42` 查看归档，或用 `jops run diagnose --max-bytes 8192 team/app 42` 定位失败。缺失的测试、stage、插件或权限不能当成成功。
+
+### 查找构建
+
+```sh
+jops run find --param BRANCH=main --param CHANNEL=candidate team/app
+```
+
+一次只读查询，默认最近 25 次，可指定 `--limit 1..100`。不加过滤时不请求历史参数值。过滤按非机密参数名及值逐项精确匹配，布尔值用 `true` 或 `false`。不回显历史参数值。
+
+- `latest` 给出匹配条件的最高构建号，即使失败或尚未完成。若本次尚未成功，`previousSuccess` 单列窗口内较早的匹配成功记录。每条摘要最多列 5 个归档链接，`moreArtifacts` 提示用 `run inspect` 查看完整列表。
+- `buildable`、`inQueue`、`queueId`、`parameterNames` 属于整个 Job，`running` 列出查询窗口内该 Job 全部运行编号。参数名来自在线定义，可能落后于目标 Jenkinsfile。无法读取的状态用 null 表示。
+- `latest=null` 表示可见窗口内未找到确定匹配。缺少参数或复杂值无法比较时计入 `unverified`。查询结果不能用作并发锁。发生中断或超时时按 ticket 核对，禁止根据空结果重发。源码 SHA、产物校验值和外部发布状态仍须按项目契约验证。
+
+### 授权后执行
+
+```sh
+jops run trigger --apply --follow --out ticket.json --checkpoint events.jsonl --wait 20m --param BRANCH=main team/app
+```
+
+先核对目标源码、节点、参数和外部写入授权。仅传非机密参数，秘密由 Job 内 Credentials Binding 提供。提前预留新文件，触发成功后先落盘 ticket，再跟踪同一 queueId。省略 `--follow` 和 `--checkpoint` 只触发并保存 ticket。
+
+`--follow` 和 `run watch --changes-only` 仅在状态变化时输出。排队阶段只显示首次原因，后续倒计时和原因变化可从 checkpoint 查看，构建信息在 `summary`。需要逐次事件及完整 `build` 时使用原有 `run watch` 或提供新 `--checkpoint` 文件，后者会同步保存每次事件。
+
+- 客户端中断后用 `jops run watch --changes-only --file ticket.json` 或 `jops run watch --changes-only --resume events.jsonl`。Queue 404 仅按同一 Job 最近 100 条记录的 queueId 恢复。
+- 退出码 3 表示构建终态非 SUCCESS，4 表示客户端等待超时或中断，服务端可能仍在执行。Windows 启动器和直接运行的二进制保留退出码。自动化需区分失败原因时避免使用 `go run`，它将非零退出码统一返回为 1。
+- 提交时断网、Location 异常或 ticket 落盘失败，先查队列和运行记录，保留已知 queueId，不能自动再次触发。
+
+### 深入排查
+
+已知问题时只取缺少的证据。节点离线用 `jops node inspect worker-1`，需要定位阻塞队列时用 `jops queue list`。标准查询缺少某个字段时可以直接选择 Remote API 的字段，例如查询最近完成的构建耗时。
+
+```sh
+jops api 'job/team/job/app/lastCompletedBuild/api/json?tree=number,result,duration'
+```
+
+大结果可落到受保护的本地文件再按需读取。深入配置时参考 [HTTP API](http-api.zh-CN.md) 和[安全边界](safety.zh-CN.md)，保留 Jenkinsfile、JCasC、官方 CLI 及插件的原有能力。
+
+## Job 配置
+
+`job export --sensitive-output --out <private.xml> <job>` 将原始 XML 保存在私密文件。对副本做最小编辑，保留未知插件字段；也可把 Jenkins Job Builder 的 `test` 输出 XML 作为输入，避免再开发一套 Job DSL。
+
+`job plan --file desired.xml --out plan.json <job>` 只读当前配置。新建加 `--create`，父 Folder 需已经存在。计划提供字段路径、增删改和摘要，不回显敏感值。
+
+审阅后 `job apply --apply --file plan.json --snapshot <private-before.xml>`。变更前发生漂移会被拒绝，GET 与 POST 之间的并发窗口仍存在，需单写者。Jenkins 补默认值等变化会返回 verification-required；检查差异、读取真实结果后，才可用 `job verify --expected-sha <reviewed-actualSha> <job>` 确认。
+
+恢复用 before.xml 重新生成计划，再 apply。不要直接盲目上传旧快照，也不要对创建操作自动 delete 作为“回滚”。
+
+安装、节点接入和环境变量的配置所有权与操作流程只在[维护生命周期](maintenance.zh-CN.md)维护；静态多平台节点、SCM 和发布约束见[生产实践](production-practices.zh-CN.md)。本页只定义 `jops` 已实现的 Job 与 Build 闭环，避免形成第二套手册。

@@ -152,6 +152,7 @@ tests/contracts/      Draft 2020-12 JSON Schemas validating machine-readable CLI
 
 ### Documentation Map
 
+- [Repository guidance](AGENTS.md) · [Agent playbook](docs/agent-playbook.md)
 - **Contract & Onboarding:** [`docs/project-integration.md`](docs/project-integration.md)
 - **Lifecycle & Node Operations:** [`docs/maintenance.md`](docs/maintenance.md) · [`docs/production-practices.md`](docs/production-practices.md)
 - **Auth, HTTP & Safety Rails:** [`docs/authentication.md`](docs/authentication.md) · [`docs/http-api.md`](docs/http-api.md) · [`docs/operations.md`](docs/operations.md) · [`docs/safety.md`](docs/safety.md)
@@ -189,4 +190,4 @@ This repository is paired with production CI/CD and Jenkins internals notes publ
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE).
+Licensed under the [Apache License 2.0](LICENSE). A [Simplified Chinese translation](LICENSE.zh-CN.md) is available for reference.

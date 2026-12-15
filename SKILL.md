@@ -5,6 +5,8 @@ description: Configure, build, operate and repair Jenkins CI/CD systems through 
 
 # Jenkins Harness
 
+English | [简体中文](SKILL.zh-CN.md)
+
 Start with one row. For recurring build, delivery and configuration decisions, use the [agent playbook](docs/agent-playbook.md). Skip inventory when the job or run is known.
 
 In PowerShell, `tools/invoke-jops.ps1 -- <args>` reuses the approved DPAPI credential. Omit the standalone `--` with `pwsh -File` or `powershell -File`. Else run `go run ./tools/jops <args>` from the repo, or invoke the binary for exact exit codes. Options precede the job. Use `--no-proxy` for approved direct routes. See [authentication](docs/authentication.md) only for setup or login issues. Never put secrets in arguments, output or plans.
