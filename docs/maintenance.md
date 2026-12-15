@@ -103,6 +103,6 @@ jops job plan --create --file desired.xml --out plan.json team/build
 
 已知失败构建时直接 `jops run diagnose team/app 128`；无需先启动 watch。先区分排队、节点离线、配置错误、工具缺失、测试失败和发布失败，再决定应修改哪一层。
 
-由本次维护触发的执行：确认后 `run trigger --apply --out ticket.json`；需要同步验证时才 `run watch --file ticket.json`，否则保留 ticket 稍后查询。客户端中断不停止 Jenkins，也不意味着构建失败，不能自动重新触发。
+触发、跟踪、续跑与交付见 [Agent 操作速查](agent-playbook.md)。
 
 修复应回到拥有该配置的源：源码/测试 → 项目仓库；环境/节点 → JCasC 或主机部署；Job 行为 → Jenkinsfile/Job XML。保存修复前后证据；只有新的目标执行通过，且环境和产物符合预期，才关闭维护任务。

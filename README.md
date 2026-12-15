@@ -89,6 +89,8 @@ See [Authentication & Credential Boundaries](docs/authentication.md) for enterpr
 
 ## High-Frequency Deterministic Workflows
 
+[Agent quick reference](docs/agent-playbook.md)
+
 ### 1. Create or Modify a Pipeline Job (`export -> plan -> apply`)
 
 ```bash

@@ -89,6 +89,8 @@ tools/invoke-jops.ps1 -- node inspect --no-proxy windows-native
 
 ## 高频确定性闭环
 
+[Agent 操作速查](docs/agent-playbook.md)
+
 ### 1. 创建或最小化修改 Job（`export -> plan -> apply`）
 
 ```bash
