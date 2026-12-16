@@ -59,6 +59,7 @@ jops run trigger --apply --follow --out ticket.json --checkpoint events.jsonl --
 
 `--follow` 和 `run watch --changes-only` 仅在状态变化时输出。排队阶段只显示首次原因，后续倒计时和原因变化可从 checkpoint 查看，构建信息在 `summary`。需要逐次事件及完整 `build` 时使用原有 `run watch` 或提供新 `--checkpoint` 文件，后者会同步保存每次事件。
 
+- JUnit 可能在流水线结束前报告 `UNSTABLE`。若 Jenkins 首次报告已结束、状态为 `UNSTABLE` 且耗时为零，跟踪器会在 250 毫秒后只读复查同一构建一次。仍为 `UNSTABLE` 时按非成功处理，不重新触发。
 - 客户端中断后用 `jops run watch --changes-only --file ticket.json` 或 `jops run watch --changes-only --resume events.jsonl`。Queue 404 仅按同一 Job 最近 100 条记录的 queueId 恢复。
 - 退出码 3 表示构建终态非 SUCCESS，4 表示客户端等待超时或中断，服务端可能仍在执行。Windows 启动器和直接运行的二进制保留退出码。自动化需区分失败原因时避免使用 `go run`，它将非零退出码统一返回为 1。
 - 提交时断网、Location 异常或 ticket 落盘失败，先查队列和运行记录，保留已知 queueId，不能自动再次触发。

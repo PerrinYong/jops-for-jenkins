@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -77,6 +78,41 @@ func TestQueueExpiryRecoversByQueueIDNotLatestBuild(t *testing.T) {
 	b, err := c.Watch(context.Background(), ticket, time.Millisecond, func(any) error { return nil })
 	if err != nil || b.Number != 7 || *b.Result != "FAILURE" {
 		t.Fatalf("wrong recovery: %+v %v", b, err)
+	}
+}
+
+func TestWatchConfirmsUnstableDuringFinalization(t *testing.T) {
+	for _, tc := range []struct {
+		result          string
+		duration, reads int
+	}{{"FAILURE", 0, 2}, {"UNSTABLE", 0, 2}, {"UNSTABLE", 450, 1}} {
+		t.Run(fmt.Sprintf("%s-%d", tc.result, tc.duration), func(t *testing.T) {
+			var reads atomic.Int32
+			s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != "GET" || r.URL.Path != "/job/p/2/api/json" {
+					t.Error("expected a read of the same build")
+				}
+				result := "UNSTABLE"
+				if reads.Add(1) > 1 {
+					result = tc.result
+				}
+				fmt.Fprintf(w, `{"number":2,"queueId":12,"building":false,"duration":%d,"result":%q}`, tc.duration, result)
+			}))
+			defer s.Close()
+			c, _ := New(Options{BaseURL: s.URL})
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			completed := 0
+			b, err := c.Watch(ctx, &Ticket{"v1", "jenkins.run", c.BaseURL(), "p", 12, 2}, time.Millisecond, func(v any) error {
+				if v.(map[string]any)["state"] == "completed" {
+					completed++
+				}
+				return nil
+			})
+			if err != nil || b == nil || b.Result == nil || *b.Result != tc.result || int(reads.Load()) != tc.reads || completed != 1 {
+				t.Fatalf("unexpected build result, reads=%d completed=%d err=%v", reads.Load(), completed, err)
+			}
+		})
 	}
 }
 

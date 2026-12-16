@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "jops-for-jenkins",
-  "version": "0.2.0-rc.3",
+  "version": "0.2.0-rc.4",
   "description": "Plan and verify Jenkins configuration, run builds and diagnose failures with the local jops CLI.",
   "author": {"name": "PerrinYong", "url": "https://github.com/PerrinYong"},
   "homepage": "https://github.com/PerrinYong/jops-for-jenkins",

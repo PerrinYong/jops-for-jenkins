@@ -59,6 +59,7 @@ Confirm the source, nodes, parameters and external write authorization. Use Cred
 
 `--follow` and `run watch --changes-only` report state changes with build details in `summary`. Only the first queue reason appears. Check the journal for countdowns and later changes. For every event and the complete `build`, use regular `run watch` or specify a new `--checkpoint` file, which syncs every event.
 
+- JUnit can report `UNSTABLE` before a Pipeline ends. When Jenkins first marks a build complete with `UNSTABLE` and zero duration, the watcher rechecks that build once after 250 ms. A persistent `UNSTABLE` remains a non-success result. No build is retriggered.
 - Resume with `jops run watch --changes-only --file ticket.json` or `jops run watch --changes-only --resume events.jsonl`. On queue 404, match only the queueId within the last 100 builds of the same job.
 - Exit 3 means a final result other than SUCCESS. Exit 4 means the client timed out or stopped. Jenkins might still be running. The Windows launcher and binary preserve exit codes. `go run` maps nonzero exits to 1.
 - On disconnect, invalid Location or ticket persistence failure, retain any known queueId and check the queue and history before doing anything else. Never trigger again automatically.

@@ -2,6 +2,10 @@
 
 English | [简体中文](acceptance.zh-CN.md)
 
+## 2026-12-17 · Pre-release regression
+
+On Windows x64, `0.2.0-rc.3` passed the isolated 62-plugin suite and 414 records passed schema validation. The [GitHub run](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/49900431459) passed three native packaging checks and the core-only suite. The plugin suite failed on the expected FAILURE assertion. The original diagnostic omitted the actual result. Local records show an intermediate UNSTABLE followed by FAILURE. The exact remote cause remains unconfirmed. The regression test covers a transitional result and a genuine zero-duration UNSTABLE.
+
 ## 2026-12-17 · Desktop directory and independent CLI
 
 Version `0.2.0-rc.2` replaces the offline-only prototype. Windows x64, Go 1.26.4. In temporary Codex homes, CLI 0.146.0 and 0.178.0-alpha.5 installed the extracted desktop plugin through a local catalog, discovered its single Skill and passed the bundled plugin upgrade test. The older CLI labels the local cache `local`. Verify the installed manifest and executable version. Checked local XML generation, review, diff, missing profiles, version mismatch and refusal to trigger without `--apply`.

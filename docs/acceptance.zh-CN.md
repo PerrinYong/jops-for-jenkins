@@ -2,6 +2,10 @@
 
 [English](acceptance.md) | 简体中文
 
+## 2026-12-17 · 发布前回归
+
+Windows x64 的 `0.2.0-rc.3` 通过本机 62 插件隔离验收，414 条记录通过契约校验。[远端 CI](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/49900431459) 通过三平台原生包及核心版验收，插件组未通过预期 FAILURE 的断言。原日志缺少实际结果，本地记录出现过先 UNSTABLE 再 FAILURE 的过程，远端原因尚未证实。回归测试覆盖短暂的中间状态和真实的零耗时 UNSTABLE。
+
 ## 2026-12-17 · 桌面市场包和独立 CLI
 
 `0.2.0-rc.2` 取代了离线限定原型。Windows x64，Go 1.26.4。在临时 Codex 目录中，CLI 0.146.0 和 0.178.0-alpha.5 通过临时本地插件目录安装了解压的桌面市场包，识别出唯一 Skill，并通过内置 CLI 的本地插件升级测试。旧版 Codex 把本地缓存标为 `local`，因此同时核对安装清单与程序版本。已检查本地 XML 生成、审查、差异比较、缺少连接、版本不匹配和未带 `--apply` 时拒绝触发。

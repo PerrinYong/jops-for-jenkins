@@ -297,8 +297,14 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 			t.Fatal(err)
 		}
 		build, err := c.Watch(ctx, ticket, 200*time.Millisecond, record)
-		if err != nil || build.Result == nil || *build.Result != want {
-			t.Fatalf("expected %s after maintenance: %v", want, err)
+		if err != nil {
+			t.Fatalf("watch after maintenance: %v", err)
+		}
+		if build.Result == nil {
+			t.Fatalf("build #%d ended without a result", build.Number)
+		}
+		if *build.Result != want {
+			t.Fatalf("build #%d after maintenance: want %s, got %s (building=%t duration=%dms)", build.Number, want, *build.Result, build.Building, build.Duration)
 		}
 		evidence, err := c.Diagnose(ctx, name, build.Number, 4096)
 		if err != nil {

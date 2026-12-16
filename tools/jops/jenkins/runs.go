@@ -137,6 +137,7 @@ func (c *Client) Watch(ctx context.Context, ticket *Ticket, interval time.Durati
 		return nil, err
 	}
 	terminalState := "interrupted"
+	confirmUnstable := false
 	defer func() {
 		if watchErr != nil && !emitFailed {
 			if eventErr := emitEvent(terminalState, nil, watchErr.Error()); eventErr != nil {
@@ -206,7 +207,19 @@ func (c *Client) Watch(ctx context.Context, ticket *Ticket, interval time.Durati
 			}
 			state := "running"
 			if !b.Building && b.Result != nil {
+				// JUnit can set UNSTABLE before WorkflowRun finishes publishing
+				// the final result and duration. Re-read this build once. A real
+				// zero-duration UNSTABLE must still terminate.
+				if !confirmUnstable && *b.Result == "UNSTABLE" && b.Duration == 0 {
+					confirmUnstable = true
+					if err := Pause(ctx, 250*time.Millisecond); err != nil {
+						return nil, err
+					}
+					continue
+				}
 				state = "completed"
+			} else {
+				confirmUnstable = false
 			}
 			if err := emitEvent(state, b, ""); err != nil {
 				return nil, err
