@@ -243,6 +243,15 @@ func newClient(connection *connectionFlags) (*jenkins.Client, error) {
 	if secretFile == "" {
 		secretFile = connection.authSecretFile
 	}
+	if secretFile == "" && secret != "" {
+		for key, value := range map[string]string{
+			"JENKINS_URL": connection.url, "JENKINS_USER": connection.username, "JENKINS_CA_FILE": connection.caFile,
+		} {
+			if configured := os.Getenv(key); configured != "" && configured != value {
+				return nil, errors.New("cannot override " + key + " with environment credentials, select a separate profile")
+			}
+		}
+	}
 	if secretFile != "" {
 		contents, err := os.ReadFile(secretFile)
 		if err != nil {
@@ -468,6 +477,7 @@ Usage:
   jops run watch|inspect|log|diagnose [options] [job] [number]
   jops run report [--full] [--match GLOB --dir NEW] <job> <number>
   jops artifact fetch --match GLOB [--dir NEW] [--expected-sha SHA256] <job> <number>
+  jops job review <config.xml>
   jops job diff <before.xml> <after.xml>
   jops job render|render-scm|plan|apply|inspect|export|verify [options] [job]
   jops node list|inspect|doctor [--all] [node]

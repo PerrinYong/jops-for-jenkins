@@ -99,6 +99,8 @@ func TestAPIRejectsAuthorizationHeader(t *testing.T) {
 }
 
 func TestDiscoverRejectsCredentialsThatResolveToAnonymous(t *testing.T) {
+	t.Setenv("JENKINS_URL", "")
+	t.Setenv("JENKINS_USER", "")
 	t.Setenv("JENKINS_AUTH_SECRET", "invalid")
 	t.Setenv("JENKINS_TOKEN", "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -121,6 +123,22 @@ func TestDiscoverRejectsCredentialsThatResolveToAnonymous(t *testing.T) {
 	)
 	if code != 1 || !strings.Contains(stderr.String(), "not accepted") {
 		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+}
+
+func TestEnvironmentCredentialBinding(t *testing.T) {
+	t.Setenv("JOPS_PROFILE", "")
+	t.Setenv("JENKINS_TOKEN", "fixture-only")
+	t.Setenv("JENKINS_AUTH_SECRET", "")
+	t.Setenv("JENKINS_URL", "https://jenkins.invalid/")
+	t.Setenv("JENKINS_USER", "tester")
+	t.Setenv("JENKINS_CA_FILE", "configured.pem")
+	for _, override := range []string{"--url=https://other.invalid/", "--user=other", "--ca-file="} {
+		var out, diag bytes.Buffer
+		code := Run([]string{"doctor", override}, nil, &out, &diag, "test")
+		if code != 2 || out.Len() != 0 || !strings.Contains(diag.String(), "cannot override") || strings.Contains(diag.String(), "fixture-only") {
+			t.Errorf("unexpected override behavior for %s", override)
+		}
 	}
 }
 

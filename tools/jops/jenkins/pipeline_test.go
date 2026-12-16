@@ -71,6 +71,10 @@ func TestRenderSCMPipelineRejectsCredentialsAndPathEscape(t *testing.T) {
 		{RepositoryURL: "https://token@example.test/repo.git"},
 		{RepositoryURL: "https://example.test/repo.git?token=secret"},
 		{RepositoryURL: "https://example.test/repo.git", ScriptPath: "../Jenkinsfile"},
+		{RepositoryURL: "https://example.test/repo.git", ScriptPath: ".."},
+		{RepositoryURL: "https://example.test/repo.git", ScriptPath: "C:/Jenkinsfile"},
+		{RepositoryURL: "git@example.test:repo.git?query"},
+		{RepositoryURL: "git@example.test:repo.git#fragment"},
 		{RepositoryURL: "https://example.test/repo.git", ScriptPath: `ci\Jenkinsfile`},
 		{RepositoryURL: "https://example.test/repo.git", CheckoutTimeout: 241},
 	} {

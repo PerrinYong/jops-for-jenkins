@@ -38,6 +38,24 @@ def zip_bundle(path, files):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def skill_files(version, runtime):
+    files = {}
+    for suffix in (".md", ".zh-CN.md"):
+        path = "SKILL" + suffix
+        text = source(path).decode()
+        if text.count("doctor --offline") != 1 or text.count("`source`") != 1:
+            raise ValueError(f"Missing CLI selection or version check in {path}")
+        files[path] = text.replace("`source`", f"`{runtime}`").replace(
+            "doctor --offline", "doctor --offline --expect-version " + version).encode()
+        for name in [*GUIDES, "distribution", "authentication"]:
+            path = "docs/" + name + suffix
+            files[path] = source(path)
+    for name in EXAMPLES:
+        path = "examples/" + name
+        files[path] = source(path)
+    return files
+
+
 def bundles(target, version, binary):
     exe = "bin/jops.exe" if target.startswith("windows-") else "bin/jops"
     common = {exe: binary, "LICENSE": source("LICENSE")}
@@ -50,19 +68,7 @@ def bundles(target, version, binary):
     common["examples/jenkins-connection.psd1"] = source("examples/jenkins-connection.psd1")
     yield "cli", common
 
-    skill = common.copy()
-    for suffix in (".md", ".zh-CN.md"):
-        path = "SKILL" + suffix
-        text = source(path)
-        if text.count(b"doctor --offline") != 1:
-            raise ValueError("Missing Skill version check")
-        skill[path] = text.replace(b"doctor --offline", b"doctor --offline --expect-version " + version.encode())
-        for name in GUIDES:
-            path = "docs/" + name + suffix
-            skill[path] = source(path)
-    for name in EXAMPLES:
-        path = "examples/" + name
-        skill[path] = source(path)
+    skill = {**common, **skill_files(version, "bundled")}
     yield "skill", {f"{NAME}/{k}": v for k, v in skill.items()}
 
     manifest = dict(META, version=version)
@@ -78,6 +84,39 @@ def bundles(target, version, binary):
     yield "plugin", plugin
 
 
+def compile_cli(target, version):
+    os_, arch = target.split("-")
+    with tempfile.TemporaryDirectory() as tmp:
+        binary = Path(tmp) / ("jops.exe" if os_ == "windows" else "jops")
+        subprocess.run(["go", "build", "-trimpath", "-buildvcs=false",
+                        "-ldflags", f"-s -w -X main.version={version}",
+                        "-o", binary, "./tools/jops"], cwd=ROOT, check=True,
+                       env=dict(os.environ, GOOS=os_, GOARCH=arch, CGO_ENABLED="0", GOWORK="off", GOFLAGS=""))
+        return binary.read_bytes()
+
+
+def directory_files():
+    """One desktop Skill using the user's separately installed CLI."""
+    files = {"plugin.json": source("packaging/plugin.json"), "assets/icon.svg": source("packaging/icon.svg"),
+             "LICENSE": source("LICENSE")}
+    files.update({f"skills/{NAME}/{k}": v for k, v in skill_files(VERSION, "external").items()})
+    for suffix in (".md", ".zh-CN.md"):
+        for topic in ("PRIVACY", "TERMS", "SECURITY"):
+            files[topic + suffix] = source(topic + suffix)
+    return files
+
+
+def build_directory(output):
+    if output.exists():
+        raise FileExistsError(output)
+    files = directory_files()
+    output.mkdir(parents=True, exist_ok=False)
+    path = output / f"{NAME}-{VERSION}-directory.zip"
+    digest = zip_bundle(path, files)
+    (output / "SHA256SUMS").write_bytes(f"{digest}  {path.name}\n".encode())
+    print(path)
+
+
 def build(output, version, targets):
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", version):
         raise ValueError("Expected a SemVer version")
@@ -85,25 +124,24 @@ def build(output, version, targets):
         raise ValueError("Duplicate platform")
     output.mkdir(parents=True, exist_ok=False)
     hashes = []
-    with tempfile.TemporaryDirectory() as tmp:
-        for target in targets:
-            os_, arch = target.split("-")
-            binary = Path(tmp) / ("jops.exe" if os_ == "windows" else "jops")
-            subprocess.run(["go", "build", "-trimpath", "-buildvcs=false",
-                            "-ldflags", f"-s -w -X main.version={version}",
-                            "-o", binary, "./tools/jops"], cwd=ROOT, check=True,
-                           env=dict(os.environ, GOOS=os_, GOARCH=arch, CGO_ENABLED="0", GOWORK="off", GOFLAGS=""))
-            for kind, files in bundles(target, version, binary.read_bytes()):
-                path = output / f"{NAME}-{version}-{kind}-{target}.zip"
-                hashes.append(f"{zip_bundle(path, files)}  {path.name}\n")
-            print(f"{target} CLI, Skill, Plugin verified", flush=True)
+    for target in targets:
+        binary = compile_cli(target, version)
+        for kind, files in bundles(target, version, binary):
+            path = output / f"{NAME}-{version}-{kind}-{target}.zip"
+            hashes.append(f"{zip_bundle(path, files)}  {path.name}\n")
+        print(f"{target} CLI, Skill, Plugin verified", flush=True)
     (output / "SHA256SUMS").write_bytes("".join(sorted(hashes)).encode())
     print(output)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", action="append", choices=TARGETS)
-    parser.add_argument("--out", type=Path, default=ROOT/"dist"/VERSION)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--target", action="append", choices=TARGETS)
+    mode.add_argument("--directory", action="store_true", help="build a desktop public directory candidate")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    build(args.out.resolve(), VERSION, args.target or TARGETS)
+    if args.directory:
+        build_directory((args.out or ROOT/"dist"/"directory"/VERSION).resolve())
+    else:
+        build((args.out or ROOT/"dist"/VERSION).resolve(), VERSION, args.target or TARGETS)

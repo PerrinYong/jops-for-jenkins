@@ -2,6 +2,8 @@
 
 [English](authentication.md) | 简体中文
 
+由用户或管理员在插件外完成配置。Agent 仅使用已有的授权连接或已配置的 DPAPI 启动器。不要覆盖环境凭据关联的控制器、账号或 CA。启动器会拒绝转发的连接覆盖参数。
+
 优先使用 HTTPS、Jenkins 用户名和 [API Token](https://www.jenkins.io/doc/book/system-administration/authenticating-scripted-clients/)。权限由用户身份决定。凭据文件负责保存秘密，文件名无法说明里面保存的是密码还是 Token。复用已授权且具备所需权限的身份。新建、轮换或撤销 Token 需明确授权。
 
 ## 多个 Jenkins 连接

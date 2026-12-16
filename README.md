@@ -1,4 +1,4 @@
-# JOps for Jenkins
+# JOps for Jenkins®
 
 English | [简体中文](README.zh-CN.md)
 
@@ -13,6 +13,7 @@ English | [简体中文](README.zh-CN.md)
 **JOps** helps AI coding agents and engineers design and maintain pipelines, track builds, diagnose failures, and verify artifacts. The agent uses the target repository’s conventions to write the Jenkinsfile and build scripts. JOps provides reusable procedures and tools that return concise evidence for the next decision, with full configuration and logs available on demand.
 
 - **Codex Plugin** — Install from the bundled local marketplace to manage the skill and its CLI together. [Install, upgrade and verify](docs/distribution.md).
+- **Public directory candidate** — [Build and test locally](docs/distribution.md#public-directory-candidate). This unpublished desktop plugin uses a separately installed, matching `jops` CLI and an approved connection for the full Jenkins workflow.
 - **Agent Skill** — [SKILL.md](SKILL.md) and the [agent playbook](docs/agent-playbook.md) guide Claude Code, Codex, OpenCode, and other agents to the shortest workflow for each task.
 - **`jops` CLI** — Engineers and scripts can use this standalone Go command to track queue receipts, compare configurations, and download and verify artifacts. It uses only the Go standard library.
 - **[Engineering guides](docs/project-integration.md) and [examples](examples/)** cover node environments, authentication, pipeline orchestration, and recovery. Advanced workflows retain access to the Jenkins Remote API, `config.xml`, JCasC, and the official CLI.
@@ -297,5 +298,9 @@ Companion engineering articles on **[pystone.net](https://www.pystone.net/)**:
 - [Jenkins Script Invocation & Exit Codes Across Pipeline, Batch, Shell, and C# Processes](https://www.pystone.net/en/notes/jenkins-cross-language-integration/) ([中文版](https://www.pystone.net/notes/jenkins-cross-language-integration/))
 
 ## License
+
+[Privacy](PRIVACY.md) · [Terms](TERMS.md) · [Security reporting](SECURITY.md) · [Support](https://github.com/PerrinYong/jops-for-jenkins/issues)
+
+JOps is an independent project maintained by [PerrinYong](https://github.com/PerrinYong). It is not affiliated with or endorsed by the Jenkins project or OpenAI. Jenkins® is a registered trademark of LF Charities Inc.
 
 Licensed under the [Apache License 2.0](LICENSE). A [Simplified Chinese reference translation](LICENSE.zh-CN.md) is also included.

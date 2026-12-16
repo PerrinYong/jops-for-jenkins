@@ -2,6 +2,8 @@
 
 English | [简体中文](authentication.zh-CN.md)
 
+Setup is for the user or administrator outside the plugin. Agents use only an approved existing profile or configured DPAPI launcher. Avoid overriding the controller, account or CA associated with environment credentials. The launcher rejects forwarded connection overrides.
+
 Prefer HTTPS and a Jenkins username with an [API token](https://www.jenkins.io/doc/book/system-administration/authenticating-scripted-clients/). The user determines access. The protected file stores a credential. Its filename cannot identify the secret type. Reuse an approved identity with the required permissions. Creating, rotating or revoking tokens requires approval.
 
 ## Named profiles

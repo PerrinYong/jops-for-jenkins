@@ -24,7 +24,31 @@ codex plugin list --marketplace jops-local --json
 
 Check the installed version and enabled state. Start a new session and ask JOps for its local version. Resolve the program relative to the loaded SKILL.md. No public listing, MCP server or Jenkins controller change is required.
 
+## Public directory candidate
+
+The unpublished desktop ZIP contains the same operational Skill, guides and examples as the local packages. It has a root `plugin.json`, no marketplace wrapper, executables, hooks or MCP. Like the [CircleCI CLI Skill](https://github.com/openai/plugins/blob/main/plugins/circleci/skills/cli/SKILL.md), it uses a local CLI for authentication and execution. JOps adds job configuration plans, drift checks, recovery snapshots, queue reconciliation and artifact verification.
+
+**User setup** — Get the matching standalone CLI and SHA256SUMS from [GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases) or build from the matching source revision below. Check the version in the active Skill. A plain development build may report a different version. Complete first connection outside chat. Give the agent the approved profile name, job and intended effect. For Windows DPAPI, select the configured launcher from that same installation. The CLI sends requests to the selected controller. No credential entry in the plugin is required.
+
+**Local verification** — Build the platform packages below once. In a fresh output directory build and test the desktop candidate. Replace VERSION with the manifest version.
+
+```sh
+python -m pip install jsonschema==4.26.0
+python tools/package.py --directory
+python tests/distribution.py dist/VERSION --all --directory dist/directory/VERSION
+```
+
+Add `--codex` to test the extracted plugin through a temporary local catalog and private Codex home. On Windows add `-DirectoryDir dist/directory/VERSION` to the loopback test below. Keep the candidate and checksum separate from platform archives. This flow never submits the ZIP.
+
+**Before submission**
+
+1. Verify publisher identity, submission access, public policy and support URLs and the matching CLI download. Check the [desktop requirements](https://developers.openai.com/plugins/deploy/desktop-only) and [submission checks](https://developers.openai.com/plugins/deploy/submission-errors).
+2. On a clean desktop test missing and mismatched CLI, missing profile, and an authorized test job. Ask for preflight, inspect a change plan, decline a write and check for no change. Confirm a test build, follow its ticket and verify the artifact hash. Also test the failure path. Use disposable data.
+3. Disclose the external CLI dependency, data flow, independent engineering workflows and write effects. Review [guidelines §§3.5 and 4.2](https://developers.openai.com/plugins/plugin-guidelines) on unofficial connectors and credentials. The CircleCI example establishes a design precedent only. Acceptance of this integration and portal scans remain unverified.
+
 ## First connection
+
+User or administrator setup outside the plugin. Keep credential files and their contents out of chat.
 
 Here `jops` denotes the selected installed binary. Put the API token file outside the installation and worktree. Restrict its ACL or use Unix mode 0600. Substitute the controller URL, account, absolute path and job. Use `--no-proxy` during profile creation only for approved direct routes.
 

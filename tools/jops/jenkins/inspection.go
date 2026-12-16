@@ -132,20 +132,55 @@ func (c *Client) InspectJob(ctx context.Context, job string, show []string) (*Jo
 	return j, nil
 }
 
-func FileDiff(a, b string) (map[string]any, error) {
-	load := func(p string) (map[string]string, string, error) {
-		data, e := os.ReadFile(p)
-		if e != nil {
-			return nil, "", e
-		}
-		f, e := XMLFields(data)
-		return f, SHA(data), e
+func loadXML(p string) (map[string]string, string, error) {
+	data, e := os.ReadFile(p)
+	if e != nil {
+		return nil, "", e
 	}
-	x, first, e := load(a)
+	f, e := XMLFields(data)
+	return f, SHA(data), e
+}
+
+// ReviewFile returns only fixed categories and explicit boolean settings.
+// Unknown plugin semantics and omitted fields must not look like safe defaults.
+func ReviewFile(p string) (map[string]any, error) {
+	fields, digest, err := loadXML(p)
+	if err != nil {
+		return nil, err
+	}
+	const root = "/flow-definition[1]"
+	if _, ok := fields[root]; !ok {
+		return nil, errors.New("expected a Pipeline flow-definition")
+	}
+	for _, repeated := range []string{"/definition[2]", "/disabled[2]", "/definition[1]/sandbox[2]", "/definition[1]/lightweight[2]"} {
+		if _, ok := fields[root+repeated]; ok {
+			return nil, errors.New("ambiguous Pipeline configuration: repeated setting")
+		}
+	}
+	result := map[string]any{"schemaVersion": "v1", "kind": "jenkins.pipeline.review", "sha256": digest, "definition": "unknown"}
+	boolean := func(name, path string) {
+		if value := strings.TrimSpace(fields[root+path]); value == "true" || value == "false" {
+			result[name] = value == "true"
+		}
+	}
+	boolean("disabled", "/disabled[1]")
+	switch fields[root+"/definition[1]/@class"] {
+	case "org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition":
+		result["definition"] = "inline"
+		boolean("sandbox", "/definition[1]/sandbox[1]")
+	case "org.jenkinsci.plugins.workflow.cps.CpsScmFlowDefinition":
+		result["definition"] = "scm"
+		boolean("lightweight", "/definition[1]/lightweight[1]")
+	}
+	return result, nil
+}
+
+func FileDiff(a, b string) (map[string]any, error) {
+	x, first, e := loadXML(a)
 	if e != nil {
 		return nil, e
 	}
-	y, second, e := load(b)
+	y, second, e := loadXML(b)
 	if e != nil {
 		return nil, e
 	}

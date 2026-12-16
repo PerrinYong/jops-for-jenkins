@@ -29,6 +29,19 @@
       },
       "oneOf": [{"required": ["created"]}, {"required": ["profiles"]}]
     },
+    "pipelineReview": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "sha256", "definition"],
+      "properties": {
+        "schemaVersion": {"const": "v1"},
+        "kind": {"const": "jenkins.pipeline.review"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "definition": {"enum": ["inline", "scm", "unknown"]},
+        "disabled": {"type": "boolean"},
+        "sandbox": {"type": "boolean"},
+        "lightweight": {"type": "boolean"}
+      }
+    },
     "pipelineRender": {
       "type": "object",
       "required": ["schemaVersion", "kind", "status", "sha256", "requiredPlugins"],
@@ -778,6 +791,7 @@
 
     {"$ref": "#/$defs/runLookup"},
     {"$ref": "#/$defs/pipelineRender"},
+    {"$ref": "#/$defs/pipelineReview"},
     {"$ref": "#/$defs/pipelineSCMRender"},
     {"$ref": "#/$defs/connectionRoute"},
     {

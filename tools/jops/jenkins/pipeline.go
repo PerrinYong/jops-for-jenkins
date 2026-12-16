@@ -99,6 +99,9 @@ func validateSCMPipelineOptions(options *SCMPipelineOptions) error {
 	if options.RepositoryURL == "" || len(options.RepositoryURL) > 4096 {
 		return errors.New("SCM repository URL is required and must be at most 4096 bytes")
 	}
+	if strings.ContainsAny(options.RepositoryURL, "?#") {
+		return errors.New("SCM repository URL cannot contain a query or fragment")
+	}
 	if strings.Contains(options.RepositoryURL, "://") {
 		u, err := url.Parse(options.RepositoryURL)
 		_, hasPassword := "", false
@@ -113,7 +116,7 @@ func validateSCMPipelineOptions(options *SCMPipelineOptions) error {
 	if len(options.CredentialsID) > 512 || len(options.Branch) > 512 || len(options.Description) > 4096 {
 		return errors.New("SCM Pipeline field exceeds its size limit")
 	}
-	if strings.HasPrefix(options.ScriptPath, "/") || strings.Contains(options.ScriptPath, "\\") || path.Clean(options.ScriptPath) != options.ScriptPath || options.ScriptPath == "." || strings.HasPrefix(options.ScriptPath, "../") {
+	if strings.HasPrefix(options.ScriptPath, "/") || strings.ContainsAny(options.ScriptPath, "\\:") || path.Clean(options.ScriptPath) != options.ScriptPath || options.ScriptPath == "." || options.ScriptPath == ".." || strings.HasPrefix(options.ScriptPath, "../") {
 		return errors.New("script path must be a normalized repository-relative path using forward slashes")
 	}
 	if options.CheckoutTimeout < 1 || options.CheckoutTimeout > 240 {

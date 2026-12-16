@@ -1,6 +1,6 @@
-param([string]$Version = '2.568.3', [switch]$WithPlugins, [string]$DistributionDir, [switch]$WithCodex)
+param([string]$Version = '2.568.3', [switch]$WithPlugins, [string]$DistributionDir, [switch]$WithCodex, [string]$DirectoryDir)
 $ErrorActionPreference = 'Stop'
-if ($WithCodex -and !$DistributionDir) { throw 'Provide -DistributionDir when using -WithCodex.' }
+if (($WithCodex -or $DirectoryDir) -and !$DistributionDir) { throw 'Provide -DistributionDir with the desktop or Codex checks.' }
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $cache = Join-Path $repo '.local/runtime'
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
@@ -85,12 +85,22 @@ try {
     $fixtureConfig = Join-Path $runPath 'connection.psd1'
     $secureToken = ConvertTo-SecureString -AsPlainText -Force -String ([IO.File]::ReadAllText($env:JOPS_E2E_TOKEN_FILE).Trim())
     [PSCredential]::new('jops-test', $secureToken) | Export-Clixml -LiteralPath $fixture
-    "@{TokenCredentialPath='$($fixture.Replace("'", "''"))'; CredentialPath='missing-password.xml'}" | Set-Content -LiteralPath $fixtureConfig -Encoding UTF8
+    "@{JenkinsUrl='$env:JOPS_E2E_URL'; TokenCredentialPath='$($fixture.Replace("'", "''"))'; CredentialPath='missing-password.xml'}" | Set-Content -LiteralPath $fixtureConfig -Encoding UTF8
     $oldTokenPath = $env:JENKINS_TOKEN_CREDENTIAL_PATH
     $oldCredentialPath = $env:JENKINS_CREDENTIAL_PATH
     try {
         $env:JENKINS_TOKEN_CREDENTIAL_PATH = $null
         $env:JENKINS_CREDENTIAL_PATH = $null
+        foreach ($target in @('http://127.0.0.1:1/', $env:JOPS_E2E_URL)) {
+            $extra = if ($target -eq $env:JOPS_E2E_URL) { '--user=other' } else { '--no-proxy' }
+            try {
+                & (Join-Path $repo 'tools/invoke-jops.ps1') -ConnectionFile $fixtureConfig -JenkinsUrl $target -- auth check $extra
+                throw 'Unexpected DPAPI connection override'
+            } catch {
+                if ($_.Exception.Message -notlike 'Cannot override the DPAPI connection*') { throw }
+            }
+        }
+        Write-Output 'Rejected DPAPI connection overrides'
         $auth = & (Join-Path $repo 'tools/invoke-jops.ps1') -ConnectionFile $fixtureConfig -JenkinsUrl $env:JOPS_E2E_URL -- auth check --no-proxy
         if ($LASTEXITCODE -ne 0 -or ($auth | ConvertFrom-Json).identity -ne 'jops-test') { throw 'Token-first launcher failed' }
         Write-Output 'Token-first launcher passed'
@@ -103,6 +113,7 @@ try {
             $auth = & (Join-Path $installed 'tools/invoke-jops.ps1') -ConnectionFile $fixtureConfig -JenkinsUrl $env:JOPS_E2E_URL -- doctor --no-proxy
             if ($LASTEXITCODE -ne 0 -or ($auth | ConvertFrom-Json).connection.identity -ne 'jops-test') { throw 'Packaged DPAPI check failed' }
             $testArgs = @('-B', (Join-Path $repo 'tests/distribution.py'), $bundle, '--fixture')
+            if ($DirectoryDir) { $testArgs += @('--directory', (Resolve-Path -LiteralPath $DirectoryDir).Path) }
             if ((Get-ChildItem -LiteralPath $bundle -Filter '*.zip').Count -gt 3) { $testArgs += '--all' }
             if ($WithCodex) { $testArgs += '--codex' }
             if (Get-Command py -ErrorAction SilentlyContinue) { & py -3 @testArgs } else { & python @testArgs }

@@ -63,6 +63,9 @@ func writeJSON(out io.Writer, c *jenkins.Client, v any) error {
 }
 
 func runOperation(group string, args []string, stdout, stderr io.Writer) int {
+	if group == "job" && len(args) > 0 && args[0] == "review" {
+		return runLocalXML(args, stdout, stderr)
+	}
 	if group == "job" && len(args) > 0 && args[0] == "render" {
 		return runRender(args[1:], stdout, stderr)
 	}
@@ -150,19 +153,11 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if command == "job diff" {
-		if fs.NArg() != 2 || *out != "" {
+		if *out != "" {
 			fmt.Fprintln(stderr, "job diff takes two XML paths and writes to stdout")
 			return 2
 		}
-		diff, e := jenkins.FileDiff(fs.Arg(0), fs.Arg(1))
-		if e == nil {
-			e = writeJSON(stdout, nil, diff)
-		}
-		if e != nil {
-			fmt.Fprintln(stderr, e)
-			return 1
-		}
-		return 0
+		return runLocalXML(append([]string{op}, fs.Args()...), stdout, stderr)
 	}
 	c, err := newClient(conn)
 	if err != nil {
@@ -652,4 +647,26 @@ func readJSONFile(path string, v any) error {
 		return errors.New("trailing JSON data")
 	}
 	return nil
+}
+
+func runLocalXML(args []string, stdout, stderr io.Writer) int {
+	var result map[string]any
+	var err error
+	switch {
+	case len(args) == 2 && args[0] == "review":
+		result, err = jenkins.ReviewFile(args[1])
+	case len(args) == 3 && args[0] == "diff":
+		result, err = jenkins.FileDiff(args[1], args[2])
+	default:
+		fmt.Fprintln(stderr, "use job review CONFIG.xml or job diff BEFORE.xml AFTER.xml")
+		return 2
+	}
+	if err == nil {
+		err = writeJSON(stdout, nil, result)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
 }

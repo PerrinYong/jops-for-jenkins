@@ -84,6 +84,40 @@ func TestPreflightAndNodeChecks(t *testing.T) {
 	}
 }
 
+func TestOfflinePipelineReview(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pipeline.xml")
+	for _, test := range []struct{ xml, definition string }{
+		{`<flow-definition><definition class="org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition"><sandbox>false</sandbox><script>hidden-marker</script></definition></flow-definition>`, "inline"},
+		{`<flow-definition><definition class="unknown.hidden-marker"/></flow-definition>`, "unknown"},
+		{`<project/>`, ""},
+		{`<flow-definition><definition><sandbox>true</sandbox><sandbox>false</sandbox></definition></flow-definition>`, ""},
+		{`<flow-definition><definition/><definition/></flow-definition>`, ""},
+		{`<!DOCTYPE config><flow-definition/>`, ""},
+	} {
+		if err := os.WriteFile(path, []byte(test.xml), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var out, diag bytes.Buffer
+		args := []string{"job", "review", path}
+		code := Run(args, nil, &out, &diag, "test")
+		if strings.Contains(out.String()+diag.String(), "hidden-marker") {
+			t.Fatal("raw XML leaked")
+		}
+		if test.definition == "" {
+			if code != 1 || out.Len() != 0 {
+				t.Fatal("invalid XML accepted")
+			}
+			continue
+		}
+		var data map[string]any
+		if code != 0 || json.Unmarshal(out.Bytes(), &data) != nil || data["definition"] != test.definition ||
+			data["sha256"] != jenkins.SHA([]byte(test.xml)) || data["disabled"] != nil ||
+			(test.definition == "inline" && data["sandbox"] != false) || (test.definition == "unknown" && data["sandbox"] != nil) {
+			t.Fatal("incorrect local review")
+		}
+	}
+}
+
 func TestStageFallbackAndVerifiedArtifact(t *testing.T) {
 	const sha = "abcdef0123456789abcdef0123456789abcdef01"
 	var calls atomic.Int32
@@ -173,6 +207,8 @@ func TestProgressTransitions(t *testing.T) {
 }
 
 func TestRejectedIdentity(t *testing.T) {
+	t.Setenv("JENKINS_URL", "")
+	t.Setenv("JENKINS_USER", "")
 	for _, who := range []string{`{"authenticated":true,"anonymous":true,"name":"anonymous"}`, `{"authenticated":true,"name":"wrong"}`} {
 		s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != "GET" || r.URL.Path != "/whoAmI/api/json" {

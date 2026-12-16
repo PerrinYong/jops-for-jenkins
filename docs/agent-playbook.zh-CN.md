@@ -4,7 +4,7 @@
 
 按需查一行。默认只读。写入前确认目标和副作用。下表省略 `jops` 前缀，示例值换成项目实参。
 
-使用技能附带的 CLI。首次连接用 `doctor --profile NAME JOB`，Windows DPAPI 用 `tools/invoke-jops.ps1 -- <command>`。参数只传非机密值。
+按当前 Skill 指引选择 CLI。使用命名连接时，每条在线命令都带 `--profile NAME`。首次连接用 `doctor --profile NAME JOB`，Windows DPAPI 用 `tools/invoke-jops.ps1 -- <command>`。参数只传非机密值。
 
 ## 查构建
 

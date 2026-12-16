@@ -45,7 +45,7 @@ The SCM renderer accepts a repository URL, Jenkins credential ID, branch spec, J
 
 jk provides routine administration and keychain access. JJB XML can feed plan. Native JCasC schema/check is experimental. There is no JCasC transaction, plan or reload engine. Document internal endpoints as plugin-version-specific even when widely used.
 
-The workflow schema covers identity checks, profiles, lookup, build events and evidence. [Distribution](distribution.md) compiles the CLI once per platform and reuses the same skill files inside the plugin. All Jenkins calls still use the Go client. Codex manages local installation and discovery.
+The workflow schema covers identity checks, profiles, lookup, build events and evidence. [Distribution](distribution.md) shares the full CLI across local bundles. The desktop directory packages the same Skill with a version check and selects the separately installed CLI. The CLI owns authentication and all Jenkins requests. Packaging introduces no second command set.
 
 ## Tools for agents
 

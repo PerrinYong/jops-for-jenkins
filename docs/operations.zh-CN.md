@@ -2,7 +2,7 @@
 
 [English](operations.md) | 简体中文
 
-从调用目录使用包内 `jops`。Windows DPAPI 用 `tools/invoke-jops.ps1 -- <command>`。详见[认证](authentication.zh-CN.md)。选项放在位置参数前。
+从调用目录使用当前 Skill 指定的 `jops`。Windows DPAPI 用 `tools/invoke-jops.ps1 -- <command>`。详见[认证](authentication.zh-CN.md)。选项放在位置参数前。
 
 ## 常用路径
 
@@ -22,6 +22,7 @@ jops run report --match '*manifest*.json' --dir archive-42 team/app 42
 
 ```sh
 jops job inspect --show-default BRANCH team/app
+jops job review config.xml
 jops job diff before.xml after.xml
 jops node inspect --all
 jops node doctor --all
@@ -29,7 +30,7 @@ jops run watch --progress stages --file new-ticket.json
 jops artifact fetch --match '*.json' --sha256 --dir json-42 team/app 42
 ```
 
-- `job diff` 离线输出路径和摘要，不显示字段原值。实际修改仍走 export、plan、确认、apply、回读。`node doctor` 仅读取在线状态、标签与执行槽。工具链和工作区权限须另验。身份与路由见[认证](authentication.zh-CN.md)。
+- `job review` 离线检查本地 Pipeline XML，仅输出 SHA-256、定义类型和显式开关，缺失的开关视为未知。`job diff` 离线输出路径和摘要，不显示字段原值。实际修改仍走 export、plan、确认、apply、回读。`node doctor` 仅读取在线状态、标签与执行槽。工具链和工作区权限须另验。身份与路由见[认证](authentication.zh-CN.md)。
 - `run report` 仅在指定 `--match` 时下载。`artifact fetch` 必须指定匹配规则。按文件名或带 `/` 的完整相对路径匹配，`*` 不跨目录。扁平保存至新目录，默认临时目录。拒绝空匹配、重名、危险路径、重定向和覆盖。`--max-bytes` 限制合计字节，默认 512 MiB。每个文件始终记录实际字节数和 SHA-256。大包可调高单次请求 `--timeout`（默认 30 秒）及整体 `--wait`（默认 15 分钟）。使用可信 `--expected-sha` 核验单个匹配。多文件下载中途失败返回非零退出码，`partial=true` 时列出已完成的文件，整批不可当作已验收。
 
 ## 按已知信息选择入口

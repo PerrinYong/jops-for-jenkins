@@ -2,7 +2,7 @@
 
 English | [简体中文](operations.zh-CN.md)
 
-Use the bundled `jops` from the caller’s directory. For Windows DPAPI use `tools/invoke-jops.ps1 -- <command>`. See [authentication](authentication.md). Place options before positional arguments.
+Use the active Skill’s selected `jops` from the caller’s directory. For Windows DPAPI use `tools/invoke-jops.ps1 -- <command>`. See [authentication](authentication.md). Place options before positional arguments.
 
 ## Frequent path
 
@@ -22,6 +22,7 @@ jops run report --match '*manifest*.json' --dir archive-42 team/app 42
 
 ```sh
 jops job inspect --show-default BRANCH team/app
+jops job review config.xml
 jops job diff before.xml after.xml
 jops node inspect --all
 jops node doctor --all
@@ -29,7 +30,7 @@ jops run watch --progress stages --file new-ticket.json
 jops artifact fetch --match '*.json' --sha256 --dir json-42 team/app 42
 ```
 
-- Offline `job diff` reports paths and hashes without raw values. For changes keep export, plan, confirmation, apply and readback. `node doctor` reads state, labels and executors only. Verify tools and workspace access separately. For identity and routes see [authentication](authentication.md).
+- `job review` checks local Pipeline XML without connecting. It reports SHA-256, definition and explicit flags only. Omitted flags are unknown. `job diff` reports paths and hashes without raw values. For changes keep export, plan, confirmation, apply and readback. `node doctor` reads state, labels and executors only. Verify tools and workspace access separately. For identity and routes see [authentication](authentication.md).
 - `run report` downloads only with `--match`. `artifact fetch` requires a pattern. Match the basename or a full slash-separated relative path. `*` does not cross directories. Files go into a new flat directory, temporary by default. Empty matches, duplicate names, unsafe paths, redirects and overwrites fail. `--max-bytes` caps total bytes, default 512 MiB. Each file always includes byte count and SHA-256. For large files adjust per-request `--timeout` (30s by default) and overall `--wait` (15m by default). Supply a trusted `--expected-sha` to verify a single match. A nonzero exit with `partial=true` lists completed files before a later failure. Reject the batch until fully verified.
 
 ## Start with what you know

@@ -1,4 +1,4 @@
-# JOps for Jenkins
+# JOps for Jenkins®
 
 [English](README.md) | 简体中文
 
@@ -13,6 +13,7 @@
 **JOps** 帮助 AI 编程助手和工程师设计与维护流水线、跟踪构建、定位故障并核验制品。编程助手结合目标仓库的约定编写 Jenkinsfile 和构建脚本。JOps 提供可复用的工程方法与执行工具，让助手用简短的结果判断下一步，需要时再查看完整配置和日志。
 
 - **Codex Plugin** 通过随包的本地插件目录统一安装技能和 CLI。[安装、升级与校验](docs/distribution.zh-CN.md)。
+- **官方市场候选包** 可[本地生成与校验](docs/distribution.zh-CN.md#官方市场候选包)。尚未发布的桌面插件通过用户单独安装的同版 `jops` 和已授权连接执行完整 Jenkins 运维流程。
 - **Agent Skill** 通过 [SKILL.md](SKILL.zh-CN.md) 和 [操作速查](docs/agent-playbook.zh-CN.md) 帮助 Claude Code、Codex 和 OpenCode 等助手按任务选择最短操作路径。
 - **`jops` CLI** 仅依赖 Go 标准库。工程师和自动化脚本都可以独立调用它，追踪排队回执、核对配置差异、下载并校验制品。
 - **[工程指南](docs/project-integration.zh-CN.md)与[示例](examples/)** 覆盖节点环境、认证、流水线编排和故障恢复。复杂维护仍可使用 Jenkins Remote API、`config.xml`、JCasC 和官方 CLI。
@@ -297,5 +298,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 - [【Jenkins】脚本调用与退出码：跨 Pipeline、Batch、Shell 与 C# 进程的环境变量及错误传播](https://www.pystone.net/notes/jenkins-cross-language-integration/)（[English](https://www.pystone.net/en/notes/jenkins-cross-language-integration/)）
 
 ## 开源许可证
+
+[隐私政策](PRIVACY.zh-CN.md) · [使用条款](TERMS.zh-CN.md) · [安全报告](SECURITY.zh-CN.md) · [用户支持](https://github.com/PerrinYong/jops-for-jenkins/issues)
+
+JOps 是由 [PerrinYong](https://github.com/PerrinYong) 维护的独立项目，与 Jenkins 项目或 OpenAI 无隶属或背书关系。Jenkins® 是 LF Charities Inc. 的注册商标。
 
 本项目采用 [Apache License 2.0 英文原文](LICENSE) 授权，另附[简体中文参考译文](LICENSE.zh-CN.md)。

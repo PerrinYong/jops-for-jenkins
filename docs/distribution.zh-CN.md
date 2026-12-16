@@ -24,7 +24,31 @@ codex plugin list --marketplace jops-local --json
 
 确认版本和启用状态，打开新会话让 JOps 检查本机版本。程序位置以实际加载的 SKILL.md 为准。无需官方市场上架、启动 MCP 服务或修改 Jenkins 控制器。
 
+## 官方市场候选包
+
+尚未发布的桌面 ZIP 与本地包共享完整的运维 Skill、指南和示例。根目录为 `plugin.json`，不带本地市场包装、可执行文件、Hook 或 MCP。参考 [CircleCI CLI Skill](https://github.com/openai/plugins/blob/main/plugins/circleci/skills/cli/SKILL.md)，认证与执行交给本机 CLI。JOps 负责变更计划、漂移拦截、恢复快照、队列对账和制品核验。
+
+**用户准备**　从 [GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases) 获取同版本独立 CLI 和 SHA256SUMS，或按下文从对应版本的源码构建。版本以当前 Skill 指定的版本为准，普通开发构建可能返回不同版本号。先在对话外完成首次连接，告诉 Agent 已授权的连接名、目标 Job 和预期操作。Windows DPAPI 可选用同一次安装中已经配置好的启动器。CLI 负责向指定控制器发送请求，无需在插件内填写凭据。
+
+**本地验收**　先按下文生成各平台发行包，再使用新的输出目录生成并验证桌面候选包。将 VERSION 替换为清单版本。
+
+```sh
+python -m pip install jsonschema==4.26.0
+python tools/package.py --directory
+python tests/distribution.py dist/VERSION --all --directory dist/directory/VERSION
+```
+
+追加 `--codex` 可在私有临时 Codex 主目录中使用临时插件目录发现并安装解压的候选包。Windows 上给下方隔离测试追加 `-DirectoryDir dist/directory/VERSION`。候选 ZIP 与摘要独立存放，以上流程不会提交审核。
+
+**提交前检查**
+
+1. 核实发布者身份、提交权限、公开政策和支持链接、同版 CLI 下载地址。复核[桌面准入](https://developers.openai.com/plugins/deploy/desktop-only)与[提交检查](https://developers.openai.com/plugins/deploy/submission-errors)。
+2. 在干净桌面测试缺少 CLI、版本不匹配和连接不存在。使用一次性测试任务执行预检、检查计划、拒绝写入并确认无变更。再批准测试构建、跟踪回执、核验制品摘要，并检查失败诊断。
+3. 如实说明 CLI 依赖、数据流、独立工程能力和写入影响。核对[审核规范 3.5 与 4.2](https://developers.openai.com/plugins/plugin-guidelines)对非官方连接器与凭据的限制。CircleCI 仅为技术先例，本项目能否获批及后台扫描结果仍待确认。
+
 ## 首次连接
+
+以下配置由用户或管理员在插件外完成。凭据文件与内容不进入对话。
 
 下文 `jops` 指所选包的程序。将 API Token 单独放在安装目录和工作树之外，限制文件 ACL 或使用 Unix 权限 0600。替换示例中的地址、账号、绝对路径和 Job。仅在允许直连时为创建配置的命令加 `--no-proxy`。
 

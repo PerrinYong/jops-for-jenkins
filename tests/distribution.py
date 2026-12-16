@@ -9,11 +9,13 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
+import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from package import NAME, VERSION, TARGETS, build, bundles
+from package import NAME, VERSION, TARGETS, build, bundles, directory_files
 
 EXE = "jops.exe" if os.name == "nt" else "jops"
 ARCH = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
@@ -26,6 +28,123 @@ JOB = "jops-isolated-fixture"
 def check(ok, message):
     if not ok:
         raise RuntimeError(message)
+
+
+def check_listing(files):
+    manifest = json.loads(files["plugin.json"])
+    check(manifest["$schema"] == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "Portable schema")
+    check(manifest["name"] == NAME == "jops-for-jenkins" and len(NAME)*2+1 <= 64, "Plugin and skill identity")
+    check(manifest["version"] == VERSION and len(VERSION) <= 64 and
+          re.fullmatch(r"\d+\.\d+\.\d+(?:-[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?", VERSION), "Version")
+    check(not {"apps", "hooks", "mcpServers"}.intersection(manifest), "Unexpected integration")
+    ext = manifest["extensions"]["com.openai"]
+    check(set(ext) == {"requires_local_executor", "onboardingSkill", "interface", "publication"} and
+          ext["requires_local_executor"] is True, "Desktop-only extension")
+    check(ext["onboardingSkill"] == f"./skills/{NAME}/SKILL.md" and ext["onboardingSkill"][2:] in files,
+          "Invalid setup Skill")
+    listing = ext["interface"]
+    check(listing["category"] == "Developer Tools", "Listing category")
+
+    def field(value, limit):
+        check(isinstance(value, str) and value.strip() and len(value) <= limit and
+              all(c.isprintable() or (limit == 4000 and c == "\n") for c in value),
+              f"Invalid listing text (limit {limit})")
+
+    for key, limit in (("displayName", 30), ("shortDescription", 30), ("longDescription", 4000), ("developerName", 80)):
+        field(listing[key], limit)
+    field(manifest["description"], 1024)
+    for translation in ext["publication"]["translations"].values():
+        field(translation["subtitle"], 30)
+        field(translation["description"], 1024)
+    prompts = listing["defaultPrompt"]
+    check(len(prompts) <= 3 and len({" ".join(unicodedata.normalize("NFKC", p).split()) for p in prompts}) == len(prompts),
+          "Too many or duplicate prompts")
+    for prompt in prompts:
+        field(prompt, 128)
+        check("@" not in prompt, "Prompt mention")
+    check(len(listing["capabilities"]) <= 20, "Capability count")
+    for capability in listing["capabilities"]:
+        field(capability, 120)
+    author_url = "https://github.com/PerrinYong"
+    check(manifest["author"]["name"] == listing["developerName"] == "PerrinYong" and
+          manifest["author"]["url"] == author_url, "Publisher identity mismatch")
+    homepage = f"{author_url}/{NAME}"
+    check(manifest["homepage"] == manifest["repository"] == homepage, "Project URL mismatch")
+    for key, suffix in {"websiteURL": "", "supportURL": "/issues", "privacyPolicyURL": "/blob/main/PRIVACY.md",
+                        "termsOfServiceURL": "/blob/main/TERMS.md"}.items():
+        check(listing[key] == homepage + suffix, f"Unexpected {key}")
+    for key in ("logo", "composerIcon"):
+        check(listing[key] == "./assets/icon.svg", "Missing icon reference")
+    svg = files["assets/icon.svg"]
+    _, _, width, height = map(float, ET.fromstring(svg).attrib["viewBox"].split())
+    check(width == height and width >= 48 and len(svg) <= 5*1024**2, "Icon dimensions")
+
+
+def audit_directory(folder):
+    path = folder / f"{NAME}-{VERSION}-directory.zip"
+    check(path.stat().st_size <= 100_000_000, "ZIP exceeds 100 MB")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    check((folder / "SHA256SUMS").read_text().strip() == f"{digest}  {path.name}", "Directory checksum")
+    files = directory_files()
+    check_listing(files)
+    invalid = json.loads(files["plugin.json"])
+    invalid["extensions"]["com.openai"]["interface"]["shortDescription"] = "x" * 31
+    try:
+        check_listing(dict(files, **{"plugin.json": json.dumps(invalid)}))
+    except RuntimeError as exc:
+        check("limit 30" in str(exc), "Unexpected listing rejection")
+    else:
+        raise RuntimeError("Accepted an overlong subtitle")
+    base = f"skills/{NAME}/"
+    check([name for name in files if name.endswith("/SKILL.md")] == [base+"SKILL.md"], "Expected one Skill")
+    check(all(name in ("plugin.json", "LICENSE", "assets/icon.svg") or
+              name.endswith((".md", ".Jenkinsfile", ".yaml")) for name in files), "Unexpected runtime or config")
+    for name, data in files.items():
+        if name.endswith(".md"):
+            for link in re.findall(r"\]\(([^) #]+)\)", data.decode()):
+                if "://" not in link:
+                    check(os.path.normpath(Path(name).parent / link).replace("\\", "/") in files, f"Broken link {name} -> {link}")
+        if name.startswith(base + "SKILL"):
+            check(data.startswith(f"---\nname: {NAME}\ndescription: ".encode()) and
+                  f"doctor --offline --expect-version {VERSION}" in data.decode() and
+                  all(k in data for k in (b"`external`", b"doctor --profile", b"run preflight", b"run trigger --apply",
+                                          b"run diagnose", b"run report", b"node doctor", b"job review", b"job diff")),
+                  "Missing full CLI workflow")
+    with zipfile.ZipFile(path) as z:
+        check(sorted(z.namelist()) == sorted(files), "Unexpected directory ZIP inventory")
+        check(len(z.infolist()) <= 5000 and sum(i.file_size for i in z.infolist()) <= 512*1024**2 and
+              all(i.file_size <= 100*1024**2 and len(i.filename.split("/")) <= 20 for i in z.infolist()), "ZIP limits")
+        for name, data in files.items():
+            check(z.read(name) == data, f"Directory file drift {name}")
+            check(z.getinfo(name).external_attr >> 16 == 0o100644, "Expected regular non-executable files")
+    print(f"Verified desktop Skill, {path.stat().st_size} bytes, SHA256 {digest}", flush=True)
+    return path
+
+
+def smoke_directory(exe, cwd, example):
+    from jsonschema import Draft202012Validator
+    schema = json.loads((ROOT / "tests/contracts/workflows.schema.json").read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    env = {k: v for k, v in os.environ.items() if k in ("SystemRoot", "SYSTEMROOT", "TEMP", "TMP")}
+    env.update(PATH="", JOPS_CONFIG_DIR=str(cwd / 'empty-config'), JOPS_PROFILE="absent", JENKINS_URL="invalid")
+
+    def invoke(*args):
+        result = json.loads(run(env, cwd, exe, *args))
+        validator.validate(result)
+        return result
+
+    doctor = invoke("doctor", "--offline", "--expect-version", VERSION)
+    check(doctor["ok"] and doctor["offline"] and doctor["platform"] == HOST, "Directory doctor")
+    (cwd / "Jenkinsfile").write_bytes(example)
+    draft = invoke("job", "render", "--file", "Jenkinsfile", "--out", "inline.xml")
+    review = invoke("job", "review", "inline.xml")
+    check(review["sandbox"] and review["sha256"] == draft["sha256"], "Inline review")
+    scm = invoke("job", "render-scm", "--scm-url", "https://example.org/repo.git", "--out", "scm.xml")
+    check(invoke("job", "review", "scm.xml")["definition"] == "scm", "SCM review")
+    diff = invoke("job", "diff", "inline.xml", "scm.xml")
+    check(diff["changes"] and diff["afterSha"] == scm["sha256"] and "example.org" not in str(diff), "Local diff")
+    run(env, cwd, exe, "doctor", "--offline", "--expect-version", "old", code=2)
+    run(env, cwd, exe, "doctor", "--profile", "absent", code=2)
 
 
 def audit(folder, version, targets):
@@ -102,7 +221,32 @@ def discover(env, cwd, expected):
             print("Codex discovered", skills[0]["name"], flush=True)
         finally:
             timer.cancel()
-            p.terminate()
+            p.stdin.close()
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                p.terminate()
+
+
+def install_plugin(env, cwd, market, version):
+    run(env, cwd, "codex", "plugin", "marketplace", "add", str(market))
+    run(env, cwd, "codex", "plugin", "add", PLUGIN)
+    state = json.loads(run(env, cwd, "codex", "plugin", "list", "--marketplace", MARKET, "--json"))
+    installed = [x for x in state["installed"] if x["pluginId"] == PLUGIN and x["enabled"]]
+    check(len(installed) == 1, "Expected one enabled plugin")
+    # Codex 0.146 uses 'local' as the cache version even with a versioned portable manifest.
+    cache = installed[0]["version"]
+    check(cache in (version, "local"), "Unexpected plugin cache version")
+    plugin = Path(env["CODEX_HOME"]) / "plugins/cache" / MARKET / NAME / cache
+    manifest = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
+    check(manifest["version"] == version and manifest["name"] == NAME, "Wrong installed plugin")
+    discover(env, cwd, plugin / "skills" / NAME / "SKILL.md")
+    return plugin
+
+
+def remove_plugin(env, cwd):
+    run(env, cwd, "codex", "plugin", "remove", PLUGIN)
+    run(env, cwd, "codex", "plugin", "marketplace", "remove", MARKET)
 
 
 def install(folder, root, version, env, codex):
@@ -122,14 +266,7 @@ def install(folder, root, version, env, codex):
     if codex:
         run(env, project, "git", "init", "-q")
         discover(env, project, skill / NAME / "SKILL.md")
-        cwd = root / "caller"
-        run(env, cwd, "codex", "plugin", "marketplace", "add", str(market))
-        run(env, cwd, "codex", "plugin", "add", PLUGIN)
-        state = json.loads(run(env, cwd, "codex", "plugin", "list", "--marketplace", MARKET, "--json"))
-        check(any(x["pluginId"] == PLUGIN and x["version"] == version and x["enabled"]
-                  for x in state["installed"]), "Plugin is not enabled")
-        plugin = Path(env["CODEX_HOME"]) / "plugins/cache" / MARKET / NAME / version
-        discover(env, cwd, plugin / "skills" / NAME / "SKILL.md")
+        plugin = install_plugin(env, root / "caller", market, version)
     return [cli, skill / NAME, plugin / "skills" / NAME]
 
 
@@ -157,6 +294,21 @@ def smoke(folder, root, args):
                     fp.write(output.strip() + "\n")
         return output
 
+    if args.directory:
+        market = root / "desktop"
+        directory = market / "plugins" / NAME
+        archive = audit_directory(args.directory)
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(directory)
+        if args.codex:
+            # Register the unmodified extracted candidate using a temporary local catalog.
+            catalog = market / ".agents/plugins/marketplace.json"
+            catalog.parent.mkdir(parents=True)
+            catalog.write_bytes((ROOT / "packaging/marketplace.json").read_bytes())
+            installed = install_plugin(env, cwd, market, VERSION)
+            check(not (installed / "skills" / NAME / "bin").exists(), "Unexpected bundled CLI")
+            remove_plugin(env, cwd)
+
     versions = [VERSION]
     if args.upgrade:
         versions.insert(0, "0.0.0-upgrade-test")
@@ -164,11 +316,21 @@ def smoke(folder, root, args):
         audit(root / "older", versions[0], [HOST])
     for i, version in enumerate(versions):
         if i and args.codex:
-            run(env, cwd, "codex", "plugin", "remove", PLUGIN)
-            run(env, cwd, "codex", "plugin", "marketplace", "remove", MARKET)
+            remove_plugin(env, cwd)
         paths = install(folder if version == VERSION else root / "older", root, version, env, args.codex)
         executables = [d / "bin" / EXE for d in paths]
         check(len({hashlib.sha256(p.read_bytes()).digest() for p in executables}) == 1, "Different CLI bytes")
+        if args.directory and version == VERSION:
+            guide = directory / "skills" / NAME
+            local = paths[1]
+            for path in guide.rglob("*"):
+                if path.is_file():
+                    expected = (local / path.relative_to(guide)).read_bytes()
+                    if path.name.startswith("SKILL"):
+                        expected = expected.replace(b"`bundled`", b"`external`", 1)
+                    check(path.read_bytes() == expected, f"Skill drift {path.name}")
+            if not args.fixture:
+                smoke_directory(executables[0], cwd, (guide / "examples/orchestrate.Jenkinsfile").read_bytes())
         if i == 0:
             invoke(executables[0], "profile", "add", "--url", url, "--user", "jops-test", "--token-file", str(token),
                    "--no-proxy", "test")
@@ -186,7 +348,7 @@ def smoke(folder, root, args):
         check((root / "config/profiles/test.json").read_bytes() == profile_data, "Profile changed")
         print(f"Installed {version}, CLI/Skill/Plugin OK", flush=True)
     if args.fixture:
-        result = invoke(executables[2], "run", "trigger", "--profile", "test", "--apply", "--follow",
+        result = invoke(executables[0 if args.directory else 2], "run", "trigger", "--profile", "test", "--apply", "--follow",
                         "--out", "ticket.json", "--interval", "500ms", "--wait", "70s", JOB)
         summary = json.loads(result.splitlines()[-1])["summary"]
         check(summary["result"] == "SUCCESS" and (cwd / "ticket.json").is_file(), "Fixture build")
@@ -202,6 +364,7 @@ def smoke(folder, root, args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--directory", type=Path, help="also verify the desktop ZIP with the separately installed CLI")
     parser.add_argument("--all", action="store_true", help="require all 18 bundles")
     parser.add_argument("--codex", action="store_true")
     parser.add_argument("--upgrade", action="store_true")

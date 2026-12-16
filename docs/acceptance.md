@@ -2,6 +2,14 @@
 
 English | [简体中文](acceptance.zh-CN.md)
 
+## 2026-12-17 · Desktop directory and independent CLI
+
+Version `0.2.0-rc.2` replaces the offline-only prototype. Windows x64, Go 1.26.4. In temporary Codex homes, CLI 0.146.0 and 0.178.0-alpha.5 installed the extracted desktop plugin through a local catalog, discovered its single Skill and passed the bundled plugin upgrade test. The older CLI labels the local cache `local`. Verify the installed manifest and executable version. Checked local XML generation, review, diff, missing profiles, version mismatch and refusal to trigger without `--apply`.
+
+On isolated Jenkins 2.568.3 with 62 pinned plugins, the separate CLI used a disposable profile for preflight and triggered one successful fixture build. Three installations checked the archived bytes. Windows DPAPI rejected alternate connection arguments and authenticated the fixture. The wider suite verified Job drift and recovery, a separate worker, JCasC, failure analysis, repair, downstream execution, stages, JUnit and artifacts. Validated 419 JSON records including distribution checks.
+
+Tests exercised CLI commands directly. No live model session, production access, non-Windows runtime test or public directory review. See [distribution](distribution.md).
+
 ## 2026-12-16 · Local distribution candidate
 
 Windows amd64 with Codex CLI 0.178.0-alpha.5 and Jenkins 2.568.3. The standalone skill and locally installed plugin were each discovered via Codex skills/list. Temporary homes kept the existing Codex installation unchanged. All three installations shared a profile and identical CLI bytes. A synthetic upgrade retained the profile. A mismatched version failed before connecting.
