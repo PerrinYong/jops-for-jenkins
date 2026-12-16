@@ -2,6 +2,12 @@
 
 English | [简体中文](acceptance.zh-CN.md)
 
+## 2026-12-16 · Local distribution candidate
+
+Windows amd64 with Codex CLI 0.178.0-alpha.5 and Jenkins 2.568.3. The standalone skill and locally installed plugin were each discovered via Codex skills/list. Temporary homes kept the existing Codex installation unchanged. All three installations shared a profile and identical CLI bytes. A synthetic upgrade retained the profile. A mismatched version failed before connecting.
+
+The installed plugin executable triggered one loopback fixture build. The CLI, standalone skill and plugin each fetched the archived evidence and checked its bytes. The separate worker required explicit label selection. The 62-plugin suite covered JCasC, downstream orchestration, failure diagnosis and configuration recovery. No production credentials or public distribution. Six OS/CPU targets were packaged. Native runtime coverage here is limited to Windows x64.
+
 ## 2026-12-16 · API token and build delivery
 
 - Disposable Windows Jenkins 2.568.3 with 62 pinned plugins and a separate node. A valid DPAPI token and an unavailable password path authenticated successfully. Triggering, tracking, failure diagnosis, configuration repair, downstream orchestration, Pipeline REST stages, archive retrieval and JCasC checks passed. One controlled failure yielded 62 checkpoint events (17,405 bytes) and 5 stdout events (1,722 bytes). Poll timing affects counts. The core-only fixture also passed. Schema checks validated 400 records with plugins and 116 without.
@@ -74,7 +80,7 @@ An independent agent used the structurally validated historical skill package fo
 
 ## Architecture and remaining acceptance criteria
 
-Run from source. The repository no longer maintains cross-platform binaries, skill ZIPs or packaging scripts. Earlier three-target cross-compilation established build feasibility only. Runtime behavior on Linux and macOS remains unverified.
+See [distribution](distribution.md) for the current matrix. Cross-compilation alone provides no runtime evidence.
 
 Untested areas included real Multibranch, Linux/macOS nodes, enterprise SSO with proxies, production concurrent writes, controller restarts and real user diagnosis times. SHA checks provide no atomic server lock. Snapshot recovery lacks transactional rollback. Plugin secrets may evade redaction.
 

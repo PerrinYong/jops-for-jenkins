@@ -2,7 +2,7 @@
 
 English | [简体中文](operations.zh-CN.md)
 
-Examples use `jops` as shorthand. Windows agents should use `tools/invoke-jops.ps1 -- <command>`. Otherwise run `go run ./tools/jops` at the repository root with a protected environment or `--token-file`. See [Jenkins authentication](authentication.md). Options precede positional arguments.
+Use the bundled `jops` from the caller’s directory. For Windows DPAPI use `tools/invoke-jops.ps1 -- <command>`. See [authentication](authentication.md). Place options before positional arguments.
 
 ## Frequent path
 

@@ -4,7 +4,7 @@ English | [简体中文](agent-playbook.zh-CN.md)
 
 Pick one row. Default to read-only. Confirm the target and effects before writes. Commands omit the `jops` prefix. Substitute project inputs.
 
-In PowerShell use `./tools/invoke-jops.ps1 -- <command>`. Pass only non-secret parameters.
+Use the CLI next to this skill. For a new connection run `doctor --profile NAME JOB`. For Windows DPAPI use `tools/invoke-jops.ps1 -- <command>`. Pass only non-secret parameters.
 
 ## Find a build
 

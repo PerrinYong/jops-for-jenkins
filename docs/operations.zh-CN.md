@@ -2,7 +2,7 @@
 
 [English](operations.md) | 简体中文
 
-以下示例将工具缩写为 `jops`。Windows 本机 Agent 首选通过 `tools/invoke-jops.ps1 -- <command>` 调用；无法使用启动器时，在仓库根目录使用 `go run ./tools/jops`，通过受保护环境或 `--token-file` 提供 API Token。认证方案见 [Jenkins 认证](authentication.zh-CN.md)。选项放在位置参数前。
+从调用目录使用包内 `jops`。Windows DPAPI 用 `tools/invoke-jops.ps1 -- <command>`。详见[认证](authentication.zh-CN.md)。选项放在位置参数前。
 
 ## 常用路径
 

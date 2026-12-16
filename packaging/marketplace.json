@@ -1,0 +1,10 @@
+{
+  "name": "jops-local",
+  "interface": {"displayName": "JOps"},
+  "plugins": [{
+    "name": "jops-for-jenkins",
+    "source": {"source": "local", "path": "./plugins/jops-for-jenkins"},
+    "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+    "category": "Productivity"
+  }]
+}

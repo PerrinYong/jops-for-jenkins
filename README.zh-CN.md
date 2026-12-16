@@ -12,6 +12,7 @@
 
 **JOps** 帮助 AI 编程助手和工程师设计与维护流水线、跟踪构建、定位故障并核验制品。编程助手结合目标仓库的约定编写 Jenkinsfile 和构建脚本。JOps 提供可复用的工程方法与执行工具，让助手用简短的结果判断下一步，需要时再查看完整配置和日志。
 
+- **Codex Plugin** 通过随包的本地插件目录统一安装技能和 CLI。[安装、升级与校验](docs/distribution.zh-CN.md)。
 - **Agent Skill** 通过 [SKILL.md](SKILL.zh-CN.md) 和 [操作速查](docs/agent-playbook.zh-CN.md) 帮助 Claude Code、Codex 和 OpenCode 等助手按任务选择最短操作路径。
 - **`jops` CLI** 仅依赖 Go 标准库。工程师和自动化脚本都可以独立调用它，追踪排队回执、核对配置差异、下载并校验制品。
 - **[工程指南](docs/project-integration.zh-CN.md)与[示例](examples/)** 覆盖节点环境、认证、流水线编排和故障恢复。复杂维护仍可使用 Jenkins Remote API、`config.xml`、JCasC 和官方 CLI。
@@ -22,7 +23,7 @@
 
 ## 常见使用场景与命令示例
 
-单页速查表见 **[Jenkins 操作速查](docs/agent-playbook.zh-CN.md)**。下方示例用 `jops` 代指 Windows 下的 `tools/invoke-jops.ps1 --` 或跨平台的 `go run ./tools/jops`。
+单页速查见[操作速查](docs/agent-playbook.zh-CN.md)。示例使用包内 `jops`，Windows DPAPI 用户可用 `tools/invoke-jops.ps1 --`。
 
 ### 三步构建与交付
 
@@ -147,9 +148,11 @@ jops jcasc check --file examples/controller-node.yaml
 
 ---
 
-## 快速开始（终端运行与 Agent Skill 接入）
+## 快速开始
 
-### 1. 在终端直接运行（Linux / macOS / Windows）
+脚本用户选 **CLI**，已有技能目录选 **Skill**，希望由 Codex 管理安装选 **Plugin**。[按操作系统和 CPU 选择一个包](docs/distribution.zh-CN.md)。三种包内置相同的可执行文件，先执行 `jops doctor --offline`。只有从源码编译需要 Go。
+
+### 1. 可选的源码接入
 
 `jops` 仅使用 Go 1.24+ 标准库，没有任何第三方 Go 依赖或后台常驻服务。
 
@@ -170,11 +173,11 @@ go build -o jops ./tools/jops
 ./jops run find --token-file ~/.secrets/jenkins-token.txt team/app
 ```
 
-> **[GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases)** 也提供了打标版本的预编译二进制；如需使用最新的 `run find` 参数查重与紧凑 `--follow` 跟踪，建议直接从 `main` 分支运行或本地 `go build`。
+> 下载前确认目标版本包含需要的 ZIP 和 SHA256SUMS。历史版本的制品清单可能不同。
 
 **Windows 本机共享 DPAPI 凭据启动器（`tools/invoke-jops.ps1`）：**
 
-在 Windows 开发机上，若你的终端和多个本地 Agent 会话希望安全复用同一个已获批的运维账号（不必给每个 Agent 单独签发管理一堆 Token），可在 `.local/jenkins-connection.psd1`（已被 `.gitignore` 排除）中指向 `Export-Clixml` 保存的 DPAPI 加密凭据：
+将 `jenkins-connection.psd1` 放在 `%APPDATA%\JOps`，指向通过 `Export-Clixml` 私下保存的 DPAPI 凭据。
 
 ```powershell
 @{
@@ -204,10 +207,10 @@ go build -o jops ./tools/jops
 
 ### 2. 一句话交给你的 AI 编程助手接入（`Claude Code` / `Codex` / `OpenCode`）
 
-可将本仓库克隆或软链接到 `~/.claude/skills/jops-for-jenkins` 或 `~/.codex/skills/jops-for-jenkins`，也可以直接复制下面这段话发给你的 Agent，让它按规范自助完成挂载与只读自检：
+安装 Plugin 或独立 Skill 后，可以这样告诉 Agent。
 
 ```text
-请读取 https://github.com/PerrinYong/jops-for-jenkins（或本机克隆目录），严格遵守其中的「AI Agent 接入与执行契约」以及根目录 SKILL.md：先挂载到你的 skills 目录，告诉我需要在本机准备哪个凭据文件（不要让我在聊天框粘贴任何密码或 Token），然后对我的 Jenkins 任务执行一次只读状态检查。
+使用 JOps for Jenkins，核实安装版本后，对我的 Jenkins 任务执行只读检查。缺少配置时告诉我在本机准备哪种受保护文件，不在聊天中索取秘密。
 ```
 
 ---
@@ -229,7 +232,7 @@ JOps 重点支持配置漂移检查、断线后的构建跟踪和按需提取失
 
 当用户将本仓库链接或目录路径交给 `Claude Code`、`Codex`、`OpenCode` 等智能体时，请严格按以下契约执行：
 
-1. **自助挂载与凭据红线**：将本仓库克隆或软链至技能目录（如 `~/.claude/skills/jops-for-jenkins` 或 `~/.codex/skills/jops-for-jenkins`）或在本地检出目录调用，确认本机具备 `Go 1.24+`。**严禁要求用户在对话中粘贴密码或 API Token**——仅提示用户在本机配置 `.local/jenkins-connection.psd1`（Windows DPAPI `PSCredential`）或权限受限的密钥文件（通过 `--token-file` 读取）。
+1. 按[安装指南](docs/distribution.zh-CN.md)选择一种入口。先执行 `doctor --offline`，再用 `doctor --profile NAME JOB` 检查指定连接。API Token 只通过受保护文件或 Windows DPAPI 使用，不在聊天中传递。
 2. **省上下文路由规则**：接入完成后**停止反复通读 `README`**。执行具体 Jenkins 任务时直接从根目录 **[`SKILL.md`](SKILL.zh-CN.md)** 与 **[`docs/agent-playbook.zh-CN.md`](docs/agent-playbook.zh-CN.md)** 按行命中指令；配合业务项目仓库操作时，同时读取业务仓自身的 `AGENTS.md`、`Jenkinsfile` 及本仓 **[`docs/project-integration.zh-CN.md`](docs/project-integration.zh-CN.md)**；修改本仓库源码或文档时遵守 **[`AGENTS.zh-CN.md`](AGENTS.zh-CN.md)**。
 3. **默认只读与人工确认门禁**：所有操作默认只读。执行任何 `--apply`（触发构建、写入配置、非只读 `api` 请求）前，必须先向用户列明目标 Controller、Job、参数及外部副作用（上传、打标、发布），获得明确确认后方可执行。
 4. **精准直查与退出码保真**：命令行选项必须置于位置参数（如 `<job>`）之前。已知 Job 或构建号时直接调用 `run find`、`run inspect` 或 `run diagnose --max-bytes 8192`，跳过全量 `discover` 盘点。需按退出码 `0..4` 判断分支时，使用 `tools/invoke-jops.ps1 -- <args>`（Windows）或本地编译二进制 `go build -o .local/build/jops ./tools/jops`（`go run` 会将所有非零退出码折叠为 `1`）。
@@ -240,7 +243,9 @@ JOps 重点支持配置漂移检查、断线后的构建跟踪和按需提取失
 ## 仓库结构与运维手册导航
 
 ```text
-SKILL.md              唯一 Agent Skill 入口（中文对照见 SKILL.zh-CN.md），按任务路由
+SKILL.md              唯一技能源
+packaging/            插件和本地插件目录元数据
+tools/package.py      生成 CLI、Skill 和 Plugin
 docs/                 分主题运维手册（操作速查、Job/构建闭环、认证、多平台节点、安全与验收记录）
 tools/jops/           零外部依赖的 Go CLI 源码及单元、协议回归测试
 tools/invoke-jops.ps1 保留精确退出码的 Windows DPAPI 共享凭据启动器

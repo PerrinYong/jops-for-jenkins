@@ -12,7 +12,13 @@ if (System.getenv('JOPS_E2E_REQUIRE_PLUGINS') == 'true') {
 }
 j.setSlaveAgentPort(-1)
 j.setSystemMessage('JOps for Jenkins isolated acceptance fixture')
-j.createProject(hudson.model.FreeStyleProject.class, 'jops-isolated-fixture')
+def fixture = j.createProject(hudson.model.FreeStyleProject.class, 'jops-isolated-fixture')
+if (System.getenv('JOPS_E2E_REQUIRE_PLUGINS') == 'true') {
+    fixture.setAssignedLabel(j.getNode('jops-worker').getSelfLabel())
+}
+fixture.getBuildersList().add(new hudson.tasks.BatchFile('echo verified>evidence.txt'))
+fixture.getPublishersList().add(new hudson.tasks.ArtifactArchiver('evidence.txt'))
+fixture.save()
 // Generated per-run test identity; never use a real user or a static fixture key.
 def realm = new hudson.security.HudsonPrivateSecurityRealm(false)
 def user = realm.createAccount('jops-test', java.util.UUID.randomUUID().toString())

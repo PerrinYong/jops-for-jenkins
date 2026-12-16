@@ -2,6 +2,33 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "JOps for Jenkins v1 workflow contracts",
   "$defs": {
+    "doctor": {
+      "type": "object",
+      "required": ["schemaVersion", "kind", "version", "platform", "offline", "ok"],
+      "properties": {
+        "schemaVersion": {"const": "v1"},
+        "kind": {"const": "jops.doctor"},
+        "version": {"type": "string"},
+        "platform": {"type": "string"},
+        "offline": {"type": "boolean"},
+        "ok": {"type": "boolean"},
+        "connection": {"type": "object", "required": ["authenticated", "apiReadable", "writeAccess"]}
+      },
+      "if": {"properties": {"offline": {"const": false}}},
+      "then": {"required": ["connection"]},
+      "else": {"not": {"required": ["connection"]}}
+    },
+    "profile": {
+      "type": "object",
+      "required": ["schemaVersion", "kind"],
+      "properties": {
+        "schemaVersion": {"const": "v1"},
+        "kind": {"const": "jops.profile"},
+        "created": {"type": "string"},
+        "profiles": {"type": "array", "items": {"type": "string"}}
+      },
+      "oneOf": [{"required": ["created"]}, {"required": ["profiles"]}]
+    },
     "pipelineRender": {
       "type": "object",
       "required": ["schemaVersion", "kind", "status", "sha256", "requiredPlugins"],
@@ -740,6 +767,8 @@
     }
   },
   "oneOf": [
+    {"$ref": "#/$defs/doctor"},
+    {"$ref": "#/$defs/profile"},
     {"$ref":"#/$defs/check"},
     {"$ref":"#/$defs/configDiff"},
     {"$ref":"#/$defs/nodeDoctor"},

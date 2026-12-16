@@ -45,7 +45,7 @@ The SCM renderer accepts a repository URL, Jenkins credential ID, branch spec, J
 
 jk provides routine administration and keychain access. JJB XML can feed plan. Native JCasC schema/check is experimental. There is no JCasC transaction, plan or reload engine. Document internal endpoints as plugin-version-specific even when widely used.
 
-`tests/contracts/workflows.schema.json` describes lookup, ticket, event, log, plan, receipt and evidence. Root `SKILL.md` routes tasks. Command help lists parameters. There is no second capability registry or packaging script.
+The workflow schema covers identity checks, profiles, lookup, build events and evidence. [Distribution](distribution.md) compiles the CLI once per platform and reuses the same skill files inside the plugin. All Jenkins calls still use the Go client. Codex manages local installation and discovery.
 
 ## Tools for agents
 

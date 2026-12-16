@@ -9,7 +9,7 @@ English | [简体中文](SKILL.zh-CN.md)
 
 Start with one row. For recurring build, delivery and configuration decisions, use the [agent playbook](docs/agent-playbook.md). Skip inventory when the job or run is known.
 
-In PowerShell, `tools/invoke-jops.ps1 -- <args>` reuses an approved DPAPI credential, preferably an API token. Omit the standalone `--` with `pwsh -File` or `powershell -File`. Else run `go run ./tools/jops <args>` from the repo, or invoke the binary for exact exit codes. Options precede the job. Use `--no-proxy` for approved direct routes. See [authentication](docs/authentication.md) only for setup or login issues. Never put secrets in arguments, output or plans.
+Resolve `bin/jops` (Windows `bin/jops.exe`) relative to this file and invoke by absolute path from the caller’s directory. On first use or upgrade run `doctor --offline`, then `doctor --profile NAME [JOB]`. Stop and [reinstall](docs/distribution.md) on missing packaged files or a version mismatch. Source checkout only: `go run ./tools/jops`. For Windows DPAPI use the bundled `tools/invoke-jops.ps1 -- <args>`. Omit the standalone `--` with `-File`. Put options before the job. Use `--no-proxy` only for approved direct routes. See [authentication](docs/authentication.md) for setup. Keep secrets out of arguments, output and plans.
 
 | Need | First action |
 |---|---|
@@ -25,6 +25,6 @@ In PowerShell, `tools/invoke-jops.ps1 -- <args>` reuses an approved DPAPI creden
 | Edit or create jobs | [Operations](docs/operations.md). Export existing XML privately or render inline/SCM XML. Plan, confirm, apply with recovery snapshot, re-fetch and verify. |
 | Controller, nodes, upgrades or orchestration | [Maintenance](docs/maintenance.md), [production practices](docs/production-practices.md), [JCasC](examples/controller-node.yaml), [Pipeline](examples/orchestrate.Jenkinsfile). |
 | Deeper configuration or missing command | [API](docs/http-api.md) and [safety](docs/safety.md). Use targeted `api` requests, JCasC, Jenkinsfile, config.xml, official CLI or documented plugin APIs. Keep unknown plugin fields. |
-| Evaluate support | [Acceptance](docs/acceptance.md), [architecture](docs/architecture.md), [roadmap](docs/roadmap.md). |
+| Evaluate support | [Acceptance](docs/acceptance.md), [architecture](docs/architecture.md). |
 
 Default to read-only. Require explicit authorization for the exact target and effects before writes, triggers, plugin or credential changes, restarts, deletes, Script Console or arbitrary node commands. Never infer delivery from SUCCESS alone. Check project evidence and mark unknown, inaccessible or truncated results. Observe on demand only.

@@ -20,8 +20,18 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 2.0
 
 $repositoryRoot = Split-Path $PSScriptRoot -Parent
+$sourceCheckout = Test-Path -LiteralPath (Join-Path $repositoryRoot 'go.mod') -PathType Leaf
 if ([string]::IsNullOrWhiteSpace($ConnectionFile)) {
-    $ConnectionFile = Join-Path $repositoryRoot ".local/jenkins-connection.psd1"
+    if ($env:JOPS_CONFIG_DIR -and $env:JOPS_CONFIG_DIR -notmatch '^(?:[a-zA-Z]:[\\/]|\\\\)') {
+        throw 'JOPS_CONFIG_DIR must be absolute.'
+    }
+    $configDir = if ($env:JOPS_CONFIG_DIR) { $env:JOPS_CONFIG_DIR } else { Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'JOps' }
+    $ConnectionFile = Join-Path $configDir 'jenkins-connection.psd1'
+    if ($sourceCheckout -and !$env:JOPS_CONFIG_DIR -and !(Test-Path -LiteralPath $ConnectionFile)) {
+        $ConnectionFile = Join-Path $repositoryRoot ".local/jenkins-connection.psd1"
+    }
+} elseif (!(Test-Path -LiteralPath $ConnectionFile -PathType Leaf)) {
+    throw 'Explicit connection file not found.'
 }
 
 $connection = @{}
@@ -51,7 +61,7 @@ if (!$TokenCredentialPath -and !$CredentialPath) {
         if ([string]::IsNullOrWhiteSpace($TokenCredentialPath)) { throw 'Empty TokenCredentialPath.' }
     }
     elseif ($connection.ContainsKey("CredentialPath")) { $CredentialPath = [string]$connection.CredentialPath }
-    else { $CredentialPath = Join-Path $repositoryRoot ".local/jenkins-admin.credential.xml" }
+    elseif ($sourceCheckout -and !$env:JOPS_CONFIG_DIR) { $CredentialPath = Join-Path $repositoryRoot ".local/jenkins-admin.credential.xml" }
 }
 if ($TokenCredentialPath) { $CredentialPath = $TokenCredentialPath }
 
@@ -65,13 +75,14 @@ if ($JopsArguments.Count -eq 0) {
     throw "A jops command is required after --."
 }
 
+if ($env:JOPS_PROFILE -or ($JopsArguments -match '^--?profile(=|$)')) { throw 'Use the CLI directly for named profiles. Do not mix DPAPI and profile credentials.' }
 $inspectRoute = $JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'connection' -and $JopsArguments[1] -eq 'inspect'
-$offline = $inspectRoute -or ($JopsArguments[0] -in @("help","-h","--help","version","--version") -or
+$offline = ($JopsArguments[0] -eq 'doctor' -and $JopsArguments -contains '--offline') -or $inspectRoute -or ($JopsArguments[0] -in @("help","-h","--help","version","--version") -or
     ($JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'job' -and $JopsArguments[1] -in @('diff','render','render-scm')))
 if (!$offline -and [string]::IsNullOrWhiteSpace($JenkinsUrl)) {
     throw "Jenkins URL is required. Set -JenkinsUrl, JENKINS_URL, or JenkinsUrl in $ConnectionFile."
 }
-if (!$offline -and -not (Test-Path -LiteralPath $CredentialPath -PathType Leaf)) {
+if (!$offline -and (!$CredentialPath -or !(Test-Path -LiteralPath $CredentialPath -PathType Leaf))) {
     throw "Protected Jenkins PSCredential file does not exist: $CredentialPath"
 }
 $previousEnvironment = @{
@@ -85,7 +96,12 @@ $plainCredential = $null
 $exitCode = 1
 # Private, content-addressed cache. No Jenkins credentials are passed to Go.
 function Get-JopsExecutable {
-    $buildDir = Join-Path $repositoryRoot '.local/build'
+    if (!$sourceCheckout) {
+        $binary = Join-Path $repositoryRoot 'bin/jops.exe'
+        if (!(Test-Path -LiteralPath $binary -PathType Leaf)) { throw 'Reinstall the Windows bundle. Missing bin/jops.exe.' }
+        return $binary
+    }
+    $buildDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'JOps/cache/build'
     New-Item -ItemType Directory -Force -Path $buildDir | Out-Null
     $identity = & go env -C $repositoryRoot -json GOVERSION GOROOT GOOS GOARCH GOAMD64 GOARM64 GOFLAGS CGO_ENABLED GOEXPERIMENT GOTOOLCHAIN GOWORK
     if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the Go toolchain.' }
@@ -142,14 +158,8 @@ try {
         if ($TokenCredentialPath) { $env:JENKINS_TOKEN = $plainCredential }
         else { $env:JENKINS_AUTH_SECRET = $plainCredential }
     }
-    Push-Location $repositoryRoot
-    try {
-        & $executable @JopsArguments
-        $exitCode = $LASTEXITCODE
-    }
-    finally {
-        Pop-Location
-    }
+    & $executable @JopsArguments
+    $exitCode = $LASTEXITCODE
 }
 finally {
     foreach ($name in $previousEnvironment.Keys) {

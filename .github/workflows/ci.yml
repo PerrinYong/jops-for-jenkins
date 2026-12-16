@@ -17,6 +17,11 @@ jobs:
       - run: go test ./...
       - run: go vet ./...
       - run: go build ./tools/jops
+      - name: Verify native packages and upgrades
+        shell: bash
+        run: |
+          python tools/package.py --out dist/native --target "$(go env GOOS)-$(go env GOARCH)"
+          python tests/distribution.py dist/native --upgrade
       - if: runner.os == 'Linux'
         run: go test -race ./...
       - if: runner.os == 'Linux'
@@ -37,10 +42,12 @@ jobs:
           cache: false
       - shell: powershell
         run: |
+          python tools/package.py --out dist/native --target windows-amd64
+          if ($LASTEXITCODE -ne 0) { throw 'Package build failed' }
           if ('${{ matrix.plugins }}' -eq 'true') {
-            ./tests/e2e/test-real-jenkins.ps1 -WithPlugins
+            ./tests/e2e/test-real-jenkins.ps1 -DistributionDir dist/native -WithPlugins
           } else {
-            ./tests/e2e/test-real-jenkins.ps1
+            ./tests/e2e/test-real-jenkins.ps1 -DistributionDir dist/native
           }
       - shell: powershell
         run: |

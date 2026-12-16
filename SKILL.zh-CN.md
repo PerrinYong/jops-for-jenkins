@@ -9,7 +9,7 @@ description: 使用 JOps for Jenkins 设计与维护 Jenkins 流水线、检查�
 
 按任务选一行。常用构建、交付和配置决策见 [Agent 操作速查](docs/agent-playbook.zh-CN.md)。已知 Job 或构建号时跳过全量盘点。
 
-PowerShell 通过 `tools/invoke-jops.ps1 -- <args>` 复用已授权的 DPAPI 凭据，首选 API Token。用 `pwsh -File` 或 `powershell -File` 时省略独立的 `--`。其他环境在仓库根执行 `go run ./tools/jops <args>`，需精确退出码时用二进制程序。选项放在 Job 前。仅在允许直连时用 `--no-proxy`。配置或登录异常查[认证](docs/authentication.zh-CN.md)。参数、输出、计划均不得含秘密。
+以本文件目录为基准，使用绝对路径调用 `bin/jops`（Windows 用 `bin/jops.exe`）。首次运行或升级后先执行 `doctor --offline`，再用 `doctor --profile NAME [JOB]` 验证连接。保留调用方工作目录。安装包缺文件或版本不符时停止并[重新安装](docs/distribution.zh-CN.md)。仅源码检出可用 `go run ./tools/jops`。Windows DPAPI 使用同目录下的 `tools/invoke-jops.ps1 -- <args>`，用 `-File` 时省略独立的 `--`。选项放在 Job 前。仅在允许直连时用 `--no-proxy`。配置或登录异常查[认证](docs/authentication.zh-CN.md)。参数、输出、计划均不得含秘密。
 
 | 目标 | 先做什么 |
 |---|---|
@@ -25,6 +25,6 @@ PowerShell 通过 `tools/invoke-jops.ps1 -- <args>` 复用已授权的 DPAPI 凭
 | 新建或修改 Job | 见[操作手册](docs/operations.zh-CN.md)。私存已有 XML 或生成 inline/SCM XML。计划、确认、留快照后应用、回读、验证。 |
 | Controller、节点、升级或编排 | [维护](docs/maintenance.zh-CN.md)、[生产实践](docs/production-practices.zh-CN.md)、[JCasC](examples/controller-node.yaml)、[流水线](examples/orchestrate.Jenkinsfile)。 |
 | 深入配置或缺少命令 | 查 [API](docs/http-api.zh-CN.md) 和[安全边界](docs/safety.zh-CN.md)。按需用 `api`、JCasC、Jenkinsfile、config.xml、官方 CLI 或有文档的插件 API。保留未知插件字段。 |
-| 判断支持程度 | [验收](docs/acceptance.zh-CN.md)、[架构](docs/architecture.zh-CN.md)、[路线图](docs/roadmap.zh-CN.md)。 |
+| 判断支持程度 | [验收](docs/acceptance.zh-CN.md)、[架构](docs/architecture.zh-CN.md)。 |
 
 默认只读。写入、触发、变更插件或凭据、重启、删除、Script Console 和任意节点命令须先明确授权目标及影响。仅凭 SUCCESS 无法确认交付。核对项目证据，标明未知、不可访问或截断的结果。按需跟踪。

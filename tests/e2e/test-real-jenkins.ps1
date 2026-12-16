@@ -1,5 +1,6 @@
-param([string]$Version = '2.568.3', [switch]$WithPlugins)
+param([string]$Version = '2.568.3', [switch]$WithPlugins, [string]$DistributionDir, [switch]$WithCodex)
 $ErrorActionPreference = 'Stop'
+if ($WithCodex -and !$DistributionDir) { throw 'Provide -DistributionDir when using -WithCodex.' }
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $cache = Join-Path $repo '.local/runtime'
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
@@ -29,6 +30,8 @@ $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopba
 $listener.Start()
 $port = $listener.LocalEndpoint.Port
 $listener.Stop()
+$oldProfile = $env:JOPS_PROFILE
+$env:JOPS_PROFILE = $null
 $oldJenkinsHome = $env:JENKINS_HOME
 $oldE2EURL = $env:JOPS_E2E_URL
 $oldRecords = $env:JOPS_E2E_RECORDS
@@ -91,6 +94,20 @@ try {
         $auth = & (Join-Path $repo 'tools/invoke-jops.ps1') -ConnectionFile $fixtureConfig -JenkinsUrl $env:JOPS_E2E_URL -- auth check --no-proxy
         if ($LASTEXITCODE -ne 0 -or ($auth | ConvertFrom-Json).identity -ne 'jops-test') { throw 'Token-first launcher failed' }
         Write-Output 'Token-first launcher passed'
+        if ($DistributionDir) {
+            $bundle = (Resolve-Path -LiteralPath $DistributionDir).Path
+            $cli = @(Get-ChildItem -LiteralPath $bundle -File -Filter '*-cli-windows-amd64.zip')
+            if ($cli.Count -ne 1) { throw 'Expected one Windows x64 CLI archive' }
+            $installed = Join-Path $runPath 'installed'
+            Expand-Archive -LiteralPath $cli[0].FullName -DestinationPath $installed
+            $auth = & (Join-Path $installed 'tools/invoke-jops.ps1') -ConnectionFile $fixtureConfig -JenkinsUrl $env:JOPS_E2E_URL -- doctor --no-proxy
+            if ($LASTEXITCODE -ne 0 -or ($auth | ConvertFrom-Json).connection.identity -ne 'jops-test') { throw 'Packaged DPAPI check failed' }
+            $testArgs = @('-B', (Join-Path $repo 'tests/distribution.py'), $bundle, '--fixture')
+            if ((Get-ChildItem -LiteralPath $bundle -Filter '*.zip').Count -gt 3) { $testArgs += '--all' }
+            if ($WithCodex) { $testArgs += '--codex' }
+            if (Get-Command py -ErrorAction SilentlyContinue) { & py -3 @testArgs } else { & python @testArgs }
+            if ($LASTEXITCODE -ne 0) { throw 'Installed Jenkins workflow failed' }
+        }
     } finally {
         $env:JENKINS_TOKEN_CREDENTIAL_PATH = $oldTokenPath
         $env:JENKINS_CREDENTIAL_PATH = $oldCredentialPath
@@ -100,6 +117,7 @@ try {
 } finally {
     if ($agentProcess -and -not $agentProcess.HasExited) { Stop-Process -Id $agentProcess.Id }
     if ($jenkinsProcess -and -not $jenkinsProcess.HasExited) { Stop-Process -Id $jenkinsProcess.Id }
+    $env:JOPS_PROFILE=$oldProfile
     $env:JENKINS_HOME=$oldJenkinsHome
     $env:JOPS_E2E_URL=$oldE2EURL
     $env:JOPS_E2E_RECORDS=$oldRecords

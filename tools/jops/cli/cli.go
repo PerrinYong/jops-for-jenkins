@@ -15,6 +15,8 @@ import (
 )
 
 type connectionFlags struct {
+	flags          *flag.FlagSet
+	profile        string
 	url            string
 	username       string
 	authSecretFile string
@@ -46,6 +48,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, version strin
 	case "version", "--version":
 		fmt.Fprintf(stdout, "jops %s\n", version)
 		return 0
+	case "profile":
+		return runProfile(args[1:], stdout, stderr)
+	case "doctor":
+		return runDoctor(args[1:], stdout, stderr, version)
 	case "discover":
 		return runDiscover(args[1:], stdout, stderr)
 	case "api":
@@ -197,8 +203,13 @@ func runAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return 0
 }
 
+func bindProfile(c *connectionFlags) {
+	c.flags.StringVar(&c.profile, "profile", os.Getenv("JOPS_PROFILE"), "named Jenkins connection (or JOPS_PROFILE)")
+}
+
 func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
-	connection := &connectionFlags{}
+	connection := &connectionFlags{flags: flags}
+	bindProfile(connection)
 	flags.StringVar(&connection.url, "url", os.Getenv("JENKINS_URL"), "Jenkins base URL (or JENKINS_URL)")
 	flags.StringVar(&connection.username, "user", os.Getenv("JENKINS_USER"), "Jenkins username (or JENKINS_USER)")
 	flags.StringVar(&connection.authSecretFile, "auth-secret-file", "", "file containing a Jenkins authentication secret")
@@ -211,8 +222,14 @@ func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
 }
 
 func newClient(connection *connectionFlags) (*jenkins.Client, error) {
+	if err := connection.resolveProfile(); err != nil {
+		return nil, err
+	}
 	token := os.Getenv("JENKINS_TOKEN")
 	secret := os.Getenv("JENKINS_AUTH_SECRET")
+	if connection.profile != "" {
+		token, secret = "", ""
+	}
 	if secret != "" && token != "" && secret != token {
 		return nil, errors.New("JENKINS_AUTH_SECRET and JENKINS_TOKEN contain different values")
 	}
@@ -254,6 +271,8 @@ func runConnection(args []string, stdout, stderr io.Writer) int {
 	}
 	flags := flag.NewFlagSet("connection inspect", flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	conn := &connectionFlags{flags: flags}
+	bindProfile(conn)
 	targetURL := flags.String("url", os.Getenv("JENKINS_URL"), "Jenkins base URL (or JENKINS_URL)")
 	noProxy := flags.Bool("no-proxy", false, "report an explicitly direct connection")
 	if err := flags.Parse(args[1:]); err != nil {
@@ -266,7 +285,12 @@ func runConnection(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "connection inspect does not accept positional arguments")
 		return 2
 	}
-	result, err := jenkins.InspectConnectionRoute(*targetURL, *noProxy)
+	conn.url, conn.noProxy = *targetURL, *noProxy
+	if err := conn.resolveProfile(); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	result, err := jenkins.InspectConnectionRoute(conn.url, conn.noProxy)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2
@@ -430,6 +454,10 @@ func printUsage(output io.Writer) {
 
 Usage:
   jops version
+  jops profile add --url URL --user USER --token-file ABS_PATH [--ca-file ABS_PATH] [--no-proxy] NAME
+  jops profile list
+  jops doctor [--offline] [--expect-version VERSION] [--profile NAME] [JOB]
+  Select a connection with JOPS_PROFILE or --profile NAME before positional arguments.
   jops discover [--url URL] [--user USER] [--token-file FILE]
   jops auth check [job]
   jops connection inspect|test [--url URL] [--no-proxy]

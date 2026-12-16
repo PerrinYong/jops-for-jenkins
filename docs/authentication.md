@@ -4,11 +4,15 @@ English | [简体中文](authentication.zh-CN.md)
 
 Prefer HTTPS and a Jenkins username with an [API token](https://www.jenkins.io/doc/book/system-administration/authenticating-scripted-clients/). The user determines access. The protected file stores a credential. Its filename cannot identify the secret type. Reuse an approved identity with the required permissions. Creating, rotating or revoking tokens requires approval.
 
-## Windows
+## Named profiles
+
+Use [first setup](distribution.md) to create a controller profile. Each private JSON file stores the URL, username, token file path, optional CA path and direct route preference. Select one with `--profile NAME` or `JOPS_PROFILE`. The flag wins. Profiles ignore ambient Jenkins credentials and reject endpoint, user, secret, CA and proxy flag overrides. To change hosts, create another profile. For token rotation keep the protected path stable. `connection inspect` reads routing settings without opening the token file. `doctor` verifies identity, controller API and optional job read access, leaving write access unknown.
+
+## Windows DPAPI
 
 Use a protected `PSCredential` containing the Jenkins username and API token. With approval, provision it once from the user’s Security page. Enter the token at the secure prompt in `Get-Credential` and pipe to `Export-Clixml` at a new private path. DPAPI normally restricts decryption to that Windows user and machine. Reprovision for a different host or account. Keep private files out of Git.
 
-Set `.local/jenkins-connection.psd1` to the URL and path only.
+Use `%APPDATA%\JOps\jenkins-connection.psd1` or `JOPS_CONFIG_DIR` with the same filename. Source checkouts also support the previous `.local/jenkins-connection.psd1` as a fallback. Use the CLI directly for named profiles. Keep this launcher separate.
 
 ```powershell
 @{
@@ -22,9 +26,9 @@ tools/invoke-jops.ps1 -- auth check team/app
 tools/invoke-jops.ps1 -- connection test
 ```
 
-- Source order is explicit `-TokenCredentialPath` or `-CredentialPath`, then `JENKINS_TOKEN_CREDENTIAL_PATH` or `JENKINS_CREDENTIAL_PATH`, then the connection file. At the same level prefer the token. Two explicit paths conflict. With no path the legacy default is `.local/jenkins-admin.credential.xml`. A configured but missing or rejected token never causes a password retry.
-- The launcher passes the secret temporarily through `JENKINS_TOKEN` or legacy `JENKINS_AUTH_SECRET` and restores the environment after each invocation. No session or crumb persists. Omit the standalone `--` with `pwsh -File` or `powershell -File`. Relative outputs resolve from the repository root.
-- The launcher caches the binary in private `.local/build` by source, module files, Go toolchain and build options. It serializes builds and rechecks SHA-256 before reuse. This detects corruption only. Keep the directory trusted. Use `-Verbose` to see hit/miss. No credential is needed for offline `job diff`.
+- Source order is explicit `-TokenCredentialPath` or `-CredentialPath`, then `JENKINS_TOKEN_CREDENTIAL_PATH` or `JENKINS_CREDENTIAL_PATH`, then the connection file. At the same level prefer the token. Two explicit paths conflict. Source mode without a config override retains the legacy default `.local/jenkins-admin.credential.xml`. A configured but missing or rejected token never causes a password retry.
+- The launcher passes the secret temporarily through `JENKINS_TOKEN` or legacy `JENKINS_AUTH_SECRET` and restores the environment after each invocation. No session or crumb persists. Omit the standalone `--` with `pwsh -File` or `powershell -File`. Relative outputs resolve from the caller’s directory.
+- Bundles run `bin/jops.exe` directly. Source checkouts cache binaries in `%LOCALAPPDATA%\JOps\cache\build` by source, module files, Go toolchain and build options. It serializes builds and rechecks SHA-256 before reuse. This detects corruption only. Keep the directory trusted. Use `-Verbose` to see hit/miss. No credential is needed for offline `job diff`.
 
 ## Direct CLI
 

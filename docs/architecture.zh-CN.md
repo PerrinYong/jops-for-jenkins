@@ -45,7 +45,7 @@ SCM renderer 只表达新建 Pipeline 所需的 repository URL、Jenkins credent
 
 jk 提供日常管理与 keychain；JJB 可产出 XML 后输入 plan；JCasC 原生 schema/check 作为实验入口，尚无 JCasC 事务/plan/reload 引擎。内部 endpoint 即使广泛使用也按插件版本相关接口记录，不宣称为长期稳定 API。
 
-`tests/contracts/workflows.schema.json` 描述 lookup、ticket、event、log、plan、receipt 和 evidence。能力由根 `SKILL.md` 按情景路由，并由命令帮助给出具体参数；不再维护容易漂移的第二份 capability registry，也不提供打包脚本。
+工作流契约覆盖身份检查、连接配置、查询、构建事件及证据。[分发流程](distribution.zh-CN.md)对每个平台只编译一次 CLI，插件复用独立技能文件。Jenkins 操作仍由 Go 客户端执行，Codex 负责本机安装和发现。
 
 ## 面向 Agent 的工具边界
 

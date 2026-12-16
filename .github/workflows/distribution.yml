@@ -1,0 +1,52 @@
+name: distribution
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Create a GitHub draft release on a matching version tag
+        type: boolean
+        default: false
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  bundles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.0.0
+        with:
+          go-version: '1.26.4'
+          cache: false
+      - run: |
+          go test ./...
+          go vet ./...
+          python3 tools/package.py --out dist/packages
+          python3 tests/distribution.py dist/packages --all --upgrade
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jops-distribution
+          path: dist/packages/
+          if-no-files-found: error
+  draft:
+    if: github.event_name == 'workflow_dispatch' && inputs.draft && github.ref_type == 'tag'
+    needs: bundles
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: jops-distribution
+          path: packages
+      - name: Verify existing tag and stage draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        working-directory: packages
+        run: |
+          sha256sum -c SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 18
+          test -f "jops-for-jenkins-${GITHUB_REF_NAME#v}-cli-linux-amd64.zip"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes SHA256SUMS *.zip

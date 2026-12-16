@@ -4,11 +4,15 @@
 
 优先使用 HTTPS、Jenkins 用户名和 [API Token](https://www.jenkins.io/doc/book/system-administration/authenticating-scripted-clients/)。权限由用户身份决定。凭据文件负责保存秘密，文件名无法说明里面保存的是密码还是 Token。复用已授权且具备所需权限的身份。新建、轮换或撤销 Token 需明确授权。
 
-## Windows
+## 多个 Jenkins 连接
+
+按[首次配置](distribution.zh-CN.md)创建连接。每个私有 JSON 文件只记录 URL、用户名、Token 文件路径、可选 CA 路径和直连选项。用 `--profile NAME` 或 `JOPS_PROFILE` 选择，命令行优先。选定后忽略环境中的 Jenkins 凭据，拒绝用其他连接参数覆盖地址、身份、凭据、CA 或代理设置。切换服务请换配置，轮换 Token 时可保留受保护文件路径。`connection inspect` 仅读取路由设置，不打开 Token 文件。`doctor` 验证身份、控制器 API 和指定 Job 的读取权限，写权限仍为未知。
+
+## Windows DPAPI
 
 使用保存 Jenkins 用户名和 API Token 的 `PSCredential`。获准后在用户 Security 页准备 Token，在 `Get-Credential` 的安全提示框中输入，再通过管道用 `Export-Clixml` 保存到新的私有路径。DPAPI 通常只允许同一 Windows 用户在原机解密。换机或换账号须重新配置。私有文件不入库。
 
-`.local/jenkins-connection.psd1` 只填写地址和路径。
+将地址和路径放入 `%APPDATA%\JOps\jenkins-connection.psd1`，设置 `JOPS_CONFIG_DIR` 时使用该目录下的同名文件。源码检出保留原 `.local/jenkins-connection.psd1` 回退。命名连接直接用 CLI，勿与 DPAPI 启动器混用。
 
 ```powershell
 @{
@@ -22,9 +26,9 @@ tools/invoke-jops.ps1 -- auth check team/app
 tools/invoke-jops.ps1 -- connection test
 ```
 
-- 优先级依次为显式 `-TokenCredentialPath` 或 `-CredentialPath`、环境变量 `JENKINS_TOKEN_CREDENTIAL_PATH` 或 `JENKINS_CREDENTIAL_PATH`、连接文件。同级优先 Token。两个显式路径互斥。未指定时沿用 `.local/jenkins-admin.credential.xml`。已指定 Token 文件缺失或认证失败时，禁止自动退回密码重试。
-- 启动器通过 `JENKINS_TOKEN` 或兼容变量 `JENKINS_AUTH_SECRET` 临时传递秘密，每次调用结束后恢复环境，不保留会话或 crumb。`pwsh -File` 和 `powershell -File` 调用时省略独立的 `--`。相对输出路径以仓库根为准。
-- 启动器按源码、模块文件、Go 工具链和构建选项在私有 `.local/build` 缓存程序，串行编译，复用前重验 SHA-256。摘要仅用于检查损坏，目录必须可信。加 `-Verbose` 可查看命中情况。离线 `job diff` 无需凭据。
+- 优先级依次为显式 `-TokenCredentialPath` 或 `-CredentialPath`、环境变量 `JENKINS_TOKEN_CREDENTIAL_PATH` 或 `JENKINS_CREDENTIAL_PATH`、连接文件。同级优先 Token。两个显式路径互斥。源码模式未指定配置目录和路径时沿用 `.local/jenkins-admin.credential.xml`。已指定 Token 文件缺失或认证失败时，禁止自动退回密码重试。
+- 启动器通过 `JENKINS_TOKEN` 或兼容变量 `JENKINS_AUTH_SECRET` 临时传递秘密，每次调用结束后恢复环境，不保留会话或 crumb。`pwsh -File` 和 `powershell -File` 调用时省略独立的 `--`。相对输出路径以调用方工作目录为准。
+- 安装包直接使用 `bin/jops.exe`。源码启动器按源码、模块文件、Go 工具链和构建选项在 `%LOCALAPPDATA%\JOps\cache\build` 缓存程序，串行编译，复用前重验 SHA-256。摘要仅用于检查损坏，目录必须可信。加 `-Verbose` 可查看命中情况。离线 `job diff` 无需凭据。
 
 ## 直接调用
 

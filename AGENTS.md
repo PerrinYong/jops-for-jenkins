@@ -21,7 +21,7 @@ English | [简体中文](AGENTS.zh-CN.md)
 - Communicate in Chinese by default. Keep code, commands, logs, and Jenkins terminology in English.
 - Give agents deterministic tools for stable Jenkins APIs; neither MCP nor browser automation is required. Turn recurring cross-project work into short commands returning just enough evidence for the next decision while preserving full queries and advanced configuration.
 - Capability precedence: official Remote API > JCasC > Jenkinsfile > `config.xml` > official CLI > documented plugin APIs > curated Groovy. Never depend on internal Stapler UI endpoints as stable APIs.
-- Root [`SKILL.md`](SKILL.md) is the sole capability entry point routing to `docs/`, `tools/`, `examples/`, and `tests/`. Avoid extra `skills/` wrappers, duplicate capability registries, and packaging scripts.
+- Root [SKILL.md](SKILL.md) is the single skill source. Use the [distribution flow](docs/distribution.md) for CLI, standalone Skill and Codex Plugin bundles. Never maintain duplicate skills or command registries, or bundle local settings.
 - Keep one source of truth per topic: `README.md` for overview and onboarding, topic guides in `docs/` for decisions, and [`docs/acceptance.md`](docs/acceptance.md) for evidence. Maintain English `name.md` and Chinese `name.zh-CN.md` together, linked bidirectionally and pointing internal guide links to the reader's language.
 - Keep outputs machine-readable. Update [`tests/contracts/workflows.schema.json`](tests/contracts/workflows.schema.json) and contract tests whenever output fields change.
 - After Go changes, run `gofmt -w ./tools/jops`, `go test ./...`, `go vet ./...`, and `go build -o .local/build/jops ./tools/jops` (the build verifies compilation; users need no prebuilt binary).

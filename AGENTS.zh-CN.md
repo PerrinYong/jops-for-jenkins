@@ -21,7 +21,7 @@
 - 默认使用中文沟通；代码、命令、日志与 Jenkins 术语保持英文。
 - 项目目标是让 Agent 通过稳定 API 和确定性工具操作 Jenkins，不以 MCP 或浏览器自动化为前提。优先把跨项目重复操作做成短命令，默认只返回足够做下一步决策的证据，同时保留完整查询和深入配置入口。
 - 新能力优先级：官方 Remote API > JCasC > Jenkinsfile > `config.xml` > 官方 CLI > 已记录的插件公开 API > 受审阅参数化 Groovy；不得把页面内部 Stapler endpoint 当作稳定 API。
-- 根 [`SKILL.md`](SKILL.zh-CN.md) 是唯一能力入口，按场景路由 `docs/`、`tools/`、`examples/` 和 `tests/`；不要新增 `skills/` 包装、重复能力清单或打包分发脚本。
+- 根 [SKILL.md](SKILL.zh-CN.md) 是唯一技能源。通过 [分发流程](docs/distribution.zh-CN.md) 从同一批受控输入生成 CLI、独立 Skill 和 Codex Plugin。禁止维护技能副本、重复命令清单或随包分发本机配置。
 - 文档只保留一个事实来源：`README` 负责项目概览与接入导航，详细决策写入对应 `docs/` 主题文档，验收事实写入 [`docs/acceptance.zh-CN.md`](docs/acceptance.zh-CN.md)。同步维护英文 `name.md` 与中文 `name.zh-CN.md`，双向切换，站内文档链接优先指向同语言版本。
 - 保持工具输出可被程序解析；新增或修改输出字段时同步更新 [`tests/contracts/workflows.schema.json`](tests/contracts/workflows.schema.json) 与相关测试。
 - 修改 Go 代码后至少运行 `gofmt -w ./tools/jops`、`go test ./...`、`go vet ./...` 和 `go build -o .local/build/jops ./tools/jops`（编译仅用于代码校验，不作为用户使用前置步骤）。

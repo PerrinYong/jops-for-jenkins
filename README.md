@@ -12,6 +12,7 @@ English | [简体中文](README.zh-CN.md)
 
 **JOps** helps AI coding agents and engineers design and maintain pipelines, track builds, diagnose failures, and verify artifacts. The agent uses the target repository’s conventions to write the Jenkinsfile and build scripts. JOps provides reusable procedures and tools that return concise evidence for the next decision, with full configuration and logs available on demand.
 
+- **Codex Plugin** — Install from the bundled local marketplace to manage the skill and its CLI together. [Install, upgrade and verify](docs/distribution.md).
 - **Agent Skill** — [SKILL.md](SKILL.md) and the [agent playbook](docs/agent-playbook.md) guide Claude Code, Codex, OpenCode, and other agents to the shortest workflow for each task.
 - **`jops` CLI** — Engineers and scripts can use this standalone Go command to track queue receipts, compare configurations, and download and verify artifacts. It uses only the Go standard library.
 - **[Engineering guides](docs/project-integration.md) and [examples](examples/)** cover node environments, authentication, pipeline orchestration, and recovery. Advanced workflows retain access to the Jenkins Remote API, `config.xml`, JCasC, and the official CLI.
@@ -22,7 +23,7 @@ Common operations require no browser automation, MCP server, or additional Jenki
 
 ## Common Workflows & Use Cases
 
-For a one-page command lookup table, see the **[Agent Playbook](docs/agent-playbook.md)**. The examples below use `jops` as shorthand for `tools/invoke-jops.ps1 --` (Windows) or `go run ./tools/jops` (cross-platform).
+Use the [agent playbook](docs/agent-playbook.md) for a one-page lookup. The examples use the bundled `jops` command. For Windows DPAPI use `tools/invoke-jops.ps1 --`.
 
 ### Build and collect evidence in three steps
 
@@ -147,9 +148,11 @@ Connecting an AI agent or shell script directly to a production Jenkins controll
 
 ---
 
-## Quick Start (CLI & AI Agent Skill)
+## Quick start
 
-### 1. Run from the Terminal (Linux / macOS / Windows)
+Choose **CLI** for scripts, **Skill** for a skills directory, or **Plugin** for managed Codex installation. [Pick one archive for your OS and CPU](docs/distribution.md). All three ship the same executable. Run `jops doctor --offline` first. Only source builds need Go.
+
+### 1. Optional source setup
 
 `jops` uses only the Go 1.24+ standard library—no third-party Go modules or runtime daemons.
 
@@ -170,11 +173,11 @@ go build -o jops ./tools/jops
 ./jops run find --token-file ~/.secrets/jenkins-token.txt team/app
 ```
 
-> Tagged prebuilt binaries are also available under **[GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases)**; build from `main` for the latest `run find` and compact `--follow` workflows.
+> Confirm the selected version includes the required ZIP and SHA256SUMS. Older releases can have different contents.
 
 **Windows workstation with shared DPAPI credentials (`tools/invoke-jops.ps1`):**
 
-On Windows machines where your terminal and local coding agents share an approved operator credential without minting a separate API token per agent, store a DPAPI-encrypted `Export-Clixml` credential path in `.local/jenkins-connection.psd1` (gitignored):
+Keep `jenkins-connection.psd1` in `%APPDATA%\JOps`. Point it to a DPAPI credential exported privately with `Export-Clixml`.
 
 ```powershell
 @{
@@ -204,10 +207,10 @@ Use the Windows launcher (`tools/invoke-jops.ps1`) or a compiled `jops` binary w
 
 ### 2. Hand Off Setup to Your AI Agent (`Claude Code` / `Codex` / `OpenCode`)
 
-Clone or symlink this repository into `~/.claude/skills/jops-for-jenkins` or `~/.codex/skills/jops-for-jenkins`, or copy-paste this prompt directly to your coding agent:
+After installing the plugin or standalone skill, give your agent this request.
 
 ```text
-Clone https://github.com/PerrinYong/jops-for-jenkins into your skills directory (or read it locally), follow its "For AI Coding Agents" section and root SKILL.md, tell me which local credential file to prepare without asking for secrets in chat, and run a read-only check on my Jenkins job.
+Use JOps for Jenkins. Verify the installed version, then run a read-only check on my Jenkins job. If authentication is missing, explain which protected local file to prepare. Never request secrets in chat.
 ```
 
 ---
@@ -229,7 +232,7 @@ JOps focuses on configuration drift checks, resumable build tracking, and bounde
 
 If a user pointed you (`Claude Code`, `Codex`, `OpenCode`, or another coding agent) to this repository or URL, follow these rules verbatim:
 
-1. **Bootstrap & Credential Safety:** Clone or symlink this repository to your skills directory (e.g. `~/.claude/skills/jops-for-jenkins` or `~/.codex/skills/jops-for-jenkins`) or invoke from a local checkout. Verify `go version` (`1.24+`). **Never ask the user to paste passwords or API tokens in chat**—instruct them to populate `.local/jenkins-connection.psd1` (Windows DPAPI `PSCredential`) or a `0600` local file passed via `--token-file`.
+1. Start from one [installation](docs/distribution.md). Run `doctor --offline`, then `doctor --profile NAME JOB` for a named connection. Keep API tokens in protected files or Windows DPAPI, never in chat.
 2. **Stop Re-reading `README.md` After Setup:** For daily Jenkins tasks, route directly from root **[`SKILL.md`](SKILL.md)** and **[`docs/agent-playbook.md`](docs/agent-playbook.md)** to minimize context tokens. When working on a business repository, read that project's `AGENTS.md` + `Jenkinsfile` and follow **[`docs/project-integration.md`](docs/project-integration.md)**. When modifying JOps itself, read **[`AGENTS.md`](AGENTS.md)**.
 3. **Read-Only Default & Human Confirmation Gate:** Never pass `--apply` (triggers, config writes, mutating `api` calls) until you state the exact controller, job, parameters, and external side effects (uploads, tags, releases) and receive explicit human approval.
 4. **Targeted Queries & Exact Exit Codes:** Options must precede positional arguments. When job or build number is known, call `run find`, `run inspect`, or `run diagnose --max-bytes 8192` directly and skip full `discover`. Use `tools/invoke-jops.ps1 -- <args>` (Windows) or a compiled binary (`go build -o .local/build/jops ./tools/jops`) when branching on exit codes `0..4` (`go run` collapses non-zero codes to `1`).
@@ -240,7 +243,9 @@ If a user pointed you (`Claude Code`, `Codex`, `OpenCode`, or another coding age
 ## Repository Layout & Guides
 
 ```text
-SKILL.md              Single Agent Skill entry point routed by operational task
+SKILL.md              Single skill source
+packaging/            Plugin and local marketplace metadata
+tools/package.py      CLI, Skill and Plugin generator
 docs/                 Focused operational guides (playbook, operations, auth, nodes, safety, acceptance)
 tools/jops/           Zero-dependency Go CLI source and unit / protocol regression tests
 tools/invoke-jops.ps1 Windows DPAPI credential launcher preserving exact CLI exit codes
