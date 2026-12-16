@@ -4,18 +4,18 @@ import jenkins.model.Jenkins
 def j = Jenkins.get()
 if (System.getenv('JOPS_E2E_REQUIRE_PLUGINS') == 'true') {
     assert j.numExecutors == 0 : 'JCasC did not isolate Controller executors'
-    def worker = j.getNode('harness-worker')
+    def worker = j.getNode('jops-worker')
     assert worker != null : 'JCasC did not create the fixture worker'
     new File(j.rootDir, 'test-agent-secret').text = worker.toComputer().getJnlpMac()
 } else {
     j.setNumExecutors(1)
 }
 j.setSlaveAgentPort(-1)
-j.setSystemMessage('Jenkins Harness isolated acceptance fixture')
-j.createProject(hudson.model.FreeStyleProject.class, 'harness-isolated-fixture')
+j.setSystemMessage('JOps for Jenkins isolated acceptance fixture')
+j.createProject(hudson.model.FreeStyleProject.class, 'jops-isolated-fixture')
 // Generated per-run test identity; never use a real user or a static fixture key.
 def realm = new hudson.security.HudsonPrivateSecurityRealm(false)
-def user = realm.createAccount('harness-test', java.util.UUID.randomUUID().toString())
+def user = realm.createAccount('jops-test', java.util.UUID.randomUUID().toString())
 j.setSecurityRealm(realm)
 def authorization = new hudson.security.FullControlOnceLoggedInAuthorizationStrategy()
 authorization.setAllowAnonymousRead(false)

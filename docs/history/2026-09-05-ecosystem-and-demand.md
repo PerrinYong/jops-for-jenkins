@@ -1,4 +1,4 @@
-# JenkinsHarness ecosystem and needs assessment (2026-09-05)
+# JOps for Jenkins ecosystem and needs assessment (2026-09-05)
 
 English | [简体中文](2026-09-05-ecosystem-and-demand.zh-CN.md)
 
@@ -48,7 +48,7 @@ Concurrent testing that day revealed two constraints. Related fixes still awaite
 
 ## Ecosystem snapshot
 
-| Project | Observed state | Implication for JenkinsHarness |
+| Project | Observed state | Implication for JOps for Jenkins |
 | --- | --- | --- |
 | Jenkins | [LTS 2.568.3 and weekly 2.580](https://www.jenkins.io/download/). LTS 2.568.3 shipped on 2026-09-02 and requires JDK 21 or 25 | Include the observed LTS in protocol and plugin compatibility tests |
 | Jenkins Remote API | [Official Remote API](https://www.jenkins.io/doc/book/using/remote-access-api/) supports JSON/XML, triggering, creating/copying jobs, depth and API token auth | Reuse the API. Focus `jops` on orchestration, deterministic errors and policy |
@@ -166,7 +166,7 @@ Clusters 2 and 3 share the `jkit` author. Clusters 6 and 7 share one reporter. V
 - **Contribute upstream first**　Endpoint inconsistencies, JCasC export round-trip defects, official MCP log pagination and cursors, public docs and reusable tests.
 - **Build here**　Recoverable cross-request state, capability and risk registry, strict error and truncation schemas, approval policy, multi-source failure bundles and JCasC orchestration.
 
-Upstream projects own Jenkins semantics. JenkinsHarness converts asynchronous calls with uncertain outcomes and external effects into state transitions agents can verify. This was the gap that aligned with the project’s goals.
+Upstream projects own Jenkins semantics. JOps for Jenkins converts asynchronous calls with uncertain outcomes and external effects into state transitions agents can verify. This was the gap that aligned with the project’s goals.
 
 ## Next validation round
 

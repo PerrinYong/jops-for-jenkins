@@ -104,7 +104,7 @@ function Get-JopsExecutable {
         $key = [BitConverter]::ToString($hasher.ComputeHash($bytes)).Replace('-','')
     } finally { $hasher.Dispose() }
     $exe = Join-Path $buildDir "jops-$key.exe"
-    $lock = [Threading.Mutex]::new($false, "Local\jenkins-harness-$key")
+    $lock = [Threading.Mutex]::new($false, "Local\jops-for-jenkins-$key")
     $held = $false
     try {
         try { $held = $lock.WaitOne(120000) } catch [Threading.AbandonedMutexException] { $held = $true }

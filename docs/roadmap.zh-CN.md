@@ -2,7 +2,7 @@
 
 [English](roadmap.md) | 简体中文
 
-产品定位由用户明确为 **CI/CD 系统的按需维护与迭代**。研发依据 [独立调研中的公共证据](history/2026-09-05-ecosystem-and-demand.zh-CN.md)，但问题报告数量不等同于产品优先级：日常构建监督不是主线。
+**JOps for Jenkins** 优先支持流水线建设和按需维护。研发方向参考[生态与需求调研](history/2026-09-05-ecosystem-and-demand.zh-CN.md)和实际使用反馈。优先解决跨项目重复出现、可验证的工程问题，日常构建监控优先级较低。
 
 ## 核心交付顺序
 

@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/PerrinYong/jenkins-harness/tools/jops/cli"
+	"github.com/PerrinYong/jops-for-jenkins/tools/jops/cli"
 )
 
 var version = "dev"

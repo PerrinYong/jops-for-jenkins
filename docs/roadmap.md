@@ -2,7 +2,7 @@
 
 English | [简体中文](roadmap.zh-CN.md)
 
-The project focuses on **on-demand maintenance and improvement of CI/CD systems**. [Independent research](history/2026-09-05-ecosystem-and-demand.md) informs development. Issue counts alone cannot set priorities. Daily build monitoring remains secondary.
+**JOps for Jenkins** prioritizes pipeline engineering and on-demand maintenance. [Ecosystem research](history/2026-09-05-ecosystem-and-demand.md) and user feedback guide development. Recurring, verifiable engineering tasks take priority over routine monitoring.
 
 ## Delivery order
 
@@ -26,7 +26,7 @@ Reuse JCasC, the official CLI and deployment tooling before adding subcommands. 
 - Reusable controller/node JCasC, environment validation and downstream orchestration examples.
 - Field-tested guidance on static nodes, service identities, GitSCM, release effects, artifact ownership and partial failure.
 - Read-only node, queue and plugin queries. Experimental JCasC schema/check.
-- Real Windows Jenkins LTS acceptance harness and protocol and CLI regression tests.
+- Real Windows Jenkins LTS acceptance suite, plus protocol and CLI regression tests.
 
 ## Release acceptance gaps
 

@@ -2,7 +2,9 @@
 
 [English](architecture.md) | 简体中文
 
-核心职责是把 Jenkins CI/CD 维护中易出错的重复步骤固化为可验证操作：安装基线、配置与环境、任务和流水线编排、按需执行及修复。Go 标准库承担必要的网络与本地持久化；JCasC、Jenkinsfile、官方 CLI 和已有部署工具承担既有配置能力，Jenkins 保留调度和插件语义的所有权。工具不嵌入 LLM，不运行后台监控服务。
+**JOps for Jenkins** 为 AI Agent 和工程师提供 Jenkins 工程与运维工具。Agent 结合项目约定设计流水线并维护构建脚本，JOps 负责可重复的操作和证据收集，Jenkins 负责调度与插件执行。
+
+JOps 使用 Go 标准库处理网络请求和本地状态，通过 Jenkinsfile、JCasC、官方 CLI 和已有部署工具支持配置维护。工具包不内嵌大模型，也不运行后台监控服务。
 
 ## 一个系统，四类内容
 

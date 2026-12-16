@@ -1,22 +1,22 @@
-# Jenkins Harness — 面向日常构建排障与 AI Agent 协作的 Jenkins 命令行工具与运维技能库
+# JOps for Jenkins
 
 [English](README.md) | 简体中文
 
-[![Validate](https://github.com/PerrinYong/jenkins-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/PerrinYong/jenkins-harness/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/PerrinYong/jenkins-harness)](https://github.com/PerrinYong/jenkins-harness/releases)
+[![Validate](https://github.com/PerrinYong/jops-for-jenkins/actions/workflows/ci.yml/badge.svg)](https://github.com/PerrinYong/jops-for-jenkins/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/PerrinYong/jops-for-jenkins)](https://github.com/PerrinYong/jops-for-jenkins/releases)
 [![Go 1.24+](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.zh-CN.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Jenkins Harness** 让工程师和 AI 编程助手（`Claude Code`、`Codex`、`OpenCode`）直接通过命令行完成存量 Jenkins 的构建查询、触发跟踪、大日志失败定位与 Job 配置变更——**无需打开浏览器点页面，无需在 Jenkins 服务端加装插件或运行 MCP Server，也不必默认开放高风险的 Groovy Script Console**。
+**面向 AI Agent 的 Jenkins 工程与运维工具包。**
 
-仓库由三部分组成：
+**JOps** 帮助 AI 编程助手和工程师设计与维护流水线、跟踪构建、定位故障并核验制品。编程助手结合目标仓库的约定编写 Jenkinsfile 和构建脚本。JOps 提供可复用的工程方法与执行工具，让助手用简短的结果判断下一步，需要时再查看完整配置和日志。
 
-- **`jops`（`tools/jops/`）**：仅依赖 Go 标准库的命令行程序，基于 Jenkins 官方 Remote API、`config.xml`、渐进式控制台日志与 JCasC 校验接口构建。
-- **[`SKILL.md`](SKILL.zh-CN.md) + [`docs/agent-playbook.zh-CN.md`](docs/agent-playbook.zh-CN.md)**：按具体任务路由的极简入口，让 Agent 先用最短只读命令拿齐证据，再在需要写入前停下来交由人工确认。
-- **运维实践手册（`docs/`）**：沉淀了内网代理排查、凭据保护、Windows/macOS/Linux 静态构建节点、GitSCM 流水线以及制品核验的操作基线。
+- **Agent Skill** 通过 [SKILL.md](SKILL.zh-CN.md) 和 [操作速查](docs/agent-playbook.zh-CN.md) 帮助 Claude Code、Codex 和 OpenCode 等助手按任务选择最短操作路径。
+- **`jops` CLI** 仅依赖 Go 标准库。工程师和自动化脚本都可以独立调用它，追踪排队回执、核对配置差异、下载并校验制品。
+- **[工程指南](docs/project-integration.zh-CN.md)与[示例](examples/)** 覆盖节点环境、认证、流水线编排和故障恢复。复杂维护仍可使用 Jenkins Remote API、`config.xml`、JCasC 和官方 CLI。
 
-所有操作默认只读；任何修改配置或触发构建的请求都必须显式传入 `--apply`。
+常用操作无需浏览器自动化、MCP 服务或新增 Jenkins 插件。插件专属功能依赖实例已有的插件和权限。命令默认只读。修改配置或触发构建前，先确认目标和影响，再显式传入 `--apply`。
 
 ---
 
@@ -156,8 +156,8 @@ jops jcasc check --file examples/controller-node.yaml
 **跨平台源码运行或本地编译：**
 
 ```bash
-git clone https://github.com/PerrinYong/jenkins-harness.git
-cd jenkins-harness
+git clone https://github.com/PerrinYong/jops-for-jenkins.git
+cd jops-for-jenkins
 
 export JENKINS_URL="https://jenkins.example.com/jenkins"
 export JENKINS_USER="ci-operator"
@@ -170,7 +170,7 @@ go build -o jops ./tools/jops
 ./jops run find --token-file ~/.secrets/jenkins-token.txt team/app
 ```
 
-> **[GitHub Releases](https://github.com/PerrinYong/jenkins-harness/releases)** 也提供了打标版本的预编译二进制；如需使用最新的 `run find` 参数查重与紧凑 `--follow` 跟踪，建议直接从 `main` 分支运行或本地 `go build`。
+> **[GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases)** 也提供了打标版本的预编译二进制；如需使用最新的 `run find` 参数查重与紧凑 `--follow` 跟踪，建议直接从 `main` 分支运行或本地 `go build`。
 
 **Windows 本机共享 DPAPI 凭据启动器（`tools/invoke-jops.ps1`）：**
 
@@ -204,19 +204,19 @@ go build -o jops ./tools/jops
 
 ### 2. 一句话交给你的 AI 编程助手接入（`Claude Code` / `Codex` / `OpenCode`）
 
-可将本仓库克隆或软链接到 `~/.claude/skills/jenkins-harness` 或 `~/.codex/skills/jenkins-harness`，也可以直接复制下面这段话发给你的 Agent，让它按规范自助完成挂载与只读自检：
+可将本仓库克隆或软链接到 `~/.claude/skills/jops-for-jenkins` 或 `~/.codex/skills/jops-for-jenkins`，也可以直接复制下面这段话发给你的 Agent，让它按规范自助完成挂载与只读自检：
 
 ```text
-请读取 https://github.com/PerrinYong/jenkins-harness（或本机克隆目录），严格遵守其中的「AI Agent 接入与执行契约」以及根目录 SKILL.md：先挂载到你的 skills 目录，告诉我需要在本机准备哪个凭据文件（不要让我在聊天框粘贴任何密码或 Token），然后对我的 Jenkins 任务执行一次只读状态检查。
+请读取 https://github.com/PerrinYong/jops-for-jenkins（或本机克隆目录），严格遵守其中的「AI Agent 接入与执行契约」以及根目录 SKILL.md：先挂载到你的 skills 目录，告诉我需要在本机准备哪个凭据文件（不要让我在聊天框粘贴任何密码或 Token），然后对我的 Jenkins 任务执行一次只读状态检查。
 ```
 
 ---
 
 ## 与其他 Jenkins 工具怎么配合或取舍
 
-Jenkins Harness 不打算重做一套大而全的日常管理 CLI，而是专注于配置变更前后的漂移核验、断线可恢复的构建跟踪以及有界失败证据提取：
+JOps 重点支持配置漂移检查、断线后的构建跟踪和按需提取失败证据。下表说明这些能力如何与现有工具配合。
 
-| 工具 / 方案 | 擅长场景 | 与 Jenkins Harness 的边界及配合关系 |
+| 工具 / 方案 | 擅长场景 | 与 JOps 的配合方式 |
 | --- | --- | --- |
 | **Jenkins 官方 CLI / Remote API** | 每台 Jenkins 自带的底层接口，支持触发构建、流式日志与 `config.xml` 读写。 | `jops` 直接构建在这些官方接口之上，补齐了本地 `queueId` 恢复凭据、带 SHA 检查的 `plan/apply`、`XML 1.1` 兼容与有界 JSON 输出。 |
 | **[`avivsinai/jenkins-cli` (`jk`)](https://github.com/avivsinai/jenkins-cli)** | 类似 `gh` 的全功能管理 CLI，覆盖多上下文、系统密钥链、凭据、节点与插件管理。 | 需要广谱管理命令时可直接用 `jk`；需要严控 `export -> plan -> snapshot -> verify` 配置改动与低 Token 消耗的 Agent 操作规范时用本项目。 |
@@ -229,7 +229,7 @@ Jenkins Harness 不打算重做一套大而全的日常管理 CLI，而是专注
 
 当用户将本仓库链接或目录路径交给 `Claude Code`、`Codex`、`OpenCode` 等智能体时，请严格按以下契约执行：
 
-1. **自助挂载与凭据红线**：将本仓库克隆或软链至技能目录（如 `~/.claude/skills/jenkins-harness` 或 `~/.codex/skills/jenkins-harness`）或在本地检出目录调用，确认本机具备 `Go 1.24+`。**严禁要求用户在对话中粘贴密码或 API Token**——仅提示用户在本机配置 `.local/jenkins-connection.psd1`（Windows DPAPI `PSCredential`）或权限受限的密钥文件（通过 `--token-file` 读取）。
+1. **自助挂载与凭据红线**：将本仓库克隆或软链至技能目录（如 `~/.claude/skills/jops-for-jenkins` 或 `~/.codex/skills/jops-for-jenkins`）或在本地检出目录调用，确认本机具备 `Go 1.24+`。**严禁要求用户在对话中粘贴密码或 API Token**——仅提示用户在本机配置 `.local/jenkins-connection.psd1`（Windows DPAPI `PSCredential`）或权限受限的密钥文件（通过 `--token-file` 读取）。
 2. **省上下文路由规则**：接入完成后**停止反复通读 `README`**。执行具体 Jenkins 任务时直接从根目录 **[`SKILL.md`](SKILL.zh-CN.md)** 与 **[`docs/agent-playbook.zh-CN.md`](docs/agent-playbook.zh-CN.md)** 按行命中指令；配合业务项目仓库操作时，同时读取业务仓自身的 `AGENTS.md`、`Jenkinsfile` 及本仓 **[`docs/project-integration.zh-CN.md`](docs/project-integration.zh-CN.md)**；修改本仓库源码或文档时遵守 **[`AGENTS.zh-CN.md`](AGENTS.zh-CN.md)**。
 3. **默认只读与人工确认门禁**：所有操作默认只读。执行任何 `--apply`（触发构建、写入配置、非只读 `api` 请求）前，必须先向用户列明目标 Controller、Job、参数及外部副作用（上传、打标、发布），获得明确确认后方可执行。
 4. **精准直查与退出码保真**：命令行选项必须置于位置参数（如 `<job>`）之前。已知 Job 或构建号时直接调用 `run find`、`run inspect` 或 `run diagnose --max-bytes 8192`，跳过全量 `discover` 盘点。需按退出码 `0..4` 判断分支时，使用 `tools/invoke-jops.ps1 -- <args>`（Windows）或本地编译二进制 `go build -o .local/build/jops ./tools/jops`（`go run` 会将所有非零退出码折叠为 `1`）。

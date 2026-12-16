@@ -1,14 +1,14 @@
-# Integrate a project with Jenkins Harness
+# Integrate a project with JOps for Jenkins
 
 English | [简体中文](project-integration.zh-CN.md)
 
-This guide separates the general Jenkins capabilities in `jenkins-harness` from project-owned build and release contracts. New agents and maintainers can start from the repositories without prior conversations.
+This guide separates the general Jenkins capabilities in `jops-for-jenkins` from project-owned build and release contracts. New agents and maintainers can start from the repositories without prior conversations.
 
 ## 1. Three sources of truth
 
 | Owner | Maintain here | Keep elsewhere |
 |---|---|---|
-| Jenkins Harness | Remote API, authentication, jobs, nodes, execution, diagnosis, safety and reusable multi-node practices | Internal addresses, real node paths, project package names and credential IDs |
+| JOps for Jenkins | Remote API, authentication, jobs, nodes, execution, diagnosis, safety and reusable multi-node practices | Internal addresses, real node paths, project package names and credential IDs |
 | Organization infrastructure records | Controllers, nodes, labels, remote roots, tool versions, node variables, device state and verification time | Passwords, tokens, private keys, project pipeline details |
 | Project repository | Jenkinsfile, scripts, parameter semantics, stage dependencies, artifacts, release contracts and credential IDs | Credential values and undocumented machine-local state |
 
@@ -54,7 +54,7 @@ See [authentication](authentication.md) for Windows and direct connection exampl
 
 | Change | Update |
 |---|---|
-| Harness commands, authentication or safety | Repository `SKILL.md`, relevant `docs/`, tools and tests |
+| JOps commands, authentication or safety | Repository `SKILL.md`, relevant `docs/`, tools and tests |
 | Controller, node, tools or node variables | Organization infrastructure records and verification date |
 | Project parameters, stages, scripts, artifacts or releases | Jenkinsfile, scripts, project CI documentation and contract tests |
 | Live SCM branch, disablement or permissions | Jenkins configuration source. Record only the observed result and time in project docs |

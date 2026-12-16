@@ -2,6 +2,8 @@
 
 [English](AGENTS.md) | 简体中文
 
+**JOps for Jenkins** 是面向 AI Agent 的 Jenkins 工程与运维工具包。产品简称 **JOps**，仓库与 Skill 使用 `jops-for-jenkins`，命令行程序使用 `jops`。
+
 ## 1. 使用本仓库操作 Jenkins
 
 - 执行具体 Jenkins 查询、构建、排障或配置任务时，统一从根 [`SKILL.md`](SKILL.zh-CN.md) 与 [`docs/agent-playbook.zh-CN.md`](docs/agent-playbook.zh-CN.md) 按行进入；已知目标 Job 或构建号时跳过全量盘点。
@@ -12,7 +14,7 @@
 
 ## 2. 跨仓库接入边界
 
-- 具体业务项目的参数含义、节点清单、公司内网地址、真实主机路径、项目 Credential ID、制品格式和发布策略归项目仓库或组织基础设施资料维护，不得写进 `jenkins-harness`。接入规范见 [`docs/project-integration.zh-CN.md`](docs/project-integration.zh-CN.md) 与 [`docs/architecture.zh-CN.md`](docs/architecture.zh-CN.md)。
+- 具体业务项目的参数含义、节点清单、公司内网地址、真实主机路径、项目 Credential ID、制品格式和发布策略归项目仓库或组织基础设施资料维护，不得写进 `jops-for-jenkins`。接入规范见 [`docs/project-integration.zh-CN.md`](docs/project-integration.zh-CN.md) 与 [`docs/architecture.zh-CN.md`](docs/architecture.zh-CN.md)。
 
 ## 3. 开发与维护本仓库
 

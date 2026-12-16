@@ -1,9 +1,9 @@
 ---
-name: jenkins-harness
-description: Configure, build, operate and repair Jenkins CI/CD systems through stable APIs, JCasC, Jenkinsfile, config.xml, official CLI and repository tools. Use for Controller installation or upgrade, node and environment setup, Job/Pipeline creation and orchestration, build execution, evidence collection and maintenance iteration without browser automation or continuous Agent monitoring.
+name: jops-for-jenkins
+description: Use JOps for Jenkins to design and maintain pipelines, inspect nodes, configure jobs, track builds, diagnose failures and verify artifacts. Use for controller installation and upgrades, Jenkinsfile orchestration, JCasC, config.xml, Remote API and official CLI workflows.
 ---
 
-# Jenkins Harness
+# JOps for Jenkins
 
 English | [简体中文](SKILL.zh-CN.md)
 

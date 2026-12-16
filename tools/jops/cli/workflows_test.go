@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
+	"github.com/PerrinYong/jops-for-jenkins/tools/jops/jenkins"
 )
 
 func TestAPIWriteRequiresAcknowledgementAndMasksHeaders(t *testing.T) {

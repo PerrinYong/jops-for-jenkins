@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/PerrinYong/jenkins-harness/tools/jops/cli"
-	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
+	"github.com/PerrinYong/jops-for-jenkins/tools/jops/cli"
+	"github.com/PerrinYong/jops-for-jenkins/tools/jops/jenkins"
 )
 
 func TestRealPipelineAndJCasC(t *testing.T) {
@@ -31,14 +31,14 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, err := jenkins.New(jenkins.Options{BaseURL: os.Getenv("JOPS_E2E_URL"), Username: "harness-test", Secret: string(token), Timeout: 20 * time.Second})
+	c, err := jenkins.New(jenkins.Options{BaseURL: os.Getenv("JOPS_E2E_URL"), Username: "jops-test", Secret: string(token), Timeout: 20 * time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var marker struct {
 		Name string `json:"name"`
 	}
-	if _, err := c.GetJSON("job/harness-isolated-fixture/api/json?tree=name", &marker); err != nil || marker.Name != "harness-isolated-fixture" {
+	if _, err := c.GetJSON("job/jops-isolated-fixture/api/json?tree=name", &marker); err != nil || marker.Name != "jops-isolated-fixture" {
 		t.Fatal("refusing to mutate controller without fixture marker")
 	}
 	var plugins struct {
@@ -99,12 +99,12 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 		return json.NewEncoder(records).Encode(value)
 	}
 	// Exercise the public CLI, not just the transport library, on real APIs.
-	for _, command := range [][]string{{"discover"}, {"node", "inspect", "harness-worker"}, {"plugin", "inventory"}, {"jcasc", "schema"}} {
+	for _, command := range [][]string{{"discover"}, {"node", "inspect", "jops-worker"}, {"plugin", "inventory"}, {"jcasc", "schema"}} {
 		prefix := 2
 		if command[0] == "discover" {
 			prefix = 1
 		}
-		args := append(append([]string{}, command[:prefix]...), "--url", c.BaseURL(), "--user", "harness-test", "--auth-secret-file", os.Getenv("JOPS_E2E_TOKEN_FILE"))
+		args := append(append([]string{}, command[:prefix]...), "--url", c.BaseURL(), "--user", "jops-test", "--auth-secret-file", os.Getenv("JOPS_E2E_TOKEN_FILE"))
 		args = append(args, command[prefix:]...)
 		var out, stderr bytes.Buffer
 		if code := cli.Run(args, nil, &out, &stderr, "e2e"); code != 0 {
@@ -114,7 +114,7 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 		if err := json.Unmarshal(out.Bytes(), &value); err != nil {
 			t.Fatal(err)
 		}
-		// JCasC schema is the plugin's own schema, not a Harness envelope.
+		// JCasC schema is the plugin's own schema, not a JOps envelope.
 		if command[0] != "jcasc" {
 			if err := record(value); err != nil {
 				t.Fatal(err)
@@ -142,7 +142,7 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out, stderr bytes.Buffer
-		code := cli.Run([]string{"jcasc", "check", "--url", c.BaseURL(), "--user", "harness-test", "--auth-secret-file", os.Getenv("JOPS_E2E_TOKEN_FILE"), "--file", yamlPath}, nil, &out, &stderr, "e2e")
+		code := cli.Run([]string{"jcasc", "check", "--url", c.BaseURL(), "--user", "jops-test", "--auth-secret-file", os.Getenv("JOPS_E2E_TOKEN_FILE"), "--file", yamlPath}, nil, &out, &stderr, "e2e")
 		if (test.status == 200 && code != 0) || (test.status == 400 && code != 1) {
 			t.Fatalf("unexpected JCasC CLI exit %d", code)
 		}
@@ -167,7 +167,7 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	var scmOut, scmErr bytes.Buffer
 	if code := cli.Run([]string{
 		"job", "render-scm",
-		"--scm-url", "https://example.invalid/harness/repository.git",
+		"--scm-url", "https://example.invalid/jops/repository.git",
 		"--branch", "*/main",
 		"--script-path", "ci/Jenkinsfile",
 		"--recursive-submodules",

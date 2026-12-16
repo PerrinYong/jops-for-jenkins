@@ -1,4 +1,4 @@
-# JenkinsHarness community participation plan and drafts (2026-09-05)
+# JOps for Jenkins community participation plan and drafts (2026-09-05)
 
 English | [简体中文](2026-09-05-community-participation-drafts.zh-CN.md)
 
@@ -18,7 +18,7 @@ External posts, issues, comments, email and PRs all constitute external writes. 
 - The Jenkins [Code of Conduct](https://www.jenkins.io/project/conduct/) calls for kindness, honesty, respect and constructive feedback.
 - The `jk` [CONTRIBUTING.md](https://github.com/avivsinai/jenkins-cli/blob/main/CONTRIBUTING.md) welcomes issues and PRs. Discuss large changes first, update docs and tests, and run lint, unit and e2e checks.
 - JJB does not take patches via GitHub PRs. Its [OpenDev repository](https://opendev.org/jjb/jenkins-job-builder) points to Gerrit, Storyboard, mailing lists and IRC/OFTC.
-- Disclose “I maintain an early-stage project called JenkinsHarness” every time and accurately describe its current state. Distinguish research, designs and plans from shipped features.
+- Disclose “I maintain an early-stage project called JOps for Jenkins” every time and accurately describe its current state. Distinguish research, designs and plans from shipped features.
 - Keep private notes, controller URLs, organization and job names, usernames, logs, credentials and internal topology off public pages.
 
 ## Suggested order
@@ -31,14 +31,14 @@ External posts, issues, comments, email and PRs all constitute external writes. 
 
 - Target [jkit — a small Jenkins CLI for the terminal-driven workflow](https://community.jenkins.io/t/jkit-a-small-jenkins-cli-for-the-terminal-driven-workflow/36859)
 - Goal — Acknowledge existing work, check demand for resumable queue/build correlation, output contracts and secret storage, and find opportunities to cooperate upstream.
-- Access — A Jenkins Discourse account with posting rights. Confirm the account may disclose its connection to JenkinsHarness.
+- Access — A Jenkins Discourse account with posting rights. Confirm the account may disclose its connection to JOps for Jenkins.
 - Risk — Only public v0.6.0 documentation, design and release materials were reviewed. Do not imply jkit tests were run.
 
 Suggested reply
 
 > Thanks for sharing this. I reviewed the v0.6.0 docs and the large-log work in PR #9. The byte-based progressive-log paging and bounded tail/head/grep behavior address a failure mode that is easy for automation to miss.
 >
-> Disclosure: I maintain an early-stage project called JenkinsHarness. Its current repository implements capability listing, instance discovery, and relative Jenkins Remote API calls; build watch/diagnose is not shipped yet. I am researching whether the missing layer is a durable, machine-readable state contract rather than another broad Jenkins CLI.
+> Disclosure: I maintain an early-stage project called JOps for Jenkins. Its current repository implements capability listing, instance discovery, and relative Jenkins Remote API calls; build watch/diagnose is not shipped yet. I am researching whether the missing layer is a durable, machine-readable state contract rather than another broad Jenkins CLI.
 >
 > I would value your experience on three points:
 >
@@ -46,7 +46,7 @@ Suggested reply
 > 2. Would a small shared result envelope — terminal state, queue/build identity, next log byte offset, truncation reason, and capability metadata — be useful across tools, or has jkit's current JSON output been sufficient?
 > 3. The configuration docs show the token in a mode-0600 YAML file. Is OS keyring support on the roadmap, or has file permission isolation been adequate for your users?
 >
-> I would prefer to contribute generic Jenkins behavior or test cases upstream where possible and keep JenkinsHarness focused on orchestration and policy, so pointers to overlap are welcome.
+> I would prefer to contribute generic Jenkins behavior or test cases upstream where possible and keep JOps for Jenkins focused on orchestration and policy, so pointers to overlap are welcome.
 
 Before posting
 
@@ -67,18 +67,18 @@ Suggested comment
 >
 > Would the MCP tool contract be able to expose explicit pagination state, for example `{ nextOffset, more, truncated, limitReason }`, and accept bounded selectors such as `startByte`, `maxBytes`, or `tailLines`? That would let clients distinguish “complete log” from “safe partial result” without relying on an interrupted SSE connection or prose in the response.
 >
-> Disclosure: I maintain an early-stage Jenkins orchestration project called JenkinsHarness. I am not proposing another MCP implementation here; I am using this issue as a compatibility case for a deterministic log-reading contract and would be happy to contribute a focused fixture or documentation change if that is useful.
+> Disclosure: I maintain an early-stage Jenkins orchestration project called JOps for Jenkins. I am not proposing another MCP implementation here; I am using this issue as a compatibility case for a deterministic log-reading contract and would be happy to contribute a focused fixture or documentation change if that is useful.
 
 Before posting
 
 - Check current plugin documentation for the fields. If a cursor exists, suggest only a reproducible test.
 - Without a public 395 MB fixture, avoid promising the original log. Offer a generator or synthetic fixture.
-- Do not claim JenkinsHarness already implements pagination.
+- Do not claim JOps for Jenkins already implements pagination.
 
 ## Draft 3 — Ask about stable contracts on the JCasC drift issue
 
 - Target [configuration-as-code-plugin#2689 — Catch config drift and block restart](https://github.com/jenkinsci/configuration-as-code-plugin/issues/2689)
-- Goal — Check upstream contracts for machine-readable live/source comparisons, export round trips and normalized effective configuration. Avoid inventing a separate JenkinsHarness schema.
+- Goal — Check upstream contracts for machine-readable live/source comparisons, export round trips and normalized effective configuration. Avoid inventing a separate JOps for Jenkins schema.
 - Access — A GitHub account that can comment in `jenkinsci/configuration-as-code-plugin`. If new issues are restricted, start with an existing issue, the Jenkins community or the designated support channel.
 - Risk — Focus on upstream design. Avoid announcing an unimplemented JCasC planner.
 
@@ -93,7 +93,7 @@ Suggested comment
 > - Is there an existing concurrency token or revision that an external tool should check between plan and reload?
 > - Would a focused API/documentation contribution in this area be welcome?
 >
-> Disclosure: I maintain an early-stage project called JenkinsHarness. It currently has discovery and relative Remote API primitives; the JCasC planner described above is research, not a shipped feature. The intended boundary is to reuse JCasC validation/reload semantics and add orchestration, confirmation, and post-apply verification outside the plugin.
+> Disclosure: I maintain an early-stage project called JOps for Jenkins. It currently has discovery and relative Remote API primitives; the JCasC planner described above is research, not a shipped feature. The intended boundary is to reuse JCasC validation/reload semantics and add orchestration, confirmation, and post-apply verification outside the plugin.
 
 Before posting
 
@@ -115,7 +115,7 @@ Suggested comment
 >
 > I can prepare a focused integration fixture covering client restart before and after queue expiry. Before doing that, it would be helpful to know whether core intends to retain a tombstone/mapping or whether consumers should treat the current expiration behavior as a permanent compatibility constraint.
 >
-> Disclosure: I maintain an early-stage project called JenkinsHarness. The resumable watcher is planned work, not a currently shipped capability.
+> Disclosure: I maintain an early-stage project called JOps for Jenkins. The resumable watcher is planned work, not a currently shipped capability.
 
 Before posting
 
@@ -130,11 +130,11 @@ Defer a Jenkins “Showcase/Using Jenkins” post until at least the following c
 - HTTP safety and watcher acceptance checks pass. README matches the capability registry.
 - A reproducible public end-to-end demo contains no secrets.
 - Trials on at least 3 independent real controllers measure actual reductions in manual feedback time beyond wrapping commands.
-- The respective roles of the official CLI, `jk`, jkit, JCasC, the official MCP Server and JenkinsHarness are clear.
+- The respective roles of the official CLI, `jk`, jkit, JCasC, the official MCP Server and JOps for Jenkins are clear.
 
 Possible title once ready
 
-> JenkinsHarness: a resumable, bounded Jenkins feedback loop for automation
+> JOps for Jenkins: a resumable, bounded Jenkins feedback loop for automation
 
 Include a reproducible failure, example schema, limitations and specific feedback requests. Avoid feature lists alone or unverifiable claims such as “AI-native”.
 

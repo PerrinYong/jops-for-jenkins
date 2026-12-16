@@ -13,7 +13,7 @@ Use this order of preference.
 3. Before connecting a node, use SSH, WinRM or existing host management to install Java, the toolchain and the agent service.
 4. Reserve Script Console or Remoting for specific bootstrap or recovery work that stable interfaces cannot handle. Require human approval, time limits and an audit trail.
 
-Script Console can execute code on the controller and agents. Harness supplies no arbitrary Groovy or node command runner. Keep production configuration in Jenkinsfile, JCasC, job XML or host configuration sources so that it survives a session change.
+Script Console can execute code on the controller and agents. JOps supplies no arbitrary Groovy or node command runner. Keep production configuration in Jenkinsfile, JCasC, job XML or host configuration sources so that it survives a session change.
 
 ## 2. Connectivity, authentication and proxies
 

@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/PerrinYong/jenkins-harness/tools/jops/cli"
-	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
+	"github.com/PerrinYong/jops-for-jenkins/tools/jops/cli"
+	"github.com/PerrinYong/jops-for-jenkins/tools/jops/jenkins"
 )
 
 func TestRealJenkinsWorkflow(t *testing.T) {
@@ -34,7 +34,7 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 		if err != nil {
 			t.Fatal("cannot read synthetic fixture token")
 		}
-		options.Username = "harness-test"
+		options.Username = "jops-test"
 		options.Secret = string(token)
 	}
 	c, err := jenkins.New(options)
@@ -44,7 +44,7 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	var marker struct {
 		Name string `json:"name"`
 	}
-	if _, err := c.GetJSON("job/harness-isolated-fixture/api/json?tree=name", &marker); err != nil || marker.Name != "harness-isolated-fixture" {
+	if _, err := c.GetJSON("job/jops-isolated-fixture/api/json?tree=name", &marker); err != nil || marker.Name != "jops-isolated-fixture" {
 		t.Fatal("refusing to mutate controller without fixture marker")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
@@ -64,12 +64,12 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 			}
 		}
 	}
-	name := fmt.Sprintf("harness-acceptance-%d", time.Now().UnixNano())
+	name := fmt.Sprintf("jops-acceptance-%d", time.Now().UnixNano())
 	dir := t.TempDir()
 	desired := filepath.Join(dir, "desired.xml")
 	xml := `<project><actions/><description>before</description><keepDependencies>false</keepDependencies><properties><hudson.model.ParametersDefinitionProperty><parameterDefinitions><hudson.model.StringParameterDefinition><name>CHANNEL</name><defaultValue>default</defaultValue></hudson.model.StringParameterDefinition></parameterDefinitions></hudson.model.ParametersDefinitionProperty></properties><scm class="hudson.scm.NullSCM"/><canRoam>true</canRoam><disabled>false</disabled><blockBuildWhenDownstreamBuilding>false</blockBuildWhenDownstreamBuilding><blockBuildWhenUpstreamBuilding>false</blockBuildWhenUpstreamBuilding><triggers/><concurrentBuild>false</concurrentBuild><builders><hudson.tasks.BatchFile><command>@echo off&#10;echo receipt&gt;receipt.txt&#10;echo ACCEPTANCE_SENTINEL&#10;exit /b 0</command></hudson.tasks.BatchFile></builders><publishers><hudson.tasks.ArtifactArchiver><artifacts>receipt.txt</artifacts></hudson.tasks.ArtifactArchiver></publishers><buildWrappers/></project>`
 	if os.Getenv("JOPS_E2E_REQUIRE_PLUGINS") == "true" {
-		xml = strings.Replace(xml, "<canRoam>true</canRoam>", "<assignedNode>harness-worker</assignedNode><canRoam>false</canRoam>", 1)
+		xml = strings.Replace(xml, "<canRoam>true</canRoam>", "<assignedNode>jops-worker</assignedNode><canRoam>false</canRoam>", 1)
 	}
 	if err := os.WriteFile(desired, []byte(xml), 0600); err != nil {
 		t.Fatal(err)
@@ -129,7 +129,7 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 		var out, diag bytes.Buffer
 		options := []string{"--url", address, "--no-proxy"}
 		if secretFile := os.Getenv("JOPS_E2E_TOKEN_FILE"); secretFile != "" {
-			options = append(options, "--user", "harness-test", "--token-file", secretFile)
+			options = append(options, "--user", "jops-test", "--token-file", secretFile)
 		}
 		cmd := append(append(append([]string{}, args[:2]...), options...), args[2:]...)
 		if code := cli.Run(cmd, nil, &out, &diag, "test"); code != 0 {

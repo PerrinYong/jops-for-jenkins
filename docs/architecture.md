@@ -2,7 +2,9 @@
 
 English | [简体中文](architecture.zh-CN.md)
 
-The harness turns error-prone Jenkins maintenance into verifiable steps for installation, configuration, environments, orchestration, execution and repair. The Go standard library handles networking and local persistence. JCasC, Jenkinsfile, the official CLI and existing deployment tools configure Jenkins. Jenkins owns scheduling and plugin semantics. The harness embeds no LLM and runs no background monitor.
+**JOps for Jenkins** provides Jenkins engineering and operations tools for AI agents and engineers. Agents use project conventions to design pipelines and maintain build scripts. JOps handles repeatable operations and collects evidence. Jenkins owns scheduling and plugin execution.
+
+JOps uses the Go standard library for networking and local state. It works with Jenkinsfile, JCasC, the official CLI and existing deployment tools. The toolkit embeds no language model and runs no background monitor.
 
 ## One system, four components
 

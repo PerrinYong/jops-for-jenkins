@@ -1,9 +1,9 @@
 ---
-name: jenkins-harness
-description: 通过稳定 API、JCasC、Jenkinsfile、config.xml、官方 CLI 和仓库工具配置、构建、维护及修复 Jenkins。适用于 Controller 安装升级、节点环境、Job 与流水线编排、构建执行及取证。无需浏览器自动化或常驻 Agent。
+name: jops-for-jenkins
+description: 使用 JOps for Jenkins 设计与维护 Jenkins 流水线、检查节点、配置 Job、跟踪构建、诊断故障和核验制品。适用于 Controller 安装升级、Jenkinsfile 编排、JCasC、config.xml、Remote API 和官方 CLI 操作。
 ---
 
-# Jenkins Harness
+# JOps for Jenkins
 
 [English](SKILL.md) | 简体中文
 

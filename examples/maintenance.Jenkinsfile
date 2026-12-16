@@ -1,7 +1,7 @@
 // Scripted Pipeline: replace the smoke checks with reviewed project commands.
 // No SCM credentials, deployment, tool downloads or arbitrary user command input.
 def failCheck = false
-node('harness-worker') {
+node('jops-worker') {
     timeout(time: 3, unit: 'MINUTES') {
         withEnv(['BUILD_FLAVOR=smoke']) {
             stage('environment') {

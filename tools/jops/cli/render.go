@@ -7,7 +7,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
+	"github.com/PerrinYong/jops-for-jenkins/tools/jops/jenkins"
 )
 
 // Rendering is entirely local and must not require a Jenkins connection.

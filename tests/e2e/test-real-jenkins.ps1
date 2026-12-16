@@ -44,9 +44,9 @@ $env:JOPS_E2E_REQUIRE_PLUGINS = if ($WithPlugins) { 'true' } else { $null }
 $java = Join-Path $jre.FullName 'bin/java.exe'
 if ($WithPlugins) {
     $env:CASC_JENKINS_CONFIG = Join-Path $repo 'examples/controller-node.yaml'
-    $env:BUILD_NODE_NAME = 'harness-worker'
+    $env:BUILD_NODE_NAME = 'jops-worker'
     $env:BUILD_NODE_ROOT = Join-Path $runPath 'agent-work'
-    $env:BUILD_NODE_LABELS = 'harness-worker windows'
+    $env:BUILD_NODE_LABELS = 'jops-worker windows'
     $env:BUILD_JAVA_HOME = $jre.FullName
     $env:CI_SITE = 'isolated-acceptance'
 }
@@ -74,14 +74,14 @@ try {
         Invoke-WebRequest @loopback ($env:JOPS_E2E_URL+'jnlpJars/agent.jar') -UseBasicParsing -OutFile $agentJar -TimeoutSec 30
         $agentSecretFile = Join-Path $runPath 'test-agent-secret'
         if (-not (Test-Path -LiteralPath $agentSecretFile)) { throw 'Fixture node secret was not initialized' }
-        $agentProcess = Start-Process -FilePath $java -ArgumentList @('-jar',"`"$agentJar`"",'-url',$env:JOPS_E2E_URL,'-secret',"`"@$agentSecretFile`"",'-name','harness-worker','-webSocket','-workDir',"`"$env:BUILD_NODE_ROOT`"") -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runPath 'agent-stdout.log') -RedirectStandardError (Join-Path $runPath 'agent-stderr.log')
+        $agentProcess = Start-Process -FilePath $java -ArgumentList @('-jar',"`"$agentJar`"",'-url',$env:JOPS_E2E_URL,'-secret',"`"@$agentSecretFile`"",'-name','jops-worker','-webSocket','-workDir',"`"$env:BUILD_NODE_ROOT`"") -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runPath 'agent-stdout.log') -RedirectStandardError (Join-Path $runPath 'agent-stderr.log')
     }
     Write-Output "Testing real Jenkins $Version on loopback; evidence: $runPath"
     # Test the normal Windows launcher without inheriting any live credential path.
     $fixture = Join-Path $runPath 'fixture-token.xml'
     $fixtureConfig = Join-Path $runPath 'connection.psd1'
     $secureToken = ConvertTo-SecureString -AsPlainText -Force -String ([IO.File]::ReadAllText($env:JOPS_E2E_TOKEN_FILE).Trim())
-    [PSCredential]::new('harness-test', $secureToken) | Export-Clixml -LiteralPath $fixture
+    [PSCredential]::new('jops-test', $secureToken) | Export-Clixml -LiteralPath $fixture
     "@{TokenCredentialPath='$($fixture.Replace("'", "''"))'; CredentialPath='missing-password.xml'}" | Set-Content -LiteralPath $fixtureConfig -Encoding UTF8
     $oldTokenPath = $env:JENKINS_TOKEN_CREDENTIAL_PATH
     $oldCredentialPath = $env:JENKINS_CREDENTIAL_PATH
@@ -89,7 +89,7 @@ try {
         $env:JENKINS_TOKEN_CREDENTIAL_PATH = $null
         $env:JENKINS_CREDENTIAL_PATH = $null
         $auth = & (Join-Path $repo 'tools/invoke-jops.ps1') -ConnectionFile $fixtureConfig -JenkinsUrl $env:JOPS_E2E_URL -- auth check --no-proxy
-        if ($LASTEXITCODE -ne 0 -or ($auth | ConvertFrom-Json).identity -ne 'harness-test') { throw 'Token-first launcher failed' }
+        if ($LASTEXITCODE -ne 0 -or ($auth | ConvertFrom-Json).identity -ne 'jops-test') { throw 'Token-first launcher failed' }
         Write-Output 'Token-first launcher passed'
     } finally {
         $env:JENKINS_TOKEN_CREDENTIAL_PATH = $oldTokenPath

@@ -1,4 +1,4 @@
-# JenkinsHarness 社区参与方案与草稿（2026-09-05）
+# JOps for Jenkins 社区参与方案与草稿（2026-09-05）
 
 [English](2026-09-05-community-participation-drafts.md) | 简体中文
 
@@ -18,7 +18,7 @@
 - Jenkins [Code of Conduct](https://www.jenkins.io/project/conduct/)要求友善、诚实、尊重，并以建设性反馈为目标。
 - `jk` 的 [CONTRIBUTING.md](https://github.com/avivsinai/jenkins-cli/blob/main/CONTRIBUTING.md)欢迎 issue/PR，但大型改动应先讨论，变更需同步 docs/tests 并运行 lint/unit/e2e。
 - JJB 不通过 GitHub PR 接收补丁；[OpenDev 仓库](https://opendev.org/jjb/jenkins-job-builder)指向 Gerrit、Storyboard、邮件列表和 IRC/OFTC。
-- 每次参与都应披露“我维护着一个名为 JenkinsHarness 的早期项目”，并准确说明现状。不要把调研、设计或计划写成已经发布的功能。
+- 每次参与都应披露“我维护着一个名为 JOps for Jenkins 的早期项目”，并准确说明现状。不要把调研、设计或计划写成已经发布的功能。
 - 不把私有笔记、controller URL、组织名、Job 名、用户名、日志、凭据或内部拓扑贴到公开页面。
 
 ## 推荐顺序
@@ -31,14 +31,14 @@
 
 - 目标：[jkit — a small Jenkins CLI for the terminal-driven workflow](https://community.jenkins.io/t/jkit-a-small-jenkins-cli-for-the-terminal-driven-workflow/36859)
 - 目的：承认已有实现，验证可恢复 queue/build 关联、输出契约和 secret storage 的真实需求，寻找互补/上游合作点。
-- 所需账号/权限：可在 Jenkins Discourse 发言的账号；发布前确认该账号允许公开披露与 JenkinsHarness 的关系。
+- 所需账号/权限：可在 Jenkins Discourse 发言的账号；发布前确认该账号允许公开披露与 JOps for Jenkins 的关系。
 - 风险：不要暗示已经运行过 jkit 测试；目前只审阅了 v0.6.0 的公开文档、代码设计和 release。
 
 建议回复（中文译文）
 
 > 感谢分享。我读了 v0.6.0 文档和 PR #9 中大日志处理的改动。按字节分页读取渐进式日志，并限制 tail/head/grep 的输出量，解决了自动化很容易忽略的一类故障。
 >
-> 我维护着一个名为 JenkinsHarness 的早期项目。当前仓库支持列举能力、发现实例和相对路径调用 Jenkins Remote API，尚未交付构建跟踪和诊断。我在研究大家是否更需要一个可持久化、供机器读取的状态契约，以及再开发一套通用 Jenkins CLI 的必要性。
+> 我维护着一个名为 JOps for Jenkins 的早期项目。当前仓库支持列举能力、发现实例和相对路径调用 Jenkins Remote API，尚未交付构建跟踪和诊断。我在研究大家是否更需要一个可持久化、供机器读取的状态契约，以及再开发一套通用 Jenkins CLI 的必要性。
 >
 > 想了解你们在三个问题上的经验。
 >
@@ -46,7 +46,7 @@
 > 2. 不同工具能否共用一组精简的结果字段，包括终态、队列和构建标识、下次日志字节偏移、截断原因和能力元数据？jkit 当前的 JSON 输出是否已经够用？
 > 3. 配置文档中令牌保存在权限为 0600 的 YAML 文件。你们是否计划支持操作系统密钥环？文件权限隔离能否满足现有用户的需求？
 >
-> 我希望尽量把通用 Jenkins 行为或测试用例贡献给上游，让 JenkinsHarness 专注于编排与策略。欢迎指出重叠之处。
+> 我希望尽量把通用 Jenkins 行为或测试用例贡献给上游，让 JOps for Jenkins 专注于编排与策略。欢迎指出重叠之处。
 
 发帖前检查：
 
@@ -67,18 +67,18 @@
 >
 > MCP 工具能否显式返回分页状态，例如 `{ nextOffset, more, truncated, limitReason }`，并接受 `startByte`、`maxBytes` 或 `tailLines` 等范围限制？这样客户端可直接区分完整日志和安全截取的部分结果，无需依赖 SSE 连接中断或响应中的自然语言描述。
 >
-> 我维护着一个早期 Jenkins 编排项目 JenkinsHarness。我想借这个 issue 验证确定性日志读取契约的兼容性，无意另提 MCP 实现。如果有帮助，我愿意贡献针对性的测试样例或文档修改。
+> 我维护着一个早期 Jenkins 编排项目 JOps for Jenkins。我想借这个 issue 验证确定性日志读取契约的兼容性，无意另提 MCP 实现。如果有帮助，我愿意贡献针对性的测试样例或文档修改。
 
 发帖前检查：
 
 - 打开最新插件文档，确认字段名未被实现；若已有 cursor，只提交可复现测试建议。
 - 若没有可公开的 395 MB fixture，不承诺上传原日志；可以贡献生成器或合成 fixture。
-- 不声称 JenkinsHarness 已实现分页。
+- 不声称 JOps for Jenkins 已实现分页。
 
 ## 草稿 3：在 JCasC drift issue 询问稳定契约
 
 - 目标：[configuration-as-code-plugin#2689 — Catch config drift and block restart](https://github.com/jenkinsci/configuration-as-code-plugin/issues/2689)
-- 目的：确认机器可消费的 live-vs-source 对比、export round-trip 和 normalized effective config 是否有上游契约，避免 JenkinsHarness 自造 schema。
+- 目的：确认机器可消费的 live-vs-source 对比、export round-trip 和 normalized effective config 是否有上游契约，避免 JOps for Jenkins 自造 schema。
 - 所需账号/权限：可在 `jenkinsci/configuration-as-code-plugin` 评论的 GitHub 账号。若仓库限制新 issue，应先在已有 issue、Jenkins 社区或项目指定支持渠道讨论。
 - 风险：不要用评论“宣布”未实现的 JCasC planner；问题应服务上游设计。
 
@@ -93,7 +93,7 @@
 > - 从生成计划到重新加载之间，外部工具应检查哪个并发令牌或版本号？
 > - 是否欢迎这方面有针对性的 API 或文档贡献？
 >
-> 我维护着一个名为 JenkinsHarness 的早期项目。它已具备实例发现和相对路径调用 Remote API 的基础能力。上述 JCasC 规划工具仍处于调研阶段。计划复用 JCasC 的校验和重新加载语义，在插件外完成编排、确认与变更后验证。
+> 我维护着一个名为 JOps for Jenkins 的早期项目。它已具备实例发现和相对路径调用 Remote API 的基础能力。上述 JCasC 规划工具仍处于调研阶段。计划复用 JCasC 的校验和重新加载语义，在插件外完成编排、确认与变更后验证。
 
 发帖前检查：
 
@@ -115,7 +115,7 @@
 >
 > 我可以准备针对性的集成测试样例，覆盖队列过期前后客户端重启的情况。希望先了解 Jenkins core 是否计划保留删除标记或映射，还是调用方应将目前的过期行为视为长期兼容约束。
 >
-> 我维护着一个名为 JenkinsHarness 的早期项目。可恢复跟踪仍在计划中，尚未交付。
+> 我维护着一个名为 JOps for Jenkins 的早期项目。可恢复跟踪仍在计划中，尚未交付。
 
 发帖前检查：
 
@@ -134,7 +134,7 @@
 
 满足条件后的标题草案：
 
-> JenkinsHarness 为自动化提供可恢复、有界的 Jenkins 反馈循环
+> JOps for Jenkins 为自动化提供可恢复、有界的 Jenkins 反馈循环
 
 正文应包含可复现失败场景、schema 示例、限制和寻求的具体反馈，不应只列功能或使用“AI-native”等无法验证的宣传词。
 

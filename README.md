@@ -1,22 +1,22 @@
-# Jenkins Harness — Jenkins CLI (Go) & AI Agent Skill for Build Tracking, Log Diagnosis, and Safe Config Changes
+# JOps for Jenkins
 
 English | [简体中文](README.zh-CN.md)
 
-[![Validate](https://github.com/PerrinYong/jenkins-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/PerrinYong/jenkins-harness/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/PerrinYong/jenkins-harness)](https://github.com/PerrinYong/jenkins-harness/releases)
+[![Validate](https://github.com/PerrinYong/jops-for-jenkins/actions/workflows/ci.yml/badge.svg)](https://github.com/PerrinYong/jops-for-jenkins/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/PerrinYong/jops-for-jenkins)](https://github.com/PerrinYong/jops-for-jenkins/releases)
 [![Go 1.24+](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Jenkins Harness** helps engineers and AI coding agents (`Claude Code`, `Codex`, `OpenCode`) inspect, trigger, follow, diagnose, and configure existing Jenkins CI/CD controllers from the command line—**without browser automation, controller-side plugins, MCP servers, or unrestricted Groovy Script Console access**.
+**An agent-first toolkit for Jenkins engineering and operations.**
 
-It combines three pieces in one repository:
+**JOps** helps AI coding agents and engineers design and maintain pipelines, track builds, diagnose failures, and verify artifacts. The agent uses the target repository’s conventions to write the Jenkinsfile and build scripts. JOps provides reusable procedures and tools that return concise evidence for the next decision, with full configuration and logs available on demand.
 
-- **`jops` (`tools/jops/`)** — a zero-dependency Go CLI built on the Go standard library and official Jenkins Remote APIs (`config.xml`, queue/build endpoints, progressive console logs, and JCasC validation).
-- **[`SKILL.md`](SKILL.md) + [`docs/agent-playbook.md`](docs/agent-playbook.md)** — a task-first routing entry point so coding agents pick the shortest read-only check before proposing any write.
-- **Operational guides (`docs/`)** — field notes for private-network proxies, credentials, static Windows/macOS/Linux build nodes, Pipeline-from-SCM jobs, and artifact verification.
+- **Agent Skill** — [SKILL.md](SKILL.md) and the [agent playbook](docs/agent-playbook.md) guide Claude Code, Codex, OpenCode, and other agents to the shortest workflow for each task.
+- **`jops` CLI** — Engineers and scripts can use this standalone Go command to track queue receipts, compare configurations, and download and verify artifacts. It uses only the Go standard library.
+- **[Engineering guides](docs/project-integration.md) and [examples](examples/)** cover node environments, authentication, pipeline orchestration, and recovery. Advanced workflows retain access to the Jenkins Remote API, `config.xml`, JCasC, and the official CLI.
 
-All commands default to read-only. Every server write or build trigger requires `--apply` after reviewing its target and side effects.
+Common operations require no browser automation, MCP server, or additional Jenkins plugins. Plugin-specific features depend on the installed plugins and permissions. Commands default to read-only. Review the target and side effects before passing `--apply` to change configuration or trigger a build.
 
 ---
 
@@ -156,8 +156,8 @@ Connecting an AI agent or shell script directly to a production Jenkins controll
 **Cross-platform (`go run` or compiled binary):**
 
 ```bash
-git clone https://github.com/PerrinYong/jenkins-harness.git
-cd jenkins-harness
+git clone https://github.com/PerrinYong/jops-for-jenkins.git
+cd jops-for-jenkins
 
 export JENKINS_URL="https://jenkins.example.com/jenkins"
 export JENKINS_USER="ci-operator"
@@ -170,7 +170,7 @@ go build -o jops ./tools/jops
 ./jops run find --token-file ~/.secrets/jenkins-token.txt team/app
 ```
 
-> Tagged prebuilt binaries are also available under **[GitHub Releases](https://github.com/PerrinYong/jenkins-harness/releases)**; build from `main` for the latest `run find` and compact `--follow` workflows.
+> Tagged prebuilt binaries are also available under **[GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases)**; build from `main` for the latest `run find` and compact `--follow` workflows.
 
 **Windows workstation with shared DPAPI credentials (`tools/invoke-jops.ps1`):**
 
@@ -204,23 +204,23 @@ Use the Windows launcher (`tools/invoke-jops.ps1`) or a compiled `jops` binary w
 
 ### 2. Hand Off Setup to Your AI Agent (`Claude Code` / `Codex` / `OpenCode`)
 
-Clone or symlink this repository into `~/.claude/skills/jenkins-harness` or `~/.codex/skills/jenkins-harness`, or copy-paste this prompt directly to your coding agent:
+Clone or symlink this repository into `~/.claude/skills/jops-for-jenkins` or `~/.codex/skills/jops-for-jenkins`, or copy-paste this prompt directly to your coding agent:
 
 ```text
-Clone https://github.com/PerrinYong/jenkins-harness into your skills directory (or read it locally), follow its "For AI Coding Agents" section and root SKILL.md, tell me which local credential file to prepare without asking for secrets in chat, and run a read-only check on my Jenkins job.
+Clone https://github.com/PerrinYong/jops-for-jenkins into your skills directory (or read it locally), follow its "For AI Coding Agents" section and root SKILL.md, tell me which local credential file to prepare without asking for secrets in chat, and run a read-only check on my Jenkins job.
 ```
 
 ---
 
 ## Choosing the Right Jenkins Tool
 
-Jenkins Harness focuses on verifiable config changes, resumable build tracking, and bounded failure evidence rather than duplicating broad administrative CLIs:
+JOps focuses on configuration drift checks, resumable build tracking, and bounded failure evidence. The table shows how it complements other Jenkins tools.
 
-| Tool | Best For | How Jenkins Harness Differs or Complements It |
+| Tool | Best For | How JOps Complements It |
 | --- | --- | --- |
 | **Official Jenkins CLI / Remote API** | Built-in endpoints on every Jenkins controller for triggering jobs, streaming logs, and reading/writing `config.xml`. | `jops` builds on these official endpoints, adding durable `queueId` recovery tickets, SHA-checked `plan/apply`, XML 1.1 handling, and bounded JSON outputs. |
-| **[`avivsinai/jenkins-cli` (`jk`)](https://github.com/avivsinai/jenkins-cli)** | Full-featured day-to-day Jenkins CLI with contexts, OS keychains, credential management, nodes, and plugins. | Use `jk` when you want broad `gh`-style admin coverage; use `jenkins-harness` when you want strict `export -> plan -> snapshot -> verify` rails and low-token agent playbooks. |
-| **[`ysmaoui/jkit`](https://github.com/ysmaoui/jkit)** | Lightweight terminal workflow for triggering builds and paging stage logs. | Inspired our byte-cursor log pagination; `jenkins-harness` adds `config.xml` / JCasC checks, parameter run lookup (`run find`), offline proxy inspection, and JSON Schema contracts. |
+| **[`avivsinai/jenkins-cli` (`jk`)](https://github.com/avivsinai/jenkins-cli)** | Full-featured day-to-day Jenkins CLI with contexts, OS keychains, credential management, nodes, and plugins. | Use `jk` when you want broad `gh`-style admin coverage; use JOps when you want strict `export -> plan -> snapshot -> verify` rails and low-token agent playbooks. |
+| **[`ysmaoui/jkit`](https://github.com/ysmaoui/jkit)** | Lightweight terminal workflow for triggering builds and paging stage logs. | Inspired our byte-cursor log pagination; JOps adds `config.xml` / JCasC checks, parameter run lookup (`run find`), offline proxy inspection, and JSON Schema contracts. |
 | **Jenkins MCP Server Plugin** | Native MCP protocol endpoint hosted inside modern Jenkins controllers (`2.541.3+`). | Requires installing a plugin on the controller (often restricted on enterprise LTS instances) and still leaves client-side drift checks, snapshots, and log budgets to the caller. |
 
 ---
@@ -229,8 +229,8 @@ Jenkins Harness focuses on verifiable config changes, resumable build tracking, 
 
 If a user pointed you (`Claude Code`, `Codex`, `OpenCode`, or another coding agent) to this repository or URL, follow these rules verbatim:
 
-1. **Bootstrap & Credential Safety:** Clone or symlink this repository to your skills directory (e.g. `~/.claude/skills/jenkins-harness` or `~/.codex/skills/jenkins-harness`) or invoke from a local checkout. Verify `go version` (`1.24+`). **Never ask the user to paste passwords or API tokens in chat**—instruct them to populate `.local/jenkins-connection.psd1` (Windows DPAPI `PSCredential`) or a `0600` local file passed via `--token-file`.
-2. **Stop Re-reading `README.md` After Setup:** For daily Jenkins tasks, route directly from root **[`SKILL.md`](SKILL.md)** and **[`docs/agent-playbook.md`](docs/agent-playbook.md)** to minimize context tokens. When working on a business repository, read that project's `AGENTS.md` + `Jenkinsfile` and follow **[`docs/project-integration.md`](docs/project-integration.md)**. When modifying `jenkins-harness` itself, read **[`AGENTS.md`](AGENTS.md)**.
+1. **Bootstrap & Credential Safety:** Clone or symlink this repository to your skills directory (e.g. `~/.claude/skills/jops-for-jenkins` or `~/.codex/skills/jops-for-jenkins`) or invoke from a local checkout. Verify `go version` (`1.24+`). **Never ask the user to paste passwords or API tokens in chat**—instruct them to populate `.local/jenkins-connection.psd1` (Windows DPAPI `PSCredential`) or a `0600` local file passed via `--token-file`.
+2. **Stop Re-reading `README.md` After Setup:** For daily Jenkins tasks, route directly from root **[`SKILL.md`](SKILL.md)** and **[`docs/agent-playbook.md`](docs/agent-playbook.md)** to minimize context tokens. When working on a business repository, read that project's `AGENTS.md` + `Jenkinsfile` and follow **[`docs/project-integration.md`](docs/project-integration.md)**. When modifying JOps itself, read **[`AGENTS.md`](AGENTS.md)**.
 3. **Read-Only Default & Human Confirmation Gate:** Never pass `--apply` (triggers, config writes, mutating `api` calls) until you state the exact controller, job, parameters, and external side effects (uploads, tags, releases) and receive explicit human approval.
 4. **Targeted Queries & Exact Exit Codes:** Options must precede positional arguments. When job or build number is known, call `run find`, `run inspect`, or `run diagnose --max-bytes 8192` directly and skip full `discover`. Use `tools/invoke-jops.ps1 -- <args>` (Windows) or a compiled binary (`go build -o .local/build/jops ./tools/jops`) when branching on exit codes `0..4` (`go run` collapses non-zero codes to `1`).
 5. **No Blind Retriggers & Verify Real Delivery:** On `exit 4` (timeout/interruption), network errors, or `latest=null`, reconcile `ticket.json` and `queue list` before acting—never retrigger blindly. Never infer artifact delivery from `SUCCESS` alone; check commit SHA, artifacts, checksums, and `truncated` markers.

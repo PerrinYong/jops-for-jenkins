@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
+	"github.com/PerrinYong/jops-for-jenkins/tools/jops/jenkins"
 )
 
 type connectionFlags struct {
@@ -426,7 +426,7 @@ func discover(client *jenkins.Client) (*discoveryResult, error) {
 }
 
 func printUsage(output io.Writer) {
-	fmt.Fprintln(output, `jops - deterministic Jenkins operations for humans and agents
+	fmt.Fprintln(output, `JOps for Jenkins - an agent-first toolkit for Jenkins engineering and operations
 
 Usage:
   jops version

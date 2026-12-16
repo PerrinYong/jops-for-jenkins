@@ -2,6 +2,8 @@
 
 English | [简体中文](AGENTS.zh-CN.md)
 
+**JOps for Jenkins** is an agent-first toolkit for Jenkins engineering and operations. Use **JOps** as the short name, `jops-for-jenkins` for the repository and Skill, and `jops` for the CLI.
+
 ## 1. Operating Jenkins (Using This Tool)
 
 - Route operational tasks from root [`SKILL.md`](SKILL.md) and [`docs/agent-playbook.md`](docs/agent-playbook.md). Skip full controller inventory when the target job or build number is already known.
@@ -12,7 +14,7 @@ English | [简体中文](AGENTS.zh-CN.md)
 
 ## 2. Integrating External Projects
 
-- Keep project-specific parameters, node inventories, internal URLs, real host paths, credential IDs, artifact formats, and release policies in the project repository or organization records—never inside `jenkins-harness`. Follow [`docs/project-integration.md`](docs/project-integration.md) and [`docs/architecture.md`](docs/architecture.md).
+- Keep project-specific parameters, node inventories, internal URLs, real host paths, credential IDs, artifact formats, and release policies in the project repository or organization records—never inside `jops-for-jenkins`. Follow [`docs/project-integration.md`](docs/project-integration.md) and [`docs/architecture.md`](docs/architecture.md).
 
 ## 3. Developing This Repository
 

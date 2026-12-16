@@ -1,4 +1,4 @@
-# JenkinsHarness 生态与需求调研（2026-09-05）
+# JOps for Jenkins 生态与需求调研（2026-09-05）
 
 [English](2026-09-05-ecosystem-and-demand.md) | 简体中文
 
@@ -6,7 +6,7 @@
 
 ## 结论
 
-JenkinsHarness 当前最值得做的不是继续扩充命令面，而是先把“结果可信”和“失败后可恢复”做成确定性契约。调研支持以下三个、且仅三个近期研发闭环：
+JOps for Jenkins 当前最值得做的不是继续扩充命令面，而是先把“结果可信”和“失败后可恢复”做成确定性契约。调研支持以下三个、且仅三个近期研发闭环：
 
 1. 完成 HTTP 安全与真实性基线：严格处理非 2xx、限制响应体、约束重试与 crumb 行为、稳定机器输出。
 2. 实现可恢复的 `Trigger → Queue → Build → Failure bundle`：持久化关联状态，正确处理 queue item 消失，按字节分页读取超大日志，并输出有界诊断包。
@@ -48,7 +48,7 @@ JenkinsHarness 当前最值得做的不是继续扩充命令面，而是先把�
 
 ## 生态快照
 
-| 对象 | 观察到的当前状态 | 对 JenkinsHarness 的含义 |
+| 对象 | 观察到的当前状态 | 对 JOps for Jenkins 的含义 |
 | --- | --- | --- |
 | Jenkins | [LTS 2.568.3、weekly 2.580](https://www.jenkins.io/download/)，LTS 2.568.3 于 2026-09-02 发布，要求 JDK 21 或 25 | 测试矩阵至少覆盖当前 LTS；协议与插件兼容性不能只依据旧版本经验 |
 | Jenkins Remote API | [官方 Remote API](https://www.jenkins.io/doc/book/using/remote-access-api/) 已覆盖 JSON/XML、触发构建、创建/复制 Job、depth 和 API token auth | 优先复用官方 API；`jops` 的价值应在状态编排、确定性错误和策略层，而不是重复包装 endpoint |
@@ -57,7 +57,7 @@ JenkinsHarness 当前最值得做的不是继续扩充命令面，而是先把�
 | `ysmaoui/jkit` | [v0.6.0](https://github.com/ysmaoui/jkit/releases/tag/v0.6.0)，2026-07-23；tag commit `4b244fa169f08a6486f98b4a58886dfe229ea7e0`；观察时 `main` 为 `c9630d06f9081f11239a1c9e2f484bd2c1594073` | 明确聚焦 terminal/Agent 的 trigger、wait、stage log 和 diagnose；其日志分页实现是可复用的工程参考 |
 | JCasC | 插件 [2121.v86fe99d4b_b_a_b_](https://plugins.jenkins.io/configuration-as-code/)，2026-08-30，要求 Jenkins 2.541.1，插件站显示安装于 14.5% controller；release commit `86fe99d4bbab596883e25f5558507231a2e7c760` | 是配置闭环的首选上游。原生 `items` 和 reload/validate/export 能力意味着应先做适配器与编排，不应自造配置系统 |
 | Jenkins Job Builder | [6.5.0](https://pypi.org/project/jenkins-job-builder/6.5.0/)，2026-05-23；tag commit `69287fa168a23565fb15b7f10a7f0c660ddd82bf`；观察时 `master` 为 `b77652aebc9077275b610a331079ad41cca24df0` | 活跃但定位是 Job 定义编译器。先验证 native JCasC items、Job DSL 和 `config.xml` 的缺口，再决定是否增加 JJB provider |
-| Jenkins MCP Server plugin | [0.203.v12a_6f2a_01d72](https://plugins.jenkins.io/mcp-server/)，2026-09-03，要求 Jenkins 2.541.3；插件站显示安装率 0.012%；release/main commit `12a6f2a01d726bb1a46adb7cc96c6dc72f817d24` | 官方插件已经承担 MCP 协议层。低安装率不能证明“没有需求”，但不足以支持 JenkinsHarness 立即投入 MCP adapter |
+| Jenkins MCP Server plugin | [0.203.v12a_6f2a_01d72](https://plugins.jenkins.io/mcp-server/)，2026-09-03，要求 Jenkins 2.541.3；插件站显示安装率 0.012%；release/main commit `12a6f2a01d726bb1a46adb7cc96c6dc72f817d24` | 官方插件已经承担 MCP 协议层。低安装率不能证明“没有需求”，但不足以支持 JOps for Jenkins 立即投入 MCP adapter |
 | Codex Agent skills | [官方 Skills 文档](https://learn.chatgpt.com/docs/build-skills) 将 skill 定义为指令、资源和可选脚本的可复用包，并采用渐进披露；可复用分发优先考虑 plugin | 当时建议薄 Skill 包；当前按项目定位收敛为仓库根唯一 `SKILL.md`，不再单独打包 |
 
 补充事实：JCasC 当前支持原生 `items`，并提供 `actionOnUndeclaredItems` 策略，见[官方 jobs demo](https://github.com/jenkinsci/configuration-as-code-plugin/blob/master/demos/jobs/README.md)。因此，“JCasC 只管理全局配置、JJB 必须是近期前三优先级”的旧假设已经不稳固。
@@ -158,15 +158,15 @@ JenkinsHarness 当前最值得做的不是继续扩充命令面，而是先把�
 | JJB provider | 推迟 | JCasC 已有 native items，Job DSL/JJB 的真实缺口尚未量化；先通过 plan 试点收集实例数据 |
 | Node Doctor、env explain、事件守护进程 | 推迟 | 有零散问题但证据弱于 watcher/JCasC；先完成核心状态与输出契约 |
 | context/keychain 与普通 `run/log -f` parity | 推迟为支撑项 | 对可用性重要，但 `jk` 和官方 CLI 已有成熟实现，不应作为产品主卖点；需要时可复用 OS keyring 设计 |
-| fork/重写 `jk`、jkit、JCasC 或 JJB | 不做 | 优先上游贡献通用缺陷与文档，JenkinsHarness 只实现跨能力编排、策略和稳定契约 |
+| fork/重写 `jk`、jkit、JCasC 或 JJB | 不做 | 优先上游贡献通用缺陷与文档，JOps for Jenkins 只实现跨能力编排、策略和稳定契约 |
 
 ## 复用、上游贡献、自建的边界
 
 - **复用**：Jenkins 官方 API/CLI 行为、JCasC validation/reload/export/native items、jkit 已验证的日志分页思路、OS 原生 secret store。
 - **优先上游贡献**：endpoint/插件返回不一致、JCasC export round-trip 缺陷、官方 MCP 日志 pagination/cursor、公共文档和可复用测试用例。
-- **JenkinsHarness 自建**：跨请求可恢复状态机、能力与风险 registry、严格错误/截断 schema、确认策略、跨来源 failure bundle、JCasC plan/apply/verify 编排。
+- **JOps for Jenkins 自建**：跨请求可恢复状态机、能力与风险 registry、严格错误/截断 schema、确认策略、跨来源 failure bundle、JCasC plan/apply/verify 编排。
 
-第一性原则是：上游负责 Jenkins 自身语义，JenkinsHarness 负责把不稳定、异步、可产生副作用的调用变成 Agent 可验证的状态转换。只有后者是当前生态没有完整提供、且与本项目目标一致的差异化层。
+第一性原则是：上游负责 Jenkins 自身语义，JOps for Jenkins 负责把不稳定、异步、可产生副作用的调用变成 Agent 可验证的状态转换。只有后者是当前生态没有完整提供、且与本项目目标一致的差异化层。
 
 ## 下一轮需求验证
 

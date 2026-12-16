@@ -13,7 +13,7 @@
 3. 节点上线前，用 SSH/WinRM 或既有主机管理系统安装 Java、工具链和 Agent 服务；
 4. 只有稳定接口无法完成一次明确的引导或恢复任务时，才在人工授权、限时和留痕条件下使用 Script Console/Remoting。
 
-Script Console 是 Controller 和 Agent 的远程代码执行入口，不是通用 API。Harness 不提供任意 Groovy 或任意节点命令执行器。生产配置最终必须回到 Jenkinsfile、JCasC、Job XML 或主机配置源，避免留下只有某次会话知道的隐藏状态。
+Script Console 是 Controller 和 Agent 的远程代码执行入口，不是通用 API。JOps 不提供任意 Groovy 或任意节点命令执行器。生产配置最终必须回到 Jenkinsfile、JCasC、Job XML 或主机配置源，避免留下只有某次会话知道的隐藏状态。
 
 ## 2. 连接、认证和代理
 
@@ -51,7 +51,7 @@ jops discover --url http://jenkins.internal.example:8080 --no-proxy
 - 是否要求安全重启；
 - 重启后 Job 类型和步骤是否真正可用。
 
-下载镜像重定向失败、依赖仍在 pending、安装成功但等待重启，都会造成“HTTP 请求成功、能力仍不可用”。重启会中断构建，必须先确认队列和运行任务，并获得本次授权。不要把生产插件集合照搬成 Harness 测试 fixture 的插件 lock，反之亦然。
+下载镜像重定向失败、依赖仍在 pending、安装成功但等待重启，都会造成“HTTP 请求成功、能力仍不可用”。重启会中断构建，必须先确认队列和运行任务，并获得本次授权。不要把生产插件集合照搬成 JOps 测试 fixture 的插件 lock，反之亦然。
 
 ## 4. 静态构建节点
 

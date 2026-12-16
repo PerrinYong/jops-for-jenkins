@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Jenkins Harness v1 workflow contracts",
+  "title": "JOps for Jenkins v1 workflow contracts",
   "$defs": {
     "pipelineRender": {
       "type": "object",

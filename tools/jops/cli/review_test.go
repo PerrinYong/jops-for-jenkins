@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
+	"github.com/PerrinYong/jops-for-jenkins/tools/jops/jenkins"
 )
 
 func readCLI(t *testing.T, s *httptest.Server, args ...string) (int, string) {

@@ -1,14 +1,14 @@
-# 将项目接入 Jenkins Harness
+# 将项目接入 JOps for Jenkins
 
 [English](project-integration.md) | 简体中文
 
-本文定义 `jenkins-harness` 与具体项目之间的信息边界。目标是让新的 Agent 或维护者在不依赖历史会话的情况下，先获得通用 Jenkins 操作能力，再从目标项目仓库读取该项目自己的构建与发布契约。
+本文定义 `jops-for-jenkins` 与具体项目之间的信息边界。目标是让新的 Agent 或维护者在不依赖历史会话的情况下，先获得通用 Jenkins 操作能力，再从目标项目仓库读取该项目自己的构建与发布契约。
 
 ## 1. 三层事实源
 
 | 层级 | 应保存的内容 | 不应保存的内容 |
 |---|---|---|
-| Jenkins Harness | Remote API、认证、Job/Node 操作、触发与诊断、安全规则、通用多节点实践 | 公司内网地址、真实节点路径、项目包名、项目 Credential ID |
+| JOps for Jenkins | Remote API、认证、Job/Node 操作、触发与诊断、安全规则、通用多节点实践 | 公司内网地址、真实节点路径、项目包名、项目 Credential ID |
 | 组织基础设施资料 | Controller、节点、标签、Remote root、工具版本、节点环境变量、设备状态和核验时间 | 密码、Token、私钥、项目流水线实现细节 |
 | 项目仓库 | Jenkinsfile、构建脚本、参数语义、stage 依赖、产物与发布契约、项目 Credential ID | 凭据值、仅存在于某台机器且未记录来源的隐式状态 |
 
@@ -54,7 +54,7 @@ Windows 入口及直连示例见[认证说明](authentication.zh-CN.md)。
 
 | 发生变化 | 更新位置 |
 |---|---|
-| Harness 命令、认证、安全边界 | 本仓库 `SKILL.md`、对应 `docs/`、工具和测试 |
+| JOps 命令、认证、安全边界 | 本仓库 `SKILL.md`、对应 `docs/`、工具和测试 |
 | Controller、节点、工具安装、节点变量 | 组织基础设施资料，并更新核验日期 |
 | 项目参数、stage、脚本、产物或发布行为 | 项目 Jenkinsfile、脚本、项目 CI 文档和契约测试 |
 | Job 在线 SCM 分支、禁用状态或权限 | Jenkins 配置源；项目文档只记录核验结果和时间 |

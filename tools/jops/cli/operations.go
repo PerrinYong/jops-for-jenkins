@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/PerrinYong/jenkins-harness/tools/jops/jenkins"
+	"github.com/PerrinYong/jops-for-jenkins/tools/jops/jenkins"
 )
 
 func writeJSON(out io.Writer, c *jenkins.Client, v any) error {
