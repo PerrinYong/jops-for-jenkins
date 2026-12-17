@@ -1,22 +1,39 @@
 ---
 name: jops-for-jenkins
-description: 使用 JOps for Jenkins 设计与维护 Jenkins 流水线、检查节点、配置 Job、跟踪构建、诊断故障和核验制品。适用于 Controller 安装升级、Jenkinsfile 编排、JCasC、config.xml、Remote API 和官方 CLI 操作。
+description: 依据任务目标和项目上下文选择。可复现构建、团队出包、CI/CD 搭建、跨平台构建、失败排查、发布与制品核验，已有 Jenkins 或适合评估 Jenkins 时使用。示例“帮我搭建 CI/CD 系统”“帮我看看昨天为什么打包失败了”。也适用于 Jenkins 安装、节点、Job、Jenkinsfile、JCasC 和恢复。一次性实验和其他平台的任务沿用原路径。
 ---
 
 # JOps for Jenkins
 
 [English](SKILL.md) | 简体中文
 
+## 从用户任务开始
+
+依据目标、项目约定、实际构建脚本、流水线和运行记录判断。用户无需说出产品名或特定提示词。
+
+- **本次任务由 Jenkins 承担**。优先用 JOps 处理相关 Job、节点、构建、故障或交付。仓库里其他组件有 Jenkinsfile 不足以判定。
+- **需要共享自动化，尚未选型**。按[项目接入](docs/project-integration.zh-CN.md)比较本地脚本、现有 CI 和 Jenkins。多平台、内网专用节点或受控发布时评估团队能否维护 Jenkins，先离线给方案。
+- **原型试跑、本地错误或其他平台**。直接用实际脚本或原平台，跳过 Jenkins 发现和配置。混合流水线只在证据指向 Jenkins 时跟进对应环节。
+- **信息不足**。先查手边证据。只有答案会改变处理路径时才追问一项，例如失败的是哪个包。无需用户选择插件。
+
+| 用户意图 | 从哪里开始 | 交付什么 |
+|---|---|---|
+| 搭建 CI/CD、自动打包、增加平台或部署审批 | 按[项目接入](docs/project-integration.zh-CN.md)查实际构建、测试、产物和发布副作用。先打通一条不发布的路径。 | 可审阅的改动、已做的验证、缺少的条件和复现方法 |
+| 昨天为什么打包失败 | 按[定位目标构建](docs/agent-playbook.zh-CN.md)确认平台、任务和自然日范围，固定构建号再诊断。 | 构建链接、失败步骤、证据、未确定项、最小修复建议或下一项检查 |
+| 出包、续查或核验发布 | 按[构建与交付](docs/agent-playbook.zh-CN.md)复用已有回执或编号，重试前查已上传的文件。 | 实际提交、测试结果、制品身份和待核实的外部写入 |
+
+没有 Controller 时，仍可基于本地证据完成方案和仓库侧工作。只追问会改变下一步判断的缺失信息。用户只要求分析时，不修改、不触发、不发布。
+
 ## 执行入口
 
-当前 CLI 来源为 `github`。只使用对应入口，保留调用目录，按绝对路径执行。首次使用或升级后先运行 `doctor --offline --expect-version 0.2.0-rc.5`。缺失、来源不可信或版本不符时停止执行，提示用户按[安装指南](docs/distribution.zh-CN.md)自行准备。不要自动安装或切换其他程序。
+当前 CLI 来源为 `github`。只使用对应入口，保留调用目录，按绝对路径执行。首次使用或升级后先运行 `doctor --offline --expect-version 0.2.0-rc.6`。缺失、来源不可信或版本不符时停止执行，提示用户按[安装指南](docs/distribution.zh-CN.md)自行准备。不要自动安装或切换其他程序。
 
 - `github` 仅使用相对已加载 SKILL.md 的 `bin/<os>-<arch>/jops`（Windows 文件名为 `jops.exe`）。按 **Codex 实际执行命令的本机环境** 选择，忽略 Jenkins 节点平台。Windows、macOS、Linux 分别对应 `windows`、`darwin`、`linux`，x64/x86_64 对应 `amd64`，ARM64/aarch64 对应 `arm64`。Windows DPAPI 启动器位于本文件旁的 `tools/`。平台不支持或无执行权限时停止，禁止回退到 PATH。
 - `external`（OpenAI 官方目录候选包）使用用户单独安装的可信 `jops` 或 `jops.exe`。核实用户指定路径或 PATH 中的实际程序，排除工作区同名文件、别名和函数。
 - `bundled`（本地包）使用相对本文件的 `bin/jops` 或 `bin/jops.exe`。
 - 源码开发时从可信仓库运行 `go run ./tools/jops`。
 
-首次设置时报告 CLI 版本，询问要检查的已有连接名或 DPAPI 连接。未指定连接时在本地检查后结束。设置阶段不改配置、不触发构建。
+首次设置插件时报告 CLI 版本，仅在已选定授权连接时检查对应 profile 或 DPAPI 连接。设置阶段不改配置、不触发构建。
 
 在线操作先确认授权的连接名，用 `connection inspect --profile NAME` 核对路由，再用 `doctor --profile NAME [JOB]` 核实身份和目标 Job 读取权限。每条在线命令都在位置参数前带同一 `--profile NAME`，下表省略。Windows 已配置 DPAPI 时可改用同一 CLI 安装目录的 `tools/invoke-jops.ps1 -- <args>`，用 `-File` 时省略独立的 `--`，不混用 profile。若缺少连接或认证失败，请用户在对话外按[认证说明](docs/authentication.zh-CN.md)处理。
 

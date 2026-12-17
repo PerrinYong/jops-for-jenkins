@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "jops-for-jenkins",
-  "version": "0.2.0-rc.5",
-  "description": "Plan and verify Jenkins configuration, run builds and diagnose failures with the local jops CLI.",
+  "version": "0.2.0-rc.6",
+  "description": "Set up project CI/CD, automate builds and packaging, diagnose failures and verify delivery with Jenkins.",
   "author": {"name": "PerrinYong", "url": "https://github.com/PerrinYong"},
   "homepage": "https://github.com/PerrinYong/jops-for-jenkins",
   "repository": "https://github.com/PerrinYong/jops-for-jenkins",
@@ -34,9 +34,9 @@
         "composerIcon": "./assets/icon.svg",
         "logo": "./assets/icon.svg",
         "defaultPrompt": [
-          "Check whether my Jenkins job is ready to build without changing anything.",
-          "Plan a Pipeline configuration change and show me the diff before applying it.",
-          "Diagnose my last failed build and verify the artifacts from its successful rerun."
+          "Set up CI/CD for this repository. Reuse the existing build and tests. Start with a package that stays private.",
+          "Why did packaging fail yesterday? Find the right run and show the evidence. Do not rerun it.",
+          "Can we ship this build? Check its commit, tests, artifact hashes and any missing release evidence."
         ]
       }
     }

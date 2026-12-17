@@ -2,9 +2,24 @@
 
 English | [简体中文](agent-playbook.zh-CN.md)
 
-Pick one row. Default to read-only. Confirm the target and effects before writes. Commands omit the `jops` prefix. Substitute project inputs.
+Identify where this task runs first. For new CI, local trials or mixed providers, see [project integration](project-integration.md). Use the tables for the Jenkins portion. Default to read-only. Confirm the target and effects before writes. Commands omit the `jops` prefix. Substitute project inputs.
 
 Use the CLI selected by the active Skill. Keep `--profile NAME` on every live profile command. For a new connection run `doctor --profile NAME JOB`. For Windows DPAPI use `tools/invoke-jops.ps1 -- <command>`. Pass only non-secret parameters.
+
+## “Why did packaging fail yesterday?”
+
+1. **Identify the target.** Use a supplied link or number directly. Otherwise check project CI notes, pipelines and receipts for provider, job, branch and package. For local packaging, use the local log. Ask only for a discriminating clue, such as Windows client versus Android package.
+2. **Use a calendar day.** Prefer the project time zone, stating a local fallback. Compute yesterday's and today's midnight separately. Select starts in that half-open interval and check runs ending across midnight. For the time of failure, verify the end or stage timestamp. The last 24 hours and latest failure can both select the wrong run.
+3. **List candidates before fetching detail.** `run find` returns summaries. For individual rows, read a small metadata page as below. Timestamps and durations are in milliseconds. Narrow by time, branch and package. If needed, fetch the next page with an overlapping number, e.g. `{24,49}`. Report gaps caused by permissions, retention, missing times or shifting pages. Empty results cannot rule out a run.
+
+   ```sh
+   jops api --profile NAME 'job/team/job/app/api/json?tree=allBuilds[number,timestamp,duration,building,result]{0,25}'
+   ```
+
+4. **Diagnose.** The list only provides timing and status. For shortlisted runs use `run inspect team/app 42` for available SCM and artifact clues, checking project manifests as needed. Distinguish failures by number, time and target. Pin the number and use `run diagnose --max-bytes 8192 team/app 42`. Identify the earliest supported failure. Separate failed tests, process exits and lost workers from skipped downstream steps. Compare actual revisions, dependencies, tools and inputs with a passing run on the same branch and platform with similar parameters. Retrieve focused excerpts if truncated.
+5. **Respond.** Give the run link, failing step, sanitized evidence, confidence, smallest repair and verification method. Separate the confirmed failure from hypotheses. Stop at diagnosis when asked why. If repair is authorized, reconcile partial uploads, signing and publication before separately confirming a rerun.
+
+Example reply (illustrative): “Yesterday's Windows build #42 failed to archive `dist/app.zip`. The packaging log names `out/app.zip`, while the previous passing build wrote to `dist/`. Check whether the move was intentional and align the script and archive rule. Package contents remain unverified. No rerun.”
 
 ## Find a build
 
