@@ -9,9 +9,10 @@ English | [简体中文](SKILL.zh-CN.md)
 
 ## Execution
 
-CLI source for this installation is `external`. Use only the matching entry below, preserving the caller's working directory. Invoke by absolute path. On first use or upgrade run `doctor --offline --expect-version 0.2.0-rc.4`. If missing, untrusted or mismatched, stop execution and point the user to [installation](docs/distribution.md). Never auto-install or substitute a program.
+CLI source for this installation is `github`. Use only the matching entry below, preserving the caller's working directory. Invoke by absolute path. On first use or upgrade run `doctor --offline --expect-version 0.2.0-rc.5`. If missing, untrusted or mismatched, stop execution and point the user to [installation](docs/distribution.md). Never auto-install or substitute a program.
 
-- `external` (GitHub marketplace or desktop directory) uses the user's separately installed trusted `jops` or `jops.exe`. Verify the user-designated path or resolved PATH application. Reject workspace lookalikes, aliases and functions.
+- `github` uses only this Skill's `bin/<os>-<arch>/jops` (Windows: `jops.exe`). Resolve from the loaded SKILL.md. Use the **local execution host**, never the Jenkins node. Map Windows, macOS and Linux to `windows`, `darwin` and `linux`. Map x64/x86_64 to `amd64` and ARM64/aarch64 to `arm64`. For Windows DPAPI the launcher is next to this file under `tools/`. On unsupported platforms or missing execute permission, stop. Never fall back to PATH.
+- `external` (OpenAI directory candidate) uses the user's separately installed trusted `jops` or `jops.exe`. Verify the user-designated path or resolved PATH application. Reject workspace lookalikes, aliases and functions.
 - `bundled` (local packages) uses `bin/jops` or `bin/jops.exe` relative to this file.
 - In a trusted source checkout use `go run ./tools/jops` from the repository.
 

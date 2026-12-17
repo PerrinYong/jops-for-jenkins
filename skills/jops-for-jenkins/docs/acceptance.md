@@ -2,6 +2,10 @@
 
 English | [简体中文](acceptance.zh-CN.md)
 
+## 2026-12-17 · GitHub plugin with bundled tools
+
+On Windows x64, Codex installed the staged `0.2.0-rc.5` plugin in an isolated home. All six binaries matched their platform ZIPs. With PATH empty, the installed Windows binary checked the connection, triggered and followed a build on loopback Jenkins 2.568.3, and verified its artifact. The packaged DPAPI launcher also authenticated. The 62-plugin suite passed and 430 records passed schema validation. This run executed only the Windows x64 binary.
+
 ## 2026-12-17 · Pre-release regression
 
 On Windows x64, `0.2.0-rc.3` passed the isolated 62-plugin suite and 414 records passed schema validation. The [GitHub run](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/49900431459) passed three native packaging checks and the core-only suite. The plugin suite failed on the expected FAILURE assertion. The original diagnostic omitted the actual result. Local records show an intermediate UNSTABLE followed by FAILURE. The exact remote cause remains unconfirmed. The regression test covers a transitional result and a genuine zero-duration UNSTABLE.

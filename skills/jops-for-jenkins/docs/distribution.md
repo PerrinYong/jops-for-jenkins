@@ -14,9 +14,9 @@ codex plugin add jops-for-jenkins@jops
 codex plugin list --marketplace jops --json
 ```
 
-Check that the plugin is enabled. Start a new session and ask JOps which CLI version its installed Skill requires. Older Codex versions may show `local` as the cache version. Use the version after `--expect-version` in the loaded Skill.
+Open a new session and ask JOps to run its bundled offline check and report the platform and version. The plugin includes Windows, macOS and Linux binaries for x64 and ARM64. No separate CLI, PATH changes or compiler are required. Older Codex versions may display `local` as the cache version.
 
-Download the **CLI** ZIP and `SHA256SUMS` for that version from [GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases). Verify and extract as described below, add its `bin` to PATH and run `jops doctor --offline --expect-version VERSION` with the required version. Continue with [first connection](#first-connection).
+For [first connection](#first-connection), `jops` in examples means the absolute path under the **loaded** Skill, `bin/<os>-<arch>/jops` or `bin/windows-<arch>/jops.exe`. Use `darwin` for macOS, `linux` for Linux, and `amd64` or `arm64` for the CPU. Ask JOps for the path if you need to run it yourself. Existing profiles and Windows DPAPI settings remain usable.
 
 To update the installed copy, refresh the catalog and run `add` again.
 
@@ -25,7 +25,7 @@ codex plugin marketplace upgrade jops
 codex plugin add jops-for-jenkins@jops
 ```
 
-Restart the session and repeat the version check. Codex leaves the CLI and Jenkins profiles untouched. To uninstall, run `codex plugin remove jops-for-jenkins@jops`, then `codex plugin marketplace remove jops`.
+Restart the session and repeat the offline check. The Skill and all six binaries update together, including when upgrading from the external-CLI edition. Jenkins profiles and any standalone CLI stay untouched. To uninstall, run `codex plugin remove jops-for-jenkins@jops`, then `codex plugin marketplace remove jops`.
 
 ## ZIP selection
 
@@ -67,13 +67,17 @@ python tests/distribution.py dist/VERSION --all --directory dist/directory/VERSI
 
 Add `--codex` to test the extracted plugin through a temporary local catalog and private Codex home. On Windows add `-DirectoryDir dist/directory/VERSION` to the loopback test below. Keep the candidate and checksum separate from platform archives. This flow never submits the ZIP.
 
-**GitHub maintenance** — The `codex-plugin` branch contains only the extracted, audited directory ZIP. Use a clean staging directory with exactly the new ZIP contents. Commit on top of the previous plugin commit and push that branch first. Set `plugins[0].source.sha` in `.agents/plugins/marketplace.json` on `main` to the full commit ID once the matching CLI is available. Keep the root Skill as the only source. After pushing `main`, repeat the directory test with `--codex --github` to check the public install and refresh against the ZIP.
-
 **Before OpenAI submission**
 
 1. Verify publisher identity, submission access, public policy and support URLs and the matching CLI download. Check the [desktop requirements](https://developers.openai.com/plugins/deploy/desktop-only) and [submission checks](https://developers.openai.com/plugins/deploy/submission-errors).
 2. On a clean desktop test missing and mismatched CLI, missing profile, and an authorized test job. Ask for preflight, inspect a change plan, decline a write and check for no change. Confirm a test build, follow its ticket and verify the artifact hash. Also test the failure path. Use disposable data.
 3. Disclose the external CLI dependency, data flow, independent engineering workflows and write effects. Review [guidelines §§3.5 and 4.2](https://developers.openai.com/plugins/plugin-guidelines) on unofficial connectors and credentials. The CircleCI example establishes a design precedent only. Acceptance of this integration and portal scans remain unverified.
+
+## GitHub plugin builds
+
+Run `python tools/package.py --github` with the pinned CI Go toolchain. The new `dist/github/VERSION` tree contains only plugin files. Verify the six binaries against the platform builds with `python tests/distribution.py dist/VERSION --all --github-tree dist/github/VERSION`. For an installation test add `--codex`.
+
+Commit exactly this tree on top of `codex-plugin`. Record Unix `bin/*/jops` as Git mode `100755` even on Windows. Push that branch, then pin the full commit in `plugins[0].source.sha` in `.agents/plugins/marketplace.json` on `main`. After push, use `--codex --github` instead of `--github-tree ...` to test public installation and refresh. No CLI release is required.
 
 ## First connection
 

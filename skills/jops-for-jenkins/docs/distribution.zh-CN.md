@@ -14,9 +14,9 @@ codex plugin add jops-for-jenkins@jops
 codex plugin list --marketplace jops --json
 ```
 
-确认插件已启用，打开新会话，让 JOps 读取已安装 Skill 要求的 CLI 版本。旧版 Codex 的缓存版本可能显示为 `local`，以实际加载的 Skill 中 `--expect-version` 后的版本号为准。
+打开新会话，让 JOps 用内置程序离线自检并报告平台和版本。插件内置 Windows、macOS、Linux 的 x64 和 ARM64 程序，无需单独安装 CLI、配置 PATH 或编译。旧版 Codex 的缓存版本可能显示为 `local`。
 
-从 [GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases) 下载该版本的 **CLI** ZIP 和 `SHA256SUMS`，按下文校验并解压，将 `bin` 加入 PATH。把 VERSION 换成所需版本，执行 `jops doctor --offline --expect-version VERSION`，通过后再[配置首次连接](#首次连接)。
+[配置首次连接](#首次连接)时，示例中的 `jops` 指**已加载的 Skill** 目录下 `bin/<os>-<arch>/jops` 或 `bin/windows-<arch>/jops.exe` 的绝对路径。macOS 对应 `darwin`，Linux 对应 `linux`，CPU 对应 `amd64` 或 `arm64`。手动执行时可让 JOps 告知路径。已有连接和 Windows DPAPI 设置可直接复用。
 
 更新已安装的插件时，刷新市场清单后再次执行 `add`。
 
@@ -25,7 +25,7 @@ codex plugin marketplace upgrade jops
 codex plugin add jops-for-jenkins@jops
 ```
 
-新开会话并再次核对版本。Codex 不会更新 CLI 或改动 Jenkins 连接配置。卸载时依次执行 `codex plugin remove jops-for-jenkins@jops`、`codex plugin marketplace remove jops`。
+新开会话并再次离线自检。从旧版升级也会同步安装 Skill 和六个平台的程序。已有 Jenkins 连接和独立 CLI 保持不变。卸载时依次执行 `codex plugin remove jops-for-jenkins@jops`、`codex plugin marketplace remove jops`。
 
 ## 选择 ZIP
 
@@ -67,13 +67,17 @@ python tests/distribution.py dist/VERSION --all --directory dist/directory/VERSI
 
 追加 `--codex` 可在私有临时 Codex 主目录中使用临时插件目录发现并安装解压的候选包。Windows 上给下方隔离测试追加 `-DirectoryDir dist/directory/VERSION`。候选 ZIP 与摘要独立存放，以上流程不会提交审核。
 
-**维护 GitHub 市场**　`codex-plugin` 分支只存放验收通过的桌面 ZIP 解压内容。使用干净的暂存目录，确保文件与新 ZIP 完全一致。基于上一次插件提交创建新提交，先推送该分支。确认配套 CLI 可以下载后，将 `main` 上 `.agents/plugins/marketplace.json` 的 `plugins[0].source.sha` 更新为完整提交哈希。始终只维护根目录 Skill。推送 `main` 后给上述目录测试加上 `--codex --github`，对照 ZIP 验证公开安装和更新。
-
 **提交 OpenAI 前检查**
 
 1. 核实发布者身份、提交权限、公开政策和支持链接、同版 CLI 下载地址。复核[桌面准入](https://developers.openai.com/plugins/deploy/desktop-only)与[提交检查](https://developers.openai.com/plugins/deploy/submission-errors)。
 2. 在干净桌面测试缺少 CLI、版本不匹配和连接不存在。使用一次性测试任务执行预检、检查计划、拒绝写入并确认无变更。再批准测试构建、跟踪回执、核验制品摘要，并检查失败诊断。
 3. 如实说明 CLI 依赖、数据流、独立工程能力和写入影响。核对[审核规范 3.5 与 4.2](https://developers.openai.com/plugins/plugin-guidelines)对非官方连接器与凭据的限制。CircleCI 仅为技术先例，本项目能否获批及后台扫描结果仍待确认。
+
+## 构建 GitHub 插件
+
+使用 CI 固定的 Go 版本执行 `python tools/package.py --github`。新目录 `dist/github/VERSION` 只包含插件文件。执行 `python tests/distribution.py dist/VERSION --all --github-tree dist/github/VERSION`，逐一对照六个平台的分发包。加 `--codex` 可测试实际安装。
+
+基于 `codex-plugin` 前一次提交创建新提交，文件树与生成目录保持一致。在 Windows 上也要将 Unix 的 `bin/*/jops` 记录为 Git 模式 `100755`。先推送该分支，再将 `main` 的 `.agents/plugins/marketplace.json` 中的 `plugins[0].source.sha` 固定到完整提交哈希。推送后用 `--codex --github` 替换 `--github-tree ...`，验证公开安装和刷新。无需另发 CLI 版本。
 
 ## 首次连接
 

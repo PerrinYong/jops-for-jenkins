@@ -9,9 +9,10 @@ description: 使用 JOps for Jenkins 设计与维护 Jenkins 流水线、检查�
 
 ## 执行入口
 
-当前 CLI 来源为 `external`。只使用对应入口，保留调用目录，按绝对路径执行。首次使用或升级后先运行 `doctor --offline --expect-version 0.2.0-rc.4`。缺失、来源不可信或版本不符时停止执行，提示用户按[安装指南](docs/distribution.zh-CN.md)自行准备。不要自动安装或切换其他程序。
+当前 CLI 来源为 `github`。只使用对应入口，保留调用目录，按绝对路径执行。首次使用或升级后先运行 `doctor --offline --expect-version 0.2.0-rc.5`。缺失、来源不可信或版本不符时停止执行，提示用户按[安装指南](docs/distribution.zh-CN.md)自行准备。不要自动安装或切换其他程序。
 
-- `external`（GitHub 插件市场或桌面市场）使用用户单独安装的可信 `jops` 或 `jops.exe`。核实用户指定路径或 PATH 中的实际程序，排除工作区同名文件、别名和函数。
+- `github` 仅使用相对已加载 SKILL.md 的 `bin/<os>-<arch>/jops`（Windows 文件名为 `jops.exe`）。按 **Codex 实际执行命令的本机环境** 选择，忽略 Jenkins 节点平台。Windows、macOS、Linux 分别对应 `windows`、`darwin`、`linux`，x64/x86_64 对应 `amd64`，ARM64/aarch64 对应 `arm64`。Windows DPAPI 启动器位于本文件旁的 `tools/`。平台不支持或无执行权限时停止，禁止回退到 PATH。
+- `external`（OpenAI 官方目录候选包）使用用户单独安装的可信 `jops` 或 `jops.exe`。核实用户指定路径或 PATH 中的实际程序，排除工作区同名文件、别名和函数。
 - `bundled`（本地包）使用相对本文件的 `bin/jops` 或 `bin/jops.exe`。
 - 源码开发时从可信仓库运行 `go run ./tools/jops`。
 

@@ -30,7 +30,7 @@ tools/invoke-jops.ps1 -- connection test
 
 - Source order is explicit `-TokenCredentialPath` or `-CredentialPath`, then `JENKINS_TOKEN_CREDENTIAL_PATH` or `JENKINS_CREDENTIAL_PATH`, then the connection file. At the same level prefer the token. Two explicit paths conflict. Source mode without a config override retains the legacy default `.local/jenkins-admin.credential.xml`. A configured but missing or rejected token never causes a password retry.
 - The launcher passes the secret temporarily through `JENKINS_TOKEN` or legacy `JENKINS_AUTH_SECRET` and restores the environment after each invocation. No session or crumb persists. Omit the standalone `--` with `pwsh -File` or `powershell -File`. Relative outputs resolve from the caller’s directory.
-- Bundles run `bin/jops.exe` directly. Source checkouts cache binaries in `%LOCALAPPDATA%\JOps\cache\build` by source, module files, Go toolchain and build options. It serializes builds and rechecks SHA-256 before reuse. This detects corruption only. Keep the directory trusted. Use `-Verbose` to see hit/miss. No credential is needed for offline `job diff`.
+- The DPAPI launcher selects `bin/windows-<arch>/jops.exe` in the GitHub plugin and `bin/jops.exe` in local ZIPs. Source checkouts cache binaries in `%LOCALAPPDATA%\JOps\cache\build` by source, module files, Go toolchain and build options. It serializes builds and rechecks SHA-256 before reuse. This detects corruption only. Keep the directory trusted. Use `-Verbose` to see hit/miss. No credential is needed for offline `job diff`.
 
 ## Direct CLI
 

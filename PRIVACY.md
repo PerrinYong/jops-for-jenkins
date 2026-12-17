@@ -2,7 +2,7 @@
 
 English | [简体中文](PRIVACY.zh-CN.md)
 
-[PerrinYong](https://github.com/PerrinYong) maintains JOps. The programs have no developer-operated backend, analytics or automatic crash reporting. The desktop plugin calls a separately installed JOps CLI. Local bundles include that same client. Authentication stays with the CLI or the user's configured launcher.
+[PerrinYong](https://github.com/PerrinYong) maintains JOps. The programs have no developer-operated backend, analytics or automatic crash reporting. The GitHub plugin and local bundles include the JOps CLI. The OpenAI directory candidate uses a separately installed CLI. Authentication stays with the CLI or the user's configured launcher.
 
 | Feature | Data and purpose | Recipients and retention |
 |---|---|---|
