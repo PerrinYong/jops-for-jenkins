@@ -12,8 +12,7 @@
 
 **JOps** 帮助 AI 编程助手和工程师设计与维护流水线、跟踪构建、定位故障并核验制品。编程助手结合目标仓库的约定编写 Jenkinsfile 和构建脚本。JOps 提供可复用的工程方法与执行工具，让助手用简短的结果判断下一步，需要时再查看完整配置和日志。
 
-- **Codex Plugin** 通过随包的本地插件目录统一安装技能和 CLI。[安装、升级与校验](docs/distribution.zh-CN.md)。
-- **官方市场候选包** 可[本地生成与校验](docs/distribution.zh-CN.md#官方市场候选包)。尚未发布的桌面插件通过用户单独安装的同版 `jops` 和已授权连接执行完整 Jenkins 运维流程。
+- **Codex Plugin** 可[从 GitHub 安装](#通过-codex-安装)，单独配备 `jops` CLI，也可使用[自带 CLI 的本地插件 ZIP](docs/distribution.zh-CN.md#本地安装-codex-插件)。
 - **Agent Skill** 通过 [SKILL.md](SKILL.zh-CN.md) 和 [操作速查](docs/agent-playbook.zh-CN.md) 帮助 Claude Code、Codex 和 OpenCode 等助手按任务选择最短操作路径。
 - **`jops` CLI** 仅依赖 Go 标准库。工程师和自动化脚本都可以独立调用它，追踪排队回执、核对配置差异、下载并校验制品。
 - **[工程指南](docs/project-integration.zh-CN.md)与[示例](examples/)** 覆盖节点环境、认证、流水线编排和故障恢复。复杂维护仍可使用 Jenkins Remote API、`config.xml`、JCasC 和官方 CLI。
@@ -21,6 +20,24 @@
 常用操作无需浏览器自动化、MCP 服务或新增 Jenkins 插件。插件专属功能依赖实例已有的插件和权限。命令默认只读。修改配置或触发构建前，先确认目标和影响，再显式传入 `--apply`。
 
 ---
+
+## 通过 Codex 安装
+
+先注册 GitHub 插件市场，再安装插件。
+
+```sh
+codex plugin marketplace add PerrinYong/jops-for-jenkins
+codex plugin add jops-for-jenkins@jops
+```
+
+操作 Jenkins 前，从 [GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases) 下载并[核验、安装同版本 CLI](docs/distribution.zh-CN.md#github-插件市场)。打开新 Codex 会话，让 JOps 检查本机版本。
+
+更新时先刷新市场，再重新安装插件。所需 CLI 版本发生变化时，单独更新 CLI。
+
+```sh
+codex plugin marketplace upgrade jops
+codex plugin add jops-for-jenkins@jops
+```
 
 ## 常见使用场景与命令示例
 
@@ -151,7 +168,7 @@ jops jcasc check --file examples/controller-node.yaml
 
 ## 快速开始
 
-脚本用户选 **CLI**，已有技能目录选 **Skill**，希望由 Codex 管理安装选 **Plugin**。[按操作系统和 CPU 选择一个包](docs/distribution.zh-CN.md)。三种包内置相同的可执行文件，先执行 `jops doctor --offline`。只有从源码编译需要 Go。
+[选择 ZIP](docs/distribution.zh-CN.md) 时，脚本或 GitHub 插件用户选 **CLI**，已有技能目录选 **Skill**，需要内置 CLI 的本地 Codex 插件选 **Plugin**。三种包内置相同的可执行文件，先执行 `jops doctor --offline`。只有从源码编译需要 Go。
 
 ### 1. 可选的源码接入
 

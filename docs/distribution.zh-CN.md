@@ -2,7 +2,34 @@
 
 [English](distribution.md) | 简体中文
 
-按**运行 Agent 或 CLI 的机器**选择一个 ZIP。安装包无需 Go、Python、常驻服务或额外的 Jenkins 插件。Codex 插件在本机执行，在线操作需要已有 Jenkins 账号和可用的网络路径。
+Codex 在本机运行 JOps。在线操作需要已有 Jenkins 账号和可用的网络路径。同一会话只启用一份 Skill。
+
+## GitHub 插件市场
+
+准备 Git 和支持 `plugin` 的 Codex CLI。先注册项目自有市场，再安装插件。此方式独立于 OpenAI 官方市场。从内置 CLI 的本地 ZIP 迁移时，先移除 `jops-for-jenkins@jops-local`。
+
+```sh
+codex plugin marketplace add PerrinYong/jops-for-jenkins
+codex plugin add jops-for-jenkins@jops
+codex plugin list --marketplace jops --json
+```
+
+确认插件已启用，打开新会话，让 JOps 读取已安装 Skill 要求的 CLI 版本。旧版 Codex 的缓存版本可能显示为 `local`，以实际加载的 Skill 中 `--expect-version` 后的版本号为准。
+
+从 [GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases) 下载该版本的 **CLI** ZIP 和 `SHA256SUMS`，按下文校验并解压，将 `bin` 加入 PATH。把 VERSION 换成所需版本，执行 `jops doctor --offline --expect-version VERSION`，通过后再[配置首次连接](#首次连接)。
+
+更新已安装的插件时，刷新市场清单后再次执行 `add`。
+
+```sh
+codex plugin marketplace upgrade jops
+codex plugin add jops-for-jenkins@jops
+```
+
+新开会话并再次核对版本。Codex 不会更新 CLI 或改动 Jenkins 连接配置。卸载时依次执行 `codex plugin remove jops-for-jenkins@jops`、`codex plugin marketplace remove jops`。
+
+## 选择 ZIP
+
+按**运行 Agent 或 CLI 的机器**选择一个 ZIP。安装包无需 Go、Python、常驻服务或额外的 Jenkins 插件。
 
 | 形态 | 安装 | 入口 |
 |---|---|---|
@@ -40,7 +67,9 @@ python tests/distribution.py dist/VERSION --all --directory dist/directory/VERSI
 
 追加 `--codex` 可在私有临时 Codex 主目录中使用临时插件目录发现并安装解压的候选包。Windows 上给下方隔离测试追加 `-DirectoryDir dist/directory/VERSION`。候选 ZIP 与摘要独立存放，以上流程不会提交审核。
 
-**提交前检查**
+**维护 GitHub 市场**　`codex-plugin` 分支只存放验收通过的桌面 ZIP 解压内容。使用干净的暂存目录，确保文件与新 ZIP 完全一致。基于上一次插件提交创建新提交，先推送该分支。确认配套 CLI 可以下载后，将 `main` 上 `.agents/plugins/marketplace.json` 的 `plugins[0].source.sha` 更新为完整提交哈希。始终只维护根目录 Skill。推送 `main` 后给上述目录测试加上 `--codex --github`，对照 ZIP 验证公开安装和更新。
+
+**提交 OpenAI 前检查**
 
 1. 核实发布者身份、提交权限、公开政策和支持链接、同版 CLI 下载地址。复核[桌面准入](https://developers.openai.com/plugins/deploy/desktop-only)与[提交检查](https://developers.openai.com/plugins/deploy/submission-errors)。
 2. 在干净桌面测试缺少 CLI、版本不匹配和连接不存在。使用一次性测试任务执行预检、检查计划、拒绝写入并确认无变更。再批准测试构建、跟踪回执、核验制品摘要，并检查失败诊断。

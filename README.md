@@ -12,8 +12,7 @@ English | [简体中文](README.zh-CN.md)
 
 **JOps** helps AI coding agents and engineers design and maintain pipelines, track builds, diagnose failures, and verify artifacts. The agent uses the target repository’s conventions to write the Jenkinsfile and build scripts. JOps provides reusable procedures and tools that return concise evidence for the next decision, with full configuration and logs available on demand.
 
-- **Codex Plugin** — Install from the bundled local marketplace to manage the skill and its CLI together. [Install, upgrade and verify](docs/distribution.md).
-- **Public directory candidate** — [Build and test locally](docs/distribution.md#public-directory-candidate). This unpublished desktop plugin uses a separately installed, matching `jops` CLI and an approved connection for the full Jenkins workflow.
+- **Codex Plugin** — [Install from GitHub](#install-with-codex) with a separate `jops` CLI, or use the [local plugin ZIP](docs/distribution.md#local-codex-installation) with the CLI included.
 - **Agent Skill** — [SKILL.md](SKILL.md) and the [agent playbook](docs/agent-playbook.md) guide Claude Code, Codex, OpenCode, and other agents to the shortest workflow for each task.
 - **`jops` CLI** — Engineers and scripts can use this standalone Go command to track queue receipts, compare configurations, and download and verify artifacts. It uses only the Go standard library.
 - **[Engineering guides](docs/project-integration.md) and [examples](examples/)** cover node environments, authentication, pipeline orchestration, and recovery. Advanced workflows retain access to the Jenkins Remote API, `config.xml`, JCasC, and the official CLI.
@@ -21,6 +20,24 @@ English | [简体中文](README.zh-CN.md)
 Common operations require no browser automation, MCP server, or additional Jenkins plugins. Plugin-specific features depend on the installed plugins and permissions. Commands default to read-only. Review the target and side effects before passing `--apply` to change configuration or trigger a build.
 
 ---
+
+## Install with Codex
+
+Register the GitHub marketplace, then install the plugin.
+
+```sh
+codex plugin marketplace add PerrinYong/jops-for-jenkins
+codex plugin add jops-for-jenkins@jops
+```
+
+For Jenkins operations, [verify and install the matching CLI](docs/distribution.md#github-marketplace) from [GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases). Start a new Codex session and ask JOps to check its version.
+
+To update, refresh the catalog and reinstall the plugin. Update the CLI separately if the required version changes.
+
+```sh
+codex plugin marketplace upgrade jops
+codex plugin add jops-for-jenkins@jops
+```
 
 ## Common Workflows & Use Cases
 
@@ -151,7 +168,7 @@ Connecting an AI agent or shell script directly to a production Jenkins controll
 
 ## Quick start
 
-Choose **CLI** for scripts, **Skill** for a skills directory, or **Plugin** for managed Codex installation. [Pick one archive for your OS and CPU](docs/distribution.md). All three ship the same executable. Run `jops doctor --offline` first. Only source builds need Go.
+For [ZIP installs](docs/distribution.md), choose **CLI** for scripts or the GitHub plugin, **Skill** for a skills directory, or **Plugin** for a bundled local Codex installation. All three archives ship the same executable. Run `jops doctor --offline` first. Only source builds need Go.
 
 ### 1. Optional source setup
 

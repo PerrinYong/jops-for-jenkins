@@ -11,7 +11,7 @@ English | [简体中文](SKILL.zh-CN.md)
 
 CLI source for this installation is `source`. Use only the matching entry below, preserving the caller's working directory. Invoke by absolute path. On first use or upgrade run `doctor --offline`. If missing, untrusted or mismatched, stop execution and point the user to [installation](docs/distribution.md). Never auto-install or substitute a program.
 
-- `external` (desktop directory) uses the user's separately installed trusted `jops` or `jops.exe`. Verify the user-designated path or resolved PATH application. Reject workspace lookalikes, aliases and functions.
+- `external` (GitHub marketplace or desktop directory) uses the user's separately installed trusted `jops` or `jops.exe`. Verify the user-designated path or resolved PATH application. Reject workspace lookalikes, aliases and functions.
 - `bundled` (local packages) uses `bin/jops` or `bin/jops.exe` relative to this file.
 - In a trusted source checkout use `go run ./tools/jops` from the repository.
 

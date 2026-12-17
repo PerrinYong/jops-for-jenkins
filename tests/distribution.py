@@ -21,7 +21,7 @@ EXE = "jops.exe" if os.name == "nt" else "jops"
 ARCH = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
 HOST = f"{platform.system().lower()}-{ARCH}"
 MARKET = "jops-local"
-PLUGIN = NAME + "@" + MARKET
+GITHUB = "PerrinYong/" + NAME
 JOB = "jops-isolated-fixture"
 
 
@@ -81,6 +81,12 @@ def check_listing(files):
 
 
 def audit_directory(folder):
+    catalog = json.loads((ROOT / ".agents/plugins/marketplace.json").read_bytes())
+    item, = catalog["plugins"]
+    source = item["source"]
+    check(catalog["name"] == "jops" and item["name"] == NAME and
+          source["source"] == "url" and source["url"] == f"https://github.com/{GITHUB}.git" and
+          re.fullmatch("[0-9a-f]{40}", source["sha"]), "Expected a pinned GitHub plugin")
     path = folder / f"{NAME}-{VERSION}-directory.zip"
     check(path.stat().st_size <= 100_000_000, "ZIP exceeds 100 MB")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -230,23 +236,43 @@ def discover(env, cwd, expected):
 
 def install_plugin(env, cwd, market, version):
     run(env, cwd, "codex", "plugin", "marketplace", "add", str(market))
-    run(env, cwd, "codex", "plugin", "add", PLUGIN)
-    state = json.loads(run(env, cwd, "codex", "plugin", "list", "--marketplace", MARKET, "--json"))
-    installed = [x for x in state["installed"] if x["pluginId"] == PLUGIN and x["enabled"]]
+    return add_plugin(env, cwd, version, MARKET)
+
+
+def add_plugin(env, cwd, version, name):
+    plugin_id = NAME + "@" + name
+    run(env, cwd, "codex", "plugin", "add", plugin_id)
+    state = json.loads(run(env, cwd, "codex", "plugin", "list", "--marketplace", name, "--json"))
+    installed = [x for x in state["installed"] if x["pluginId"] == plugin_id and x["enabled"]]
     check(len(installed) == 1, "Expected one enabled plugin")
     # Codex 0.146 uses 'local' as the cache version even with a versioned portable manifest.
     cache = installed[0]["version"]
     check(cache in (version, "local"), "Unexpected plugin cache version")
-    plugin = Path(env["CODEX_HOME"]) / "plugins/cache" / MARKET / NAME / cache
+    plugin = Path(env["CODEX_HOME"]) / "plugins/cache" / name / NAME / cache
     manifest = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
     check(manifest["version"] == version and manifest["name"] == NAME, "Wrong installed plugin")
     discover(env, cwd, plugin / "skills" / NAME / "SKILL.md")
     return plugin
 
 
-def remove_plugin(env, cwd):
-    run(env, cwd, "codex", "plugin", "remove", PLUGIN)
-    run(env, cwd, "codex", "plugin", "marketplace", "remove", MARKET)
+def remove_plugin(env, cwd, name=MARKET):
+    run(env, cwd, "codex", "plugin", "remove", NAME + "@" + name)
+    run(env, cwd, "codex", "plugin", "marketplace", "remove", name)
+
+
+def verify_github(env, cwd):
+    run(env, cwd, "codex", "plugin", "marketplace", "add", GITHUB)
+    for refresh in (False, True):
+        if refresh:
+            run(env, cwd, "codex", "plugin", "marketplace", "upgrade", "jops")
+        plugin = add_plugin(env, cwd, VERSION, "jops")
+        actual = {p.relative_to(plugin).as_posix(): p.read_bytes().replace(b"\r\n", b"\n")
+                  for p in plugin.rglob("*") if p.is_file() and ".git" not in p.parts}
+        # Codex 0.146 synthesizes a legacy manifest from the catalog.
+        actual.pop(".codex-plugin/plugin.json", None)
+        check(actual == directory_files(), "GitHub installation differs from desktop ZIP")
+    remove_plugin(env, cwd, "jops")
+    print("GitHub installation and refresh verified", flush=True)
 
 
 def install(folder, root, version, env, codex):
@@ -308,6 +334,8 @@ def smoke(folder, root, args):
             installed = install_plugin(env, cwd, market, VERSION)
             check(not (installed / "skills" / NAME / "bin").exists(), "Unexpected bundled CLI")
             remove_plugin(env, cwd)
+            if args.github:
+                verify_github(env, cwd)
 
     versions = [VERSION]
     if args.upgrade:
@@ -367,9 +395,12 @@ if __name__ == "__main__":
     parser.add_argument("--directory", type=Path, help="also verify the desktop ZIP with the separately installed CLI")
     parser.add_argument("--all", action="store_true", help="require all 18 bundles")
     parser.add_argument("--codex", action="store_true")
+    parser.add_argument("--github", action="store_true", help="install and refresh from public GitHub")
     parser.add_argument("--upgrade", action="store_true")
     parser.add_argument("--fixture", action="store_true", help="only from the disposable Jenkins runner")
     args = parser.parse_args()
+    if args.github and not (args.codex and args.directory):
+        parser.error("--github requires --codex and --directory")
     audit(args.folder, VERSION, TARGETS if args.all else [HOST])
     with tempfile.TemporaryDirectory(prefix="jops install ") as tmp:
         smoke(args.folder, Path(tmp), args)

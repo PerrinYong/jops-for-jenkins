@@ -2,7 +2,34 @@
 
 English | [简体中文](distribution.zh-CN.md)
 
-Choose one ZIP for the **machine running your agent or CLI**. Each bundle works without Go, Python, daemons or additional Jenkins plugins. Codex runs the plugin locally. Online operations need an existing account and a route to Jenkins.
+Codex runs JOps locally. Online operations need an existing account and a route to Jenkins. Enable one copy of the Skill per session.
+
+## GitHub marketplace
+
+With Git and a Codex CLI supporting `plugin`, register the project's marketplace and install its plugin. This works independently of the OpenAI directory. If switching from the bundled ZIP, remove `jops-for-jenkins@jops-local` first.
+
+```sh
+codex plugin marketplace add PerrinYong/jops-for-jenkins
+codex plugin add jops-for-jenkins@jops
+codex plugin list --marketplace jops --json
+```
+
+Check that the plugin is enabled. Start a new session and ask JOps which CLI version its installed Skill requires. Older Codex versions may show `local` as the cache version. Use the version after `--expect-version` in the loaded Skill.
+
+Download the **CLI** ZIP and `SHA256SUMS` for that version from [GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases). Verify and extract as described below, add its `bin` to PATH and run `jops doctor --offline --expect-version VERSION` with the required version. Continue with [first connection](#first-connection).
+
+To update the installed copy, refresh the catalog and run `add` again.
+
+```sh
+codex plugin marketplace upgrade jops
+codex plugin add jops-for-jenkins@jops
+```
+
+Restart the session and repeat the version check. Codex leaves the CLI and Jenkins profiles untouched. To uninstall, run `codex plugin remove jops-for-jenkins@jops`, then `codex plugin marketplace remove jops`.
+
+## ZIP selection
+
+Choose one ZIP for the **machine running your agent or CLI**. Each bundle works without Go, Python, daemons or additional Jenkins plugins.
 
 | Bundle | Install | Entry |
 |---|---|---|
@@ -40,7 +67,9 @@ python tests/distribution.py dist/VERSION --all --directory dist/directory/VERSI
 
 Add `--codex` to test the extracted plugin through a temporary local catalog and private Codex home. On Windows add `-DirectoryDir dist/directory/VERSION` to the loopback test below. Keep the candidate and checksum separate from platform archives. This flow never submits the ZIP.
 
-**Before submission**
+**GitHub maintenance** — The `codex-plugin` branch contains only the extracted, audited directory ZIP. Use a clean staging directory with exactly the new ZIP contents. Commit on top of the previous plugin commit and push that branch first. Set `plugins[0].source.sha` in `.agents/plugins/marketplace.json` on `main` to the full commit ID once the matching CLI is available. Keep the root Skill as the only source. After pushing `main`, repeat the directory test with `--codex --github` to check the public install and refresh against the ZIP.
+
+**Before OpenAI submission**
 
 1. Verify publisher identity, submission access, public policy and support URLs and the matching CLI download. Check the [desktop requirements](https://developers.openai.com/plugins/deploy/desktop-only) and [submission checks](https://developers.openai.com/plugins/deploy/submission-errors).
 2. On a clean desktop test missing and mismatched CLI, missing profile, and an authorized test job. Ask for preflight, inspect a change plan, decline a write and check for no change. Confirm a test build, follow its ticket and verify the artifact hash. Also test the failure path. Use disposable data.
