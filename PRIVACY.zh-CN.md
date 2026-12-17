@@ -2,7 +2,7 @@
 
 [English](PRIVACY.md) | 简体中文
 
-JOps 由 [PerrinYong](https://github.com/PerrinYong) 维护。程序没有开发者运营的后端、使用统计或自动崩溃上报。桌面市场版调用独立安装的 JOps CLI。本地包内置同一客户端，由 CLI 或用户已配置的启动器负责认证。
+JOps 由 [PerrinYong](https://github.com/PerrinYong) 维护。程序没有开发者运营的后端、使用统计或自动崩溃上报。GitHub 插件和本地包内置 JOps CLI，OpenAI 官方目录候选包使用独立安装的 CLI。认证由 CLI 或用户已配置的启动器负责。
 
 | 功能 | 数据和用途 | 接收方和保存期限 |
 |---|---|---|

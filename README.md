@@ -12,7 +12,7 @@ English | [简体中文](README.zh-CN.md)
 
 **JOps** helps AI coding agents and engineers design and maintain pipelines, track builds, diagnose failures, and verify artifacts. The agent uses the target repository’s conventions to write the Jenkinsfile and build scripts. JOps provides reusable procedures and tools that return concise evidence for the next decision, with full configuration and logs available on demand.
 
-- **Codex Plugin** — [Install from GitHub](#install-with-codex) with a separate `jops` CLI, or use the [local plugin ZIP](docs/distribution.md#local-codex-installation) with the CLI included.
+- **Codex Plugin** — [Install from GitHub](#install-with-codex) or use the [local plugin ZIP](docs/distribution.md#local-codex-installation). Both include the Skill, guides and `jops`.
 - **Agent Skill** — [SKILL.md](SKILL.md) and the [agent playbook](docs/agent-playbook.md) guide Claude Code, Codex, OpenCode, and other agents to the shortest workflow for each task.
 - **`jops` CLI** — Engineers and scripts can use this standalone Go command to track queue receipts, compare configurations, and download and verify artifacts. It uses only the Go standard library.
 - **[Engineering guides](docs/project-integration.md) and [examples](examples/)** cover node environments, authentication, pipeline orchestration, and recovery. Advanced workflows retain access to the Jenkins Remote API, `config.xml`, JCasC, and the official CLI.
@@ -30,9 +30,9 @@ codex plugin marketplace add PerrinYong/jops-for-jenkins
 codex plugin add jops-for-jenkins@jops
 ```
 
-For Jenkins operations, [verify and install the matching CLI](docs/distribution.md#github-marketplace) from [GitHub Releases](https://github.com/PerrinYong/jops-for-jenkins/releases). Start a new Codex session and ask JOps to check its version.
+The plugin includes `jops` for Windows, macOS and Linux on x64 and ARM64. No separate CLI install or PATH changes are needed. Start a new session and ask JOps to check its bundled version offline. For live operations use an [authorized Jenkins connection](docs/distribution.md#first-connection).
 
-To update, refresh the catalog and reinstall the plugin. Update the CLI separately if the required version changes.
+To update the Skill, guides and binaries together, refresh the catalog and reinstall the plugin. Start a new session.
 
 ```sh
 codex plugin marketplace upgrade jops
@@ -168,7 +168,7 @@ Connecting an AI agent or shell script directly to a production Jenkins controll
 
 ## Quick start
 
-For [ZIP installs](docs/distribution.md), choose **CLI** for scripts or the GitHub plugin, **Skill** for a skills directory, or **Plugin** for a bundled local Codex installation. All three archives ship the same executable. Run `jops doctor --offline` first. Only source builds need Go.
+For [ZIP installs](docs/distribution.md), choose **CLI** for scripts, **Skill** for a skills directory, or **Plugin** for a local Codex installation. All three archives ship the same executable. Run `jops doctor --offline` first. Only source builds need Go.
 
 ### 1. Optional source setup
 

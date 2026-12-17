@@ -1,6 +1,6 @@
-param([string]$Version = '2.568.3', [switch]$WithPlugins, [string]$DistributionDir, [switch]$WithCodex, [string]$DirectoryDir)
+param([string]$Version = '2.568.3', [switch]$WithPlugins, [string]$DistributionDir, [switch]$WithCodex, [string]$DirectoryDir, [string]$GitHubTree)
 $ErrorActionPreference = 'Stop'
-if (($WithCodex -or $DirectoryDir) -and !$DistributionDir) { throw 'Provide -DistributionDir with the desktop or Codex checks.' }
+if (($WithCodex -or $DirectoryDir -or $GitHubTree) -and !$DistributionDir) { throw 'Provide -DistributionDir with plugin checks.' }
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $cache = Join-Path $repo '.local/runtime'
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
@@ -114,6 +114,12 @@ try {
             if ($LASTEXITCODE -ne 0 -or ($auth | ConvertFrom-Json).connection.identity -ne 'jops-test') { throw 'Packaged DPAPI check failed' }
             $testArgs = @('-B', (Join-Path $repo 'tests/distribution.py'), $bundle, '--fixture')
             if ($DirectoryDir) { $testArgs += @('--directory', (Resolve-Path -LiteralPath $DirectoryDir).Path) }
+            if ($GitHubTree) {
+                $testArgs += @('--github-tree', (Resolve-Path -LiteralPath $GitHubTree).Path)
+                $launcher = Join-Path $GitHubTree 'skills/jops-for-jenkins/tools/invoke-jops.ps1'
+                $auth = & $launcher -ConnectionFile $fixtureConfig -JenkinsUrl $env:JOPS_E2E_URL -- doctor --no-proxy
+                if ($LASTEXITCODE -ne 0 -or ($auth | ConvertFrom-Json).connection.identity -ne 'jops-test') { throw 'GitHub DPAPI check failed' }
+            }
             if ((Get-ChildItem -LiteralPath $bundle -Filter '*.zip').Count -gt 3) { $testArgs += '--all' }
             if ($WithCodex) { $testArgs += '--codex' }
             if (Get-Command py -ErrorAction SilentlyContinue) { & py -3 @testArgs } else { & python @testArgs }

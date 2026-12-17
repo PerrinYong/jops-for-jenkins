@@ -2,6 +2,10 @@
 
 [English](acceptance.md) | 简体中文
 
+## 2026-12-17 · GitHub 插件内置工具
+
+Windows x64 上，Codex 在隔离目录安装了待发布的 `0.2.0-rc.5` 插件。六个平台的程序均与对应 ZIP 一致。清空 PATH 后，安装目录中的 Windows 程序在本机隔离 Jenkins 2.568.3 上检查连接、触发并跟踪构建、核验制品。包内 DPAPI 启动器也通过了认证。62 插件验收通过，430 条记录通过契约校验。本轮只执行了 Windows x64 程序。
+
 ## 2026-12-17 · 发布前回归
 
 Windows x64 的 `0.2.0-rc.3` 通过本机 62 插件隔离验收，414 条记录通过契约校验。[远端 CI](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/49900431459) 通过三平台原生包及核心版验收，插件组未通过预期 FAILURE 的断言。原日志缺少实际结果，本地记录出现过先 UNSTABLE 再 FAILURE 的过程，远端原因尚未证实。回归测试覆盖短暂的中间状态和真实的零耗时 UNSTABLE。

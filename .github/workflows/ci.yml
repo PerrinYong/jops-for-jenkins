@@ -30,6 +30,16 @@ jobs:
           python tests/validate_contracts.py
           python tools/package.py --directory --out dist/directory-check
           python tests/distribution.py dist/native --directory dist/directory-check
+      - name: Run the pinned GitHub plugin binary on the native host
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          pin=$(python -c 'import json; print(json.load(open(".agents/plugins/marketplace.json"))["plugins"][0]["source"]["sha"])')
+          version=$(python -c 'import json; print(json.load(open("packaging/plugin.json"))["version"])')
+          git fetch --depth=1 origin "$pin"
+          git archive "$pin" skills/jops-for-jenkins/bin | tar -x -C dist
+          exe="dist/skills/jops-for-jenkins/bin/$(go env GOOS)-$(go env GOARCH)/jops$(go env GOEXE)"
+          "$exe" doctor --offline --expect-version "$version"
   real-jenkins:
     strategy:
       matrix:

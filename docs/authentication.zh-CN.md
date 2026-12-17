@@ -30,7 +30,7 @@ tools/invoke-jops.ps1 -- connection test
 
 - 优先级依次为显式 `-TokenCredentialPath` 或 `-CredentialPath`、环境变量 `JENKINS_TOKEN_CREDENTIAL_PATH` 或 `JENKINS_CREDENTIAL_PATH`、连接文件。同级优先 Token。两个显式路径互斥。源码模式未指定配置目录和路径时沿用 `.local/jenkins-admin.credential.xml`。已指定 Token 文件缺失或认证失败时，禁止自动退回密码重试。
 - 启动器通过 `JENKINS_TOKEN` 或兼容变量 `JENKINS_AUTH_SECRET` 临时传递秘密，每次调用结束后恢复环境，不保留会话或 crumb。`pwsh -File` 和 `powershell -File` 调用时省略独立的 `--`。相对输出路径以调用方工作目录为准。
-- 安装包直接使用 `bin/jops.exe`。源码启动器按源码、模块文件、Go 工具链和构建选项在 `%LOCALAPPDATA%\JOps\cache\build` 缓存程序，串行编译，复用前重验 SHA-256。摘要仅用于检查损坏，目录必须可信。加 `-Verbose` 可查看命中情况。离线 `job diff` 无需凭据。
+- DPAPI 启动器在 GitHub 插件中选择 `bin/windows-<arch>/jops.exe`，在本地 ZIP 中使用 `bin/jops.exe`。源码启动器按源码、模块文件、Go 工具链和构建选项在 `%LOCALAPPDATA%\JOps\cache\build` 缓存程序，串行编译，复用前重验 SHA-256。摘要仅用于检查损坏，目录必须可信。加 `-Verbose` 可查看命中情况。离线 `job diff` 无需凭据。
 
 ## 直接调用
 

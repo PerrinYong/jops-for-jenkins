@@ -1,4 +1,4 @@
-"""Assemble versioned JOps ZIPs from explicit inputs. No installs or network calls."""
+"""Assemble JOps ZIPs or a GitHub plugin tree from explicit inputs. No installs or network calls."""
 import argparse
 import hashlib
 import json
@@ -95,15 +95,37 @@ def compile_cli(target, version):
         return binary.read_bytes()
 
 
-def directory_files():
-    """One desktop Skill using the user's separately installed CLI."""
+def directory_files(runtime="external"):
+    """Portable plugin with one Skill shared by the directory and GitHub."""
     files = {"plugin.json": source("packaging/plugin.json"), "assets/icon.svg": source("packaging/icon.svg"),
              "LICENSE": source("LICENSE")}
-    files.update({f"skills/{NAME}/{k}": v for k, v in skill_files(VERSION, "external").items()})
+    files.update({f"skills/{NAME}/{k}": v for k, v in skill_files(VERSION, runtime).items()})
     for suffix in (".md", ".zh-CN.md"):
         for topic in ("PRIVACY", "TERMS", "SECURITY"):
             files[topic + suffix] = source(topic + suffix)
     return files
+
+
+def github_files(binary=compile_cli):
+    files = directory_files("github")
+    base = f"skills/{NAME}/"
+    for path in ("tools/invoke-jops.ps1", "examples/jenkins-connection.psd1"):
+        files[base + path] = source(path)
+    for target in TARGETS:
+        exe = "jops.exe" if target.startswith("windows-") else "jops"
+        files[f"{base}bin/{target}/{exe}"] = binary(target, VERSION)
+    return files
+
+
+def build_github(output):
+    output.mkdir(parents=True, exist_ok=False)
+    for name, data in github_files().items():
+        path = output / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        if path.name == "jops":
+            path.chmod(0o755)
+    print(output)
 
 
 def build_directory(output):
@@ -139,9 +161,12 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--target", action="append", choices=TARGETS)
     mode.add_argument("--directory", action="store_true", help="build a desktop public directory candidate")
+    mode.add_argument("--github", action="store_true", help="stage the GitHub plugin with all six native CLIs")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    if args.directory:
+    if args.github:
+        build_github((args.out or ROOT/"dist"/"github"/VERSION).resolve())
+    elif args.directory:
         build_directory((args.out or ROOT/"dist"/"directory"/VERSION).resolve())
     else:
         build((args.out or ROOT/"dist"/VERSION).resolve(), VERSION, args.target or TARGETS)

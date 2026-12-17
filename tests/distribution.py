@@ -6,16 +6,18 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from package import NAME, VERSION, TARGETS, build, bundles, directory_files
+from package import NAME, VERSION, TARGETS, build, bundles, directory_files, github_files
 
 EXE = "jops.exe" if os.name == "nt" else "jops"
 ARCH = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
@@ -153,6 +155,11 @@ def smoke_directory(exe, cwd, example):
     run(env, cwd, exe, "doctor", "--profile", "absent", code=2)
 
 
+def cli_binary(folder, target, version):
+    with zipfile.ZipFile(folder / f"{NAME}-{version}-cli-{target}.zip") as archive:
+        return archive.read("bin/jops.exe" if target.startswith("windows-") else "bin/jops")
+
+
 def audit(folder, version, targets):
     names = {f"{NAME}-{version}-{kind}-{t}.zip" for t in targets for kind in ("cli", "skill", "plugin")}
     checksums = (folder / "SHA256SUMS").read_text().splitlines()
@@ -160,9 +167,7 @@ def audit(folder, version, targets):
     check(len(sums) == len(checksums) and sums.keys() == names, "Unexpected checksum inventory")
     check({p.name for p in folder.iterdir()} == names | {"SHA256SUMS"}, "Unexpected release files")
     for target in targets:
-        cli = folder / f"{NAME}-{version}-cli-{target}.zip"
-        with zipfile.ZipFile(cli) as archive:
-            binary = archive.read("bin/jops.exe" if target.startswith("windows-") else "bin/jops")
+        binary = cli_binary(folder, target, version)
         with tempfile.TemporaryDirectory() as tmp:
             executable = Path(tmp) / ("jops.exe" if target.startswith("windows-") else "jops")
             executable.write_bytes(binary)
@@ -260,19 +265,25 @@ def remove_plugin(env, cwd, name=MARKET):
     run(env, cwd, "codex", "plugin", "marketplace", "remove", name)
 
 
-def verify_github(env, cwd):
-    run(env, cwd, "codex", "plugin", "marketplace", "add", GITHUB)
-    for refresh in (False, True):
-        if refresh:
-            run(env, cwd, "codex", "plugin", "marketplace", "upgrade", "jops")
-        plugin = add_plugin(env, cwd, VERSION, "jops")
-        actual = {p.relative_to(plugin).as_posix(): p.read_bytes().replace(b"\r\n", b"\n")
-                  for p in plugin.rglob("*") if p.is_file() and ".git" not in p.parts}
-        # Codex 0.146 synthesizes a legacy manifest from the catalog.
-        actual.pop(".codex-plugin/plugin.json", None)
-        check(actual == directory_files(), "GitHub installation differs from desktop ZIP")
-    remove_plugin(env, cwd, "jops")
-    print("GitHub installation and refresh verified", flush=True)
+def verify_github(plugin, folder, env, cwd):
+    expected = github_files(lambda target, version: cli_binary(folder, target, version))
+    paths = {p.relative_to(plugin).as_posix() for p in plugin.rglob("*") if p.is_file() and ".git" not in p.parts}
+    paths.discard(".codex-plugin/plugin.json")  # Synthesized by Codex 0.146.
+    check(paths == expected.keys(), f"Unexpected GitHub inventory: {paths ^ expected.keys()}")
+    for name, data in expected.items():
+        path = plugin / name
+        check(not path.is_symlink(), "Linked plugin file " + name)
+        actual = path.read_bytes()
+        if "/bin/" not in name:
+            actual = actual.replace(b"\r\n", b"\n")
+        check(actual == data, "GitHub plugin drift " + name)
+        if path.name == "jops" and os.name != "nt":
+            check(os.access(path, os.X_OK), "Missing execute permission " + name)
+    exe = plugin / "skills" / NAME / "bin" / HOST / EXE
+    result = json.loads(run(dict(env, PATH=""), cwd, exe, "doctor", "--offline", "--expect-version", VERSION))
+    check(result["ok"] and result["platform"] == HOST, "GitHub CLI mismatch")
+    print(f"GitHub plugin verified, six matching binaries, ran {HOST} {VERSION}", flush=True)
+    return exe
 
 
 def install(folder, root, version, env, codex):
@@ -334,8 +345,6 @@ def smoke(folder, root, args):
             installed = install_plugin(env, cwd, market, VERSION)
             check(not (installed / "skills" / NAME / "bin").exists(), "Unexpected bundled CLI")
             remove_plugin(env, cwd)
-            if args.github:
-                verify_github(env, cwd)
 
     versions = [VERSION]
     if args.upgrade:
@@ -347,6 +356,25 @@ def smoke(folder, root, args):
             remove_plugin(env, cwd)
         paths = install(folder if version == VERSION else root / "older", root, version, env, args.codex)
         executables = [d / "bin" / EXE for d in paths]
+        if version == VERSION and (args.github or args.github_tree):
+            if args.codex:
+                remove_plugin(env, cwd)
+            if args.github_tree:
+                plugin = args.github_tree.resolve()
+                verify_github(plugin, folder, env, cwd)
+                if args.codex:
+                    market = root / "github"
+                    shutil.copytree(plugin, market / "plugins" / NAME, ignore=shutil.ignore_patterns(".git"))
+                    catalog = market / ".agents/plugins/marketplace.json"
+                    catalog.parent.mkdir(parents=True)
+                    shutil.copyfile(ROOT / "packaging/marketplace.json", catalog)
+                    plugin = install_plugin(env, cwd, market, VERSION)
+            else:
+                run(env, cwd, "codex", "plugin", "marketplace", "add", GITHUB)
+                verify_github(add_plugin(env, cwd, VERSION, "jops"), folder, env, cwd)
+                run(env, cwd, "codex", "plugin", "marketplace", "upgrade", "jops")
+                plugin = add_plugin(env, cwd, VERSION, "jops")
+            executables[-1] = verify_github(plugin, folder, env, cwd)
         check(len({hashlib.sha256(p.read_bytes()).digest() for p in executables}) == 1, "Different CLI bytes")
         if args.directory and version == VERSION:
             guide = directory / "skills" / NAME
@@ -376,7 +404,7 @@ def smoke(folder, root, args):
         check((root / "config/profiles/test.json").read_bytes() == profile_data, "Profile changed")
         print(f"Installed {version}, CLI/Skill/Plugin OK", flush=True)
     if args.fixture:
-        result = invoke(executables[0 if args.directory else 2], "run", "trigger", "--profile", "test", "--apply", "--follow",
+        result = invoke(executables[-1], "run", "trigger", "--profile", "test", "--apply", "--follow",
                         "--out", "ticket.json", "--interval", "500ms", "--wait", "70s", JOB)
         summary = json.loads(result.splitlines()[-1])["summary"]
         check(summary["result"] == "SUCCESS" and (cwd / "ticket.json").is_file(), "Fixture build")
@@ -386,7 +414,7 @@ def smoke(folder, root, args):
                                        "--dir", name, JOB, str(summary["number"])))
             check((cwd / name / "evidence.txt").read_bytes().strip() == b"verified", "Artifact content")
             check(report["summary"]["result"] == "SUCCESS", "Run report")
-        print(f"Loopback {JOB} #{summary['number']} SUCCESS, verified via three installations", flush=True)
+        print(f"Loopback {JOB} #{summary['number']} SUCCESS, verified via {len(executables)} installations", flush=True)
 
 
 if __name__ == "__main__":
@@ -395,12 +423,21 @@ if __name__ == "__main__":
     parser.add_argument("--directory", type=Path, help="also verify the desktop ZIP with the separately installed CLI")
     parser.add_argument("--all", action="store_true", help="require all 18 bundles")
     parser.add_argument("--codex", action="store_true")
-    parser.add_argument("--github", action="store_true", help="install and refresh from public GitHub")
+    github = parser.add_mutually_exclusive_group()
+    github.add_argument("--github", action="store_true", help="install and refresh from public GitHub")
+    github.add_argument("--github-tree", type=Path, help="verify the staged GitHub plugin")
     parser.add_argument("--upgrade", action="store_true")
     parser.add_argument("--fixture", action="store_true", help="only from the disposable Jenkins runner")
     args = parser.parse_args()
-    if args.github and not (args.codex and args.directory):
-        parser.error("--github requires --codex and --directory")
+    if args.github and not args.codex:
+        parser.error("--github requires --codex")
+    if (args.github or args.github_tree) and not args.all:
+        parser.error("GitHub plugin verification requires --all for all six binaries")
     audit(args.folder, VERSION, TARGETS if args.all else [HOST])
     with tempfile.TemporaryDirectory(prefix="jops install ") as tmp:
-        smoke(args.folder, Path(tmp), args)
+        try:
+            smoke(args.folder, Path(tmp), args)
+        finally:
+            if args.codex and os.name == "nt":
+                # Codex helpers briefly retain the caller directory after CLI exit on Windows.
+                time.sleep(4)

@@ -108,7 +108,13 @@ $exitCode = 1
 function Get-JopsExecutable {
     if (!$sourceCheckout) {
         $binary = Join-Path $repositoryRoot 'bin/jops.exe'
-        if (!(Test-Path -LiteralPath $binary -PathType Leaf)) { throw 'Reinstall the Windows bundle. Missing bin/jops.exe.' }
+        if (Test-Path -LiteralPath (Join-Path $repositoryRoot 'bin/windows-amd64') -PathType Container) {
+            $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+            if ($arch -eq 'x64') { $arch = 'amd64' }
+            if ($arch -notin 'amd64','arm64') { throw 'Unsupported Windows architecture.' }
+            $binary = Join-Path $repositoryRoot "bin/windows-$arch/jops.exe"
+        }
+        if (!(Test-Path -LiteralPath $binary -PathType Leaf)) { throw 'Reinstall the Windows bundle. Missing jops.exe.' }
         return $binary
     }
     $buildDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'JOps/cache/build'

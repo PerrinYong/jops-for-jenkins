@@ -23,7 +23,8 @@ jobs:
           go test ./...
           go vet ./...
           python3 tools/package.py --out dist/packages
-          python3 tests/distribution.py dist/packages --all --upgrade
+          python3 tools/package.py --github --out dist/github
+          python3 tests/distribution.py dist/packages --all --upgrade --github-tree dist/github
       - uses: actions/upload-artifact@v4
         with:
           name: jops-distribution
