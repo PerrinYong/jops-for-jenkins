@@ -1,0 +1,44 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "jops-for-jenkins",
+  "version": "0.2.0-rc.4",
+  "description": "Plan and verify Jenkins configuration, run builds and diagnose failures with the local jops CLI.",
+  "author": {"name": "PerrinYong", "url": "https://github.com/PerrinYong"},
+  "homepage": "https://github.com/PerrinYong/jops-for-jenkins",
+  "repository": "https://github.com/PerrinYong/jops-for-jenkins",
+  "license": "Apache-2.0",
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "onboardingSkill": "./skills/jops-for-jenkins/SKILL.md",
+      "publication": {
+        "translations": {
+          "zh-CN": {
+            "subtitle": "配置 Jenkins 并排查构建故障",
+            "description": "使用已配置的本机 jops 检查节点和流水线，比较配置，确认后应用变更或触发构建，定位失败并核验制品。市场版需要另行安装匹配版本的 CLI。仅连接用户授权的 Jenkins，命令输出可能进入对话。独立开源项目。"
+          }
+        }
+      },
+      "interface": {
+        "displayName": "JOps for Jenkins",
+        "shortDescription": "Build and manage Jenkins CI",
+        "longDescription": "Check Jenkins® nodes, review Pipeline changes, verify applied settings, diagnose failed builds and check artifact hashes. The public directory plugin requires a separately installed, matching jops CLI and an existing authorized connection for live operations. The local marketplace bundle includes the CLI. Start with read-only checks. Confirm changes and builds before execution. Command output may enter the conversation. Independent project. Jenkins® is a registered trademark of LF Charities Inc.",
+        "developerName": "PerrinYong",
+        "category": "Developer Tools",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://github.com/PerrinYong/jops-for-jenkins",
+        "supportURL": "https://github.com/PerrinYong/jops-for-jenkins/issues",
+        "privacyPolicyURL": "https://github.com/PerrinYong/jops-for-jenkins/blob/main/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/PerrinYong/jops-for-jenkins/blob/main/TERMS.md",
+        "brandColor": "#006A61",
+        "composerIcon": "./assets/icon.svg",
+        "logo": "./assets/icon.svg",
+        "defaultPrompt": [
+          "Check whether my Jenkins job is ready to build without changing anything.",
+          "Plan a Pipeline configuration change and show me the diff before applying it.",
+          "Diagnose my last failed build and verify the artifacts from its successful rerun."
+        ]
+      }
+    }
+  }
+}
