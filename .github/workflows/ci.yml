@@ -34,8 +34,8 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
-          pin=$(python -c 'import json; print(json.load(open(".agents/plugins/marketplace.json"))["plugins"][0]["source"]["sha"])')
-          version=$(python -c 'import json; print(json.load(open("packaging/plugin.json"))["version"])')
+          pin=$(python -X utf8 -c 'import json; print(json.load(open(".agents/plugins/marketplace.json"))["plugins"][0]["source"]["sha"])')
+          version=$(python -X utf8 -c 'import json; print(json.load(open("packaging/plugin.json"))["version"])')
           git fetch --depth=1 origin "$pin"
           git archive "$pin" skills/jops-for-jenkins/bin | tar -x -C dist
           exe="dist/skills/jops-for-jenkins/bin/$(go env GOOS)-$(go env GOARCH)/jops$(go env GOEXE)"
