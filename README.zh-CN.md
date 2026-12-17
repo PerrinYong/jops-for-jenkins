@@ -30,7 +30,7 @@ codex plugin marketplace add PerrinYong/jops-for-jenkins
 codex plugin add jops-for-jenkins@jops
 ```
 
-插件内置 Windows、macOS、Linux 的 x64 和 ARM64 版本，无需单独安装 CLI 或配置 PATH。打开新会话，让 JOps 离线检查内置工具版本。操作 Jenkins 时使用[已授权的连接](docs/distribution.zh-CN.md#首次连接)。
+插件内置 Windows、macOS、Linux 的 x64 和 ARM64 版本，无需单独安装 CLI 或配置 PATH。打开新会话即可[描述你的任务](#对-agent-说什么)。操作 Jenkins 时使用[已授权的连接](docs/distribution.zh-CN.md#首次连接)。
 
 更新时先刷新市场，再重新安装插件。Skill、文档和工具会同步更新，打开新会话即可使用。
 
@@ -38,6 +38,21 @@ codex plugin add jops-for-jenkins@jops
 codex plugin marketplace upgrade jops
 codex plugin add jops-for-jenkins@jops
 ```
+
+## 对 Agent 说什么
+
+直接描述要完成的事。Agent 先看当前项目如何构建、出包和发布，再判断哪一步适合用 JOps。下表是常见任务和预期交付，实际选用的工具取决于项目现场。
+
+| 你可以这样说 | Agent 会做什么 | 你拿到什么 |
+|---|---|---|
+| 帮我搭建 CI/CD 系统。 | 查脚本、已有 CI、执行环境和交付对象。先确定最小可用方案，选用 Jenkins 时先打通不发布的构建。 | [接入方案](docs/project-integration.zh-CN.md)、适用的脚本或 Jenkinsfile、复现命令和验收清单 |
+| 帮我看看昨天为什么打包失败了。 | 找到实际打包入口。若由 Jenkins 打包，按项目时区锁定构建，对比同类成功记录。 | [失败步骤与证据](docs/agent-playbook.zh-CN.md)、修复建议和复验方法。只查不重跑 |
+| 把 Windows 包扩到 macOS，先给方案。 | 对照两端工具链、节点和签名条件，设计同一提交的并行构建。 | 阶段依赖、隔离条件和各平台验收清单 |
+| 这个包能发吗？ | 查实际提交、测试、制品摘要和发布回执。 | 可核验证据、阻塞项和未知项。不会直接发布 |
+
+**同一句“帮我打个包”有不同做法。** 原型只想试运行，就走本地脚本。测试同学要拿指定版本，而团队已有 Jenkins 任务，就优先用 JOps 找可复用的包，必要时经确认再构建。其他平台负责的任务沿用原平台。
+
+如果无法区分两个候选，Agent 只需问“要本地试跑，还是交给测试同学的签名包？”用户无需判断该调用哪个工具。
 
 ## 常见使用场景与命令示例
 
@@ -228,7 +243,7 @@ go build -o jops ./tools/jops
 安装 Plugin 或独立 Skill 后，可以这样告诉 Agent。
 
 ```text
-使用 JOps for Jenkins，核实安装版本后，对我的 Jenkins 任务执行只读检查。缺少配置时告诉我在本机准备哪种受保护文件，不在聊天中索取秘密。
+看一下这个项目怎么出测试包，检查现有流水线能不能跑。只读，不要触发。缺少连接时告诉我在本机准备什么，不在聊天中索取秘密。
 ```
 
 ---

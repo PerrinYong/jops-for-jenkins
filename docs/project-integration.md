@@ -4,6 +4,44 @@ English | [简体中文](project-integration.zh-CN.md)
 
 This guide separates the general Jenkins capabilities in `jops-for-jenkins` from project-owned build and release contracts. New agents and maintainers can start from the repositories without prior conversations.
 
+## Choose the path for this task
+
+Trace the relevant component from trigger to executor to recipient. Check project guidance, script callers, recent receipts and the target artifact. Stop when the evidence is sufficient. One repository may have several paths.
+
+| Request and evidence | Path | First useful result |
+|---|---|---|
+| “Build it so I can try it.” A prototype has a local script and one developer machine. | Run or troubleshoot locally | Command, output path or first error. No CI setup |
+| “Test every merge.” Current CI already has the dependencies and workers. | Extend that workflow | Minimal diff, merge gate and report access |
+| “Send QA both packages nightly.” Private workers, controlled signing or shared retention are needed. No provider chosen. | Use JOps for design | Compare extending current CI with Jenkins ownership, access and isolation costs. No service install |
+| “Is this fix in the package?” Jenkins built the artifact. | Read-only JOps checks | Actual checkout SHA, manifest and digest. Report gaps before considering a rebuild |
+| “Last night's package never arrived.” Another provider checks code and hands off to Jenkins. | Trace the handoff | If no request left upstream, investigate there. With a queue receipt, use JOps to follow the run. For completed uploads, check the destination |
+| “It fails only on the dedicated worker.” The stage runs on Jenkins. | Check worker and build evidence with JOps | Tool versions under the service identity, labels, environment differences and verification steps. See [maintenance](maintenance.md) |
+
+Stay local when a script suffices. For shared execution, reuse a suitable existing CI. Use the live Jenkins path when the project already runs there or has chosen it after evaluation. Use an authorized connection for reads and confirm changes and triggers separately.
+
+## Start with “Set up CI/CD for this repository”
+
+Define the first result a user can verify. For a project already packaged by hand, start with a clean worker testing, building and archiving a specified revision. A tester should be able to download and verify the package. Decide deployment targets, approval and recovery separately.
+
+| Starting point | Agent action | Acceptance |
+|---|---|---|
+| No CI or reliable local command | Read the README, lockfiles, build definitions, tests and scripts. When authorized, turn manual steps into an entry point that propagates failures. | Reproduce from a fresh directory. Report missing tools and specific blockers. |
+| Working scripts, no pipeline | Reuse the scripts on one platform. Write a minimal Jenkinsfile and worker requirements. Without a controller, deliver proposed files and setup instructions. | Separate static checks from real worker runs. Locate reports and expected files. |
+| Existing CI | Trace triggers, branches, agents and release switches. Preserve the provider and working path. Verify one small change first. | Show before and after, unchanged triggers and how to revert. Avoid two active publishers. |
+| Packages ready for continuous delivery | Promote the same verified artifact to a test environment. Add health checks, approval and recovery. | Read back the deployed version and digest. Rehearse restoring the last good package. Plan data migration recovery separately. |
+
+### Example with existing test and packaging scripts
+
+Suppose the project has `ci/test` and `ci/package` producing `dist/app.zip`. Substitute verified project paths.
+
+1. **Check the entry points.** Record the commit, toolchain and dependency versions. Start with a clean output directory. Separate uploads from packaging if coupled. Verify effects even when a flag says “test build”.
+2. **Build the first path.** Pull requests check out, test and build without release credentials. Archive the package and manifest after checks on trusted branches. Collect test reports even on failure. Set timeouts and retention. Block delivery when a required package or test run is missing.
+3. **Connect Jenkins.** Check the service identity, labels and tools. For a new single-branch job, use `job render-scm` with the versioned Jenkinsfile. Export existing jobs and review a minimal diff. Follow [operations](operations.md) to review, obtain approval, apply and read back. Check branch discovery before adding a webhook. Rendering XML does not validate checkout, credentials or scripts.
+4. **Extend when needed.** Pin the same revision across platforms, isolate outputs and cache writes, and collect per-platform hashes. Serialize deployments to the same environment. Promote the verified package and retain the destination and receipt. Reconcile timeouts first. See [production practices](production-practices.md).
+5. **Hand off.** Supply changed files, reproducible commands, run link, test count, artifact location and SHA-256. Include one controlled failure case such as a failing test blocking deployment. Mark unrun checks. Keep durable project instructions in the project.
+
+For a design request, return stage dependencies, inputs, outputs, failure handling and the first acceptance case. Clarify the target, release scope or available infrastructure only when the repository leaves a material decision open.
+
 ## 1. Three sources of truth
 
 | Owner | Maintain here | Keep elsewhere |

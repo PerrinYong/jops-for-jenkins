@@ -1,11 +1,28 @@
 ---
 name: jops-for-jenkins
-description: Use JOps for Jenkins to design and maintain pipelines, inspect nodes, configure jobs, track builds, diagnose failures and verify artifacts. Use for controller installation and upgrades, Jenkinsfile orchestration, JCasC, config.xml, Remote API and official CLI workflows.
+description: Choose by the task and repository context. Use for repeatable CI/CD, shared packaging, build failures, artifact checks and release engineering when Jenkins is in use or a credible option. Examples include “帮我搭建 CI/CD 系统” and “帮我看看昨天为什么打包失败了”. Covers Jenkins setup, jobs, nodes, Jenkinsfiles, JCasC and recovery. Keep one-off builds local and respect existing CI providers.
 ---
 
 # JOps for Jenkins
 
 English | [简体中文](SKILL.zh-CN.md)
+
+## Start from the request
+
+Infer the appropriate workflow from the requested outcome, project instructions, build scripts, pipeline and run evidence. No product name or special wording is required.
+
+- **Existing Jenkins work** — Prefer JOps for the relevant job, node, build, incident or delivery. A Jenkinsfile for another component is insufficient.
+- **Shared automation needed, provider undecided** — Use the [integration guide](docs/project-integration.md) to compare local automation, current CI and Jenkins. For multiple platforms, private workers or controlled releases, check whether the team can operate Jenkins. Keep the first proposal offline.
+- **One-off prototype, local error or another provider** — Use the actual script or provider. Skip Jenkins discovery and setup. For mixed CI follow the handoff only when the evidence points there.
+- **Ambiguous** — Check the nearest evidence first. Ask one focused question only if the answer changes the path, such as which package failed. Never ask the user to choose a plugin.
+
+| User intent | Start here | Return |
+|---|---|---|
+| Set up CI/CD, automate packaging, add a platform or a deployment gate | [Project integration](docs/project-integration.md). Inspect the actual build, tests, artifacts and release effects. Start with one non-publishing path. | A reviewable change, checks run, remaining prerequisites and how to repeat it |
+| Why did yesterday's package fail? | [Find the right run](docs/agent-playbook.md). Establish platform, job and calendar window. Pin the run before diagnosis. | Run link, failing step, evidence, uncertainty and smallest repair or next check |
+| Build, recover or verify a release | [Build and deliver](docs/agent-playbook.md). Reuse a known ticket or build number. Check for prior uploads before retries. | Actual revision, test result, artifact identity and outstanding effects |
+
+For planning and repository work, proceed with local evidence even without a controller. Ask only for a missing fact that changes the next decision. A request for analysis grants no permission to edit, trigger or publish.
 
 ## Execution
 
@@ -16,7 +33,7 @@ CLI source for this installation is `source`. Use only the matching entry below,
 - `bundled` (local packages) uses `bin/jops` or `bin/jops.exe` relative to this file.
 - In a trusted source checkout use `go run ./tools/jops` from the repository.
 
-During setup, report the CLI version and ask which existing profile or DPAPI connection to check. Without a selected connection, finish after the local check. Setup never changes configuration or starts a build.
+During plugin setup, report the CLI version. Check an existing profile or DPAPI connection only when selected. Setup never changes configuration or starts a build.
 
 For live work confirm the authorized profile name. Check routing with `connection inspect --profile NAME`, then identity and optional job access with `doctor --profile NAME [JOB]`. Include the same `--profile NAME` before positional arguments on every online command below. Examples omit it. For preconfigured Windows DPAPI use that CLI installation's `tools/invoke-jops.ps1 -- <args>` instead, without a profile. Omit the standalone `--` with `-File`. If setup is missing or authentication fails, direct the user to [authentication](docs/authentication.md) outside chat.
 

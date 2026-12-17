@@ -30,7 +30,7 @@ codex plugin marketplace add PerrinYong/jops-for-jenkins
 codex plugin add jops-for-jenkins@jops
 ```
 
-The plugin includes `jops` for Windows, macOS and Linux on x64 and ARM64. No separate CLI install or PATH changes are needed. Start a new session and ask JOps to check its bundled version offline. For live operations use an [authorized Jenkins connection](docs/distribution.md#first-connection).
+The plugin includes `jops` for Windows, macOS and Linux on x64 and ARM64. No separate CLI install or PATH changes are needed. Start a new session and [describe your task](#what-to-ask-your-agent). For live operations use an [authorized Jenkins connection](docs/distribution.md#first-connection).
 
 To update the Skill, guides and binaries together, refresh the catalog and reinstall the plugin. Start a new session.
 
@@ -38,6 +38,21 @@ To update the Skill, guides and binaries together, refresh the catalog and reins
 codex plugin marketplace upgrade jops
 codex plugin add jops-for-jenkins@jops
 ```
+
+## What to ask your agent
+
+Describe the outcome in your own words. The agent checks how the project builds, packages and ships, then decides where JOps fits. These examples show expected results. Tool selection depends on project context.
+
+| Ask | The agent will | You get |
+|---|---|---|
+| Set up CI/CD for this project. | Check scripts, existing CI, workers and recipients. Choose a minimal path. If Jenkins fits, start without publishing. | [Integration plan](docs/project-integration.md), scripts or Jenkinsfile, reproduction steps and acceptance checks |
+| Why did packaging fail yesterday? | Identify the actual packaging system. For Jenkins, use the project time zone, pin the run and compare a similar passing build. | [Failed step and evidence](docs/agent-playbook.md), suggested fix and verification. No rerun |
+| Plan macOS packaging alongside Windows. | Compare tools, workers and signing requirements. Plan parallel builds of one revision. | Stage dependencies, isolation requirements and per-platform checks |
+| Can we ship this package? | Check the actual revision, tests, artifact hashes and release receipts. | Evidence, blockers and unknowns. No publication |
+
+**“Build me a package” depends on context.** Use the local script for a prototype. For a QA handoff from an existing Jenkins job, use JOps to look for a matching package before requesting approval for a fresh build. Keep other CI tasks on their existing provider.
+
+If two paths remain plausible, ask “Is this for a local trial or a signed QA handoff?” The user can answer without choosing a tool.
 
 ## Common Workflows & Use Cases
 
@@ -228,7 +243,7 @@ Use the Windows launcher (`tools/invoke-jops.ps1`) or a compiled `jops` binary w
 After installing the plugin or standalone skill, give your agent this request.
 
 ```text
-Use JOps for Jenkins. Verify the installed version, then run a read-only check on my Jenkins job. If authentication is missing, explain which protected local file to prepare. Never request secrets in chat.
+Find how this project produces a test package. Check whether the existing pipeline can run. Read only, no triggers. If the connection is missing, explain what to prepare locally. Never request secrets in chat.
 ```
 
 ---
