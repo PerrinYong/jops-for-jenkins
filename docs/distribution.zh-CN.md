@@ -2,7 +2,7 @@
 
 [English](distribution.md) | 简体中文
 
-Codex 在本机运行 JOps。在线操作需要已有 Jenkins 账号和可用的网络路径。同一会话只启用一份 Skill。
+JOps 在 Agent 执行命令的机器上运行。在线操作需要已有 Jenkins 账号和可用的网络路径。同一会话只启用一份 Skill。
 
 ## GitHub 插件市场
 
@@ -27,6 +27,45 @@ codex plugin add jops-for-jenkins@jops
 
 新开会话并再次离线自检。从旧版升级也会同步安装 Skill 和六个平台的程序。已有 Jenkins 连接和独立 CLI 保持不变。卸载时依次执行 `codex plugin remove jops-for-jenkins@jops`、`codex plugin marketplace remove jops`。
 
+## 其他 Agent
+
+每个 Agent 只选一种方式。执行运维操作需要宿主能运行本地命令。纯聊天环境可以使用文档。
+
+### Claude Code 原生市场
+
+当 GitHub 默认分支包含 `.claude-plugin/marketplace.json` 后，执行以下命令。发布前请将第一条命令中的仓库名换成本地源码仓库的绝对路径。[市场清单](https://code.claude.com/docs/en/plugins/marketplace-reference)与 Codex 固定到同一份公开工具包。
+
+```sh
+claude plugin marketplace add PerrinYong/jops-for-jenkins
+claude plugin install jops-for-jenkins@jops
+claude plugin list --json
+```
+
+更新时依次执行 `claude plugin marketplace update jops` 和 `claude plugin update jops-for-jenkins@jops`。重启 Claude Code，确认命令列表包含 `/jops-for-jenkins:jops-for-jenkins`。卸载时依次执行 `claude plugin uninstall jops-for-jenkins@jops` 和 `claude plugin marketplace remove jops`。
+
+### 项目或个人 Skill
+
+| 宿主 | 项目目录 | 个人目录 | 重启后检查 |
+|---|---|---|---|
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `~/.claude/skills/` | `/jops-for-jenkins` |
+| [OpenCode](https://opencode.ai/docs/skills/) | `.agents/skills/` | `~/.config/opencode/skills/` | `opencode debug skill` |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) | `.agents/skills/` | `~/.copilot/skills/` | `copilot skill list --json` |
+| [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) | `.agents/skills/` | `~/.agents/skills/` | `/skill:jops-for-jenkins` |
+
+已安装 Node 和 npm 时，在可信项目根目录**任选一条** [skills CLI](https://github.com/vercel-labs/skills) 命令。第一条用于 Claude Code，第二条安装到共享项目目录，可仅保留使用的 Agent 名称。确认前检查来源与目标目录。
+
+```sh
+npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-plugin/skills/jops-for-jenkins -a claude-code
+npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-plugin/skills/jops-for-jenkins -a opencode github-copilot pi
+```
+
+项目级更新使用 `npx skills@1.11.0 update jops-for-jenkins -p`。检查 `skills-lock.json` 中的提交，提交到业务仓库前审查变更和二进制文件。上述命令跟随包含工具的 `codex-plugin` 分支。直接安装 `main` 根目录会拿到依赖 Go 的开发源码。需要固定版本时，可用已核实的完整提交哈希替换分支名，或使用 [Skill ZIP](#选择-zip)。
+
+离线安装时将对应 ZIP 解压到表中一个目录，检查 `jops-for-jenkins/SKILL.md`、配套文档和 `bin/` 是否齐全。更新时先校验新包，再整体替换该 Skill。其他支持 Agent Skills 的宿主按其文档选择搜索目录并验证发现。遵循宿主的项目信任设置。OpenCode 和 Copilot 也可能读取 `.claude/skills/`，添加副本前先核实实际加载路径。
+
+先让 Agent 离线自检并报告版本，再审查本地 Job XML。GitHub 版使用 `bin/<os>-<arch>/jops`，平台 ZIP 使用 `bin/jops`，Windows 文件名加 `.exe`。均以已加载的技能目录为基准。连接配置保存在技能目录外，在线操作见[首次连接](#首次连接)。
+
+
 ## 选择 ZIP
 
 按**运行 Agent 或 CLI 的机器**选择一个 ZIP。安装包无需 Go、Python、常驻服务或额外的 Jenkins 插件。
@@ -34,7 +73,7 @@ codex plugin add jops-for-jenkins@jops
 | 形态 | 安装 | 入口 |
 |---|---|---|
 | CLI | 解压到独立版本目录，将其中的 `bin` 加入 PATH 或直接使用绝对路径 | `jops` 或 `jops.exe` |
-| 独立 Skill | 解压到项目的 `.agents/skills/` 或支持的用户技能目录，如 `~/.agents/skills/` | `jops-for-jenkins/SKILL.md` 及同级 `bin/` |
+| 独立 Skill | 解压到宿主对应的[项目或个人技能目录](#其他-agent) | `jops-for-jenkins/SKILL.md` 及同级 `bin/` |
 | Codex Plugin | 保留隐藏的 `.agents/`，完整解压到稳定的私有目录，按下文注册 | Codex 启用一份技能，使用该技能自带的 `bin/` |
 
 文件名为 `jops-for-jenkins-<版本>-<cli|skill|plugin>-<windows|darwin|linux>-<amd64|arm64>.zip`。x64 选 amd64，原生 Apple 芯片或 ARM Windows 选 arm64。解压前按文件名对照可信来源的 `SHA256SUMS`，用 `Get-FileHash FILE.zip -Algorithm SHA256`、`sha256sum FILE.zip` 或 `shasum -a 256 FILE.zip` 核验。摘要一致本身不能证明发布者身份。Unix 建议用 `unzip` 保留执行权限。同一会话只启用一个技能入口。
@@ -77,7 +116,7 @@ python tests/distribution.py dist/VERSION --all --directory dist/directory/VERSI
 
 使用 CI 固定的 Go 版本执行 `python tools/package.py --github`。新目录 `dist/github/VERSION` 只包含插件文件。执行 `python tests/distribution.py dist/VERSION --all --github-tree dist/github/VERSION`，逐一对照六个平台的分发包。加 `--codex` 可测试实际安装。
 
-基于 `codex-plugin` 前一次提交创建新提交，文件树与生成目录保持一致。在 Windows 上也要将 Unix 的 `bin/*/jops` 记录为 Git 模式 `100755`。先推送该分支，再将 `main` 的 `.agents/plugins/marketplace.json` 中的 `plugins[0].source.sha` 固定到完整提交哈希。推送后用 `--codex --github` 替换 `--github-tree ...`，验证公开安装和刷新。无需另发 CLI 版本。
+基于 `codex-plugin` 前一次提交创建新提交，文件树与生成目录保持一致。在 Windows 上也要将 Unix 的 `bin/*/jops` 记录为 Git 模式 `100755`。先推送该分支，再将 `main` 上 `.agents/plugins/marketplace.json` 和 `.claude-plugin/marketplace.json` 两处的 `plugins[0].source.sha` 固定到完整提交哈希。推送后用 `--codex --github` 替换 `--github-tree ...`，验证公开安装和刷新。无需另发 CLI 版本。
 
 ## 首次连接
 

@@ -2,18 +2,37 @@
 
 English | [简体中文](roadmap.zh-CN.md)
 
-**JOps for Jenkins** prioritizes pipeline engineering and on-demand maintenance. [Ecosystem research](history/2026-09-05-ecosystem-and-demand.md) and user feedback guide development. Recurring, verifiable engineering tasks take priority over routine monitoring.
+## Development sequence
 
-## Delivery order
+Help agents build, maintain, run, repair and verify Jenkins pipelines. Apply the [design principles](architecture.md) to recurring work, informed by [jk](https://github.com/avivsinai/jenkins-cli) and [earlier research](history/2026-09-05-ecosystem-and-demand.md). These phases describe priorities. Versions and dates depend on acceptance.
 
-1. Installation and upgrades. Pin Core, JDK and plugins. Preserve security settings and recovery paths.
-2. Controllers, nodes and environments. Maintain JCasC, connect nodes and verify tools and environment in real executors.
-3. Jobs and pipelines. Create and update from Jenkinsfile or existing XML, orchestrate dependencies, review before applying and verify after writing.
-4. On-demand execution and repair. Collect results, logs and test evidence for one execution, correct the source and repeat acceptance.
+| Phase | Scope | Acceptance goal |
+|---|---|---|
+| 1 · Efficient calls | Establish a baseline, scope flags, generate references and check Skill examples, add folder search, latest builds, filtered history pages, parameter sources and list inputs | Common reads need no helper scripts. Reject irrelevant flags before requests, signal incomplete results and bound output |
+| 2 · Commit to build | Identify the primary source, libraries, PR head and merge revisions. Find and watch commits, disambiguate reruns, simplify tickets and controlled cancellation | Correlate automatic builds accurately, surface uncertainty and prevent duplicate triggers |
+| 3 · Repair | Separate scan and output budgets, isolate stage and step logs, filter failed tests and compare against prior success | Locate evidence in few calls and distinguish new regressions from existing failures |
+| 4 · Pipeline engineering | Discover relevant capabilities, simplify SCM creation and focused edits, cover Multibranch, indexing, lightweight review and first-build checks | Create or modify an authorized pipeline from a repository, preserve unrelated fields and verify behavior |
+| 5 · Delivery and evaluation | Verify multi-platform sources, artifacts, project contracts and external receipts. Test recovery across sessions and compare real agents | Detect incorrect delivery after successful builds and publish reproducible conditions and limitations |
 
-Reuse JCasC, the official CLI and deployment tooling before adding subcommands. Exclude persistent watchers, inspection platforms and default monitoring jobs.
+Maintain upgrades, node environments, authentication, compatibility and security throughout. Reuse JCasC, the official CLI and deployment tools. Independent phase 4 engineering guides can advance earlier. See [acceptance](acceptance.md) for evidence.
 
-## Implemented
+## Phase 1 status
+
+Source now includes scoped options, the [command index](commands.md), bounded discovery, pinned latest reads, filtered pages and list parameters. See [operations](operations.md). Offline CLI samples still need follow-up with real Jenkins pagination, plugin parameter behavior and model costs. Published and installed plugins may use older binaries.
+
+## Evaluation tasks and method
+
+| Tasks | Inputs and success conditions |
+|---|---|
+| T01–T03 | Find a named job, understand its pipeline and locate the latest parameter-matched success. Check exact path, configuration and build number |
+| T04–T06 | Wait for a commit, trigger with multiple inputs and resume after interruption. Verify source, actual inputs and original queueId without duplicate builds |
+| T07–T10 | Create SCM and Multibranch jobs, edit one field and simulate concurrent changes. Check first build, indexing, unrelated fields and drift rejection |
+| T11–T13 | Locate a failure in a large log, isolate regressions and verify a repair. Check the step, new failures and actual outcome |
+| T14–T16 | Detect incorrect artifacts, verify multi-platform delivery and read the latest report. Check digests, receipts and build identity |
+
+Hold model, prompt, project and isolated Jenkins snapshot constant across direct API, jk, prior and current JOps. Measure success, false success, unauthorized actions and duplicate triggers before comparing human intervention, tool calls, API requests, input/output tokens, agent active time and Jenkins waiting. Target zero critical false positives, unauthorized writes and duplicate triggers. Aim for 1–2 calls on simple reads and 1–3 for routine failure evidence. Model savings require measurement.
+
+## Existing engineering capabilities
 
 - Token-first launcher with a build cache, connection and identity checks, job preflight and offline diff, read-only node diagnosis, stage tracking, reports and SHA-256 checks for downloads.
 - Bounded HTTP, path and redirect checks, explicit crumb retry and sensitive header filtering.

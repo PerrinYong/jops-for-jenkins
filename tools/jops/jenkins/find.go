@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // A lookup is evidence from the visible window, never a lock or permission to trigger.
@@ -21,6 +23,7 @@ type RunLookup struct {
 	Scanned         int         `json:"scanned"`
 	Limit           int         `json:"limit"`
 	Unverified      int         `json:"unverified,omitempty"`
+	NextCursor      string      `json:"nextCursor,omitempty"`
 	Running         []int       `json:"running"`
 	Latest          *RunSummary `json:"latest"`
 	PreviousSuccess *RunSummary `json:"previousSuccess,omitempty"`
@@ -67,7 +70,31 @@ func (r historyRun) matches(filters url.Values) (match, unknown bool) {
 			seen[p.Name] = true
 			var value string
 			switch {
-			case len(p.Value) == 0, string(p.Value) == "null", p.Value[0] == '[', p.Value[0] == '{':
+			case len(p.Value) == 0, string(p.Value) == "null", p.Value[0] == '{':
+				unknown = true
+				continue
+			case p.Value[0] == '[':
+				var vs []*string
+				if json.Unmarshal(p.Value, &vs) != nil {
+					unknown = true
+					continue
+				}
+				if len(vs) != len(want) {
+					return false, false
+				}
+				for i, v := range vs {
+					if v == nil {
+						unknown = true
+						continue
+					}
+					if *v != want[i] {
+						return false, false
+					}
+				}
+				continue
+			case len(want) > 1:
+				// A plugin may serialize a list as a single delimited string.
+				// Guessing the delimiter could turn a different request into a match.
 				unknown = true
 				continue
 			case p.Value[0] == '"':
@@ -87,11 +114,52 @@ func (r historyRun) matches(filters url.Values) (match, unknown bool) {
 	return !unknown, unknown
 }
 
-func (c *Client) FindRuns(ctx context.Context, job string, filters url.Values, limit int) (*RunLookup, error) {
-	return c.findRuns(ctx, job, filters, limit, false)
+type HistoryPage struct {
+	Limit                 int
+	Since, Result, Cursor string
 }
 
-func (c *Client) findRuns(ctx context.Context, job string, filters url.Values, limit int, includeSCM bool) (*RunLookup, error) {
+func (p HistoryPage) cutoff() (int64, error) {
+	if p.Since == "" {
+		return 0, nil
+	}
+	if ts, err := time.Parse(time.RFC3339, p.Since); err == nil {
+		return ts.UnixMilli(), nil
+	}
+	input := p.Since
+	if days, ok := strings.CutSuffix(input, "d"); ok {
+		d, e := strconv.Atoi(days)
+		if e != nil || d < 1 || d > 100000 {
+			return 0, errors.New("invalid day count")
+		}
+		input = strconv.Itoa(d*24) + "h"
+	}
+	d, e := time.ParseDuration(input)
+	if e != nil || d <= 0 {
+		return 0, errors.New("--since requires RFC3339 or a positive duration such as 24h or 7d")
+	}
+	return time.Now().Add(-d).UnixMilli(), nil
+}
+
+func (c *Client) FindRuns(ctx context.Context, job string, filters url.Values, limit int) (*RunLookup, error) {
+	return c.FindPage(ctx, job, filters, HistoryPage{Limit: limit})
+}
+
+func (c *Client) FindPage(ctx context.Context, job string, filters url.Values, page HistoryPage) (*RunLookup, error) {
+	return c.findRuns(ctx, job, filters, page, false)
+}
+
+func (c *Client) findRuns(ctx context.Context, job string, filters url.Values, page HistoryPage, includeSCM bool) (*RunLookup, error) {
+	limit := page.Limit
+	cutoff, err := page.cutoff()
+	if err != nil {
+		return nil, err
+	}
+	switch page.Result {
+	case "", "SUCCESS", "FAILURE", "ABORTED", "NOT_BUILT", "UNSTABLE":
+	default:
+		return nil, errors.New("invalid --result")
+	}
 	path, err := JobPath(job)
 	if err != nil {
 		return nil, err
@@ -100,8 +168,8 @@ func (c *Client) findRuns(ctx context.Context, job string, filters url.Values, l
 		return nil, errors.New("history limit must be 1..100")
 	}
 	for name, v := range filters {
-		if name == "" || len(v) != 1 {
-			return nil, errors.New("each filter needs one unique parameter name")
+		if name == "" || len(v) == 0 {
+			return nil, errors.New("each filter requires a name and values")
 		}
 	}
 	fields := "number,building,result,timestamp,artifacts[relativePath]{0,6}"
@@ -110,16 +178,43 @@ func (c *Client) findRuns(ctx context.Context, job string, filters url.Values, l
 	} else if includeSCM {
 		fields += ",actions[lastBuiltRevision[SHA1]]"
 	}
-	tree := fmt.Sprintf("buildable,inQueue,queueItem[id],property[parameterDefinitions[name]],builds[%s]{0,%d}", fields, limit)
+	// Jenkins limits builds to the recent window. Continue with allBuilds
+	// and overlap the last row so concurrent changes cannot silently shift a page.
+	key := "builds"
+	offset, anchor, start := 0, 0, 0
+	scope := SHA([]byte(c.BaseURL() + "\n" + job))[:16]
+	if page.Cursor != "" {
+		parts := strings.Split(page.Cursor, ".")
+		if len(parts) != 3 || parts[0] != scope {
+			return nil, errors.New("invalid cursor for this job")
+		}
+		offset, err = strconv.Atoi(parts[1])
+		if err != nil || offset < 1 || offset > 2147483647-limit {
+			return nil, errors.New("invalid cursor offset")
+		}
+		anchor, err = strconv.Atoi(parts[2])
+		if err != nil || anchor < 1 {
+			return nil, errors.New("invalid cursor anchor")
+		}
+		key, start = "allBuilds", offset-1
+	}
+	tree := fmt.Sprintf("buildable,inQueue,queueItem[id],property[parameterDefinitions[name]],%s[%s]{%d,%d}", key, fields, start, offset+limit)
 	var jobData struct {
 		Buildable, InQueue *bool
 		QueueItem          struct{ ID int64 }
 		Property           []struct{ ParameterDefinitions []struct{ Name string } }
 		Builds             []historyRun
+		AllBuilds          []historyRun
 	}
 	res, err := c.GetJSONContext(ctx, path+"api/json?tree="+url.QueryEscape(tree), &jobData)
 	if err != nil {
 		return nil, err
+	}
+	if anchor > 0 {
+		if len(jobData.AllBuilds) == 0 || jobData.AllBuilds[0].Number != anchor {
+			return nil, errors.New("history changed or cursor expired, restart from the first page")
+		}
+		jobData.Builds = jobData.AllBuilds[1:]
 	}
 	if res.Truncated || jobData.Builds == nil || len(jobData.Builds) > limit {
 		return nil, errors.New("incomplete or unexpected Jenkins history response")
@@ -135,6 +230,9 @@ func (c *Client) findRuns(ctx context.Context, job string, filters url.Values, l
 			summary.ParameterNames = append(summary.ParameterNames, p.Name)
 		}
 	}
+	if !includeSCM && summary.Scanned == limit {
+		summary.NextCursor = fmt.Sprintf("%s.%d.%d", scope, offset+limit, jobData.Builds[limit-1].Number)
+	}
 	var success *RunSummary
 	for _, r := range jobData.Builds {
 		if r.Number < 1 {
@@ -142,6 +240,16 @@ func (c *Client) findRuns(ctx context.Context, job string, filters url.Values, l
 		}
 		if r.Building {
 			summary.Running = append(summary.Running, r.Number)
+		}
+		if page.Since != "" && r.Timestamp <= 0 {
+			summary.Unverified++
+			continue
+		}
+		if page.Since != "" && r.Timestamp < cutoff {
+			continue
+		}
+		if page.Result != "" && (r.Building || r.Result == nil || *r.Result != page.Result) {
+			continue
 		}
 		ok, unknown := r.matches(filters)
 		if unknown {

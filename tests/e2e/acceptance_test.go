@@ -147,6 +147,13 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	checkCLI("node", "inspect", "--all")
 	checkCLI("node", "doctor", "--all")
 	checkCLI("job", "inspect", name)
+	matches := checkCLI("job", "search", "--depth", "1", name)["matches"].([]any)
+	if len(matches) != 1 || matches[0].(map[string]any)["job"] != name {
+		t.Fatal("search did not recover the exact fixture name")
+	}
+	if checkCLI("run", "params", name)["source"] != "config" {
+		t.Fatal("configured inputs missing")
+	}
 	pre := checkCLI("run", "preflight", "--param", "CHANNEL=candidate", name)
 	if pre["config"] == nil || pre["parameterMismatches"] != nil {
 		t.Fatal("preflight config missing or incorrect")
@@ -244,6 +251,19 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	}
 	if scanner.Err() != nil || failed <= build.Number {
 		t.Fatal("missing failed build identity")
+	}
+	if checkCLI("run", "report", name)["summary"].(map[string]any)["number"] != float64(failed) {
+		t.Fatal("lastBuild report drifted")
+	}
+	checkCLI("run", "params", "--source", "history", name)
+	page := checkCLI("run", "find", "--limit", "1", "--result", "SUCCESS", name)
+	cursor, ok := page["nextCursor"].(string)
+	if !ok || page["latest"] != nil {
+		t.Fatal("expected a continuation past the failed build")
+	}
+	older := checkCLI("run", "find", "--limit", "1", "--result", "SUCCESS", "--cursor", cursor, name)
+	if older["latest"].(map[string]any)["number"] != float64(build.Number) {
+		t.Fatal("prior success missing from page two")
 	}
 	lookup, err := c.FindRuns(ctx, name, url.Values{"CHANNEL": {"candidate"}}, 10)
 	if err != nil {

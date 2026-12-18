@@ -2,6 +2,35 @@
 
 English | [简体中文](acceptance.zh-CN.md)
 
+## 2026-12-18 · Agent Skill discovery on Windows x64
+
+Public tool tree `fae4cf37` (0.2.0-rc.6), isolated projects and temporary settings. Claude Code 2.1.352 passed strict catalog validation, installed the pinned GitHub plugin via a local catalog, listed the namespaced command at initialization and reported up to date after refresh. The `skills` CLI 1.11.0 also installed the project Skill directly from GitHub. Claude Code listed the standalone command. OpenCode 1.17.9, GitHub Copilot CLI 1.0.128 and Pi 1.10.0 resolved the shared project Skill. The native Windows binaries from the plugin and shared Skill matched and passed offline checks, XML rendering and review.
+
+With both project directories present, OpenCode selected the Claude copy. Use one copy per session. The checks cover discovery and executable behavior. They do not measure model selection or live Jenkins access.
+
+To repeat standalone discovery with installed CLIs run `python tests/distribution.py dist/VERSION --harness claude opencode copilot pi` against a native build. List only installed hosts. Add `--codex` for the separate Codex installation test. See [installation](distribution.md#other-agents).
+
+
+## 2026-12-17 · Phase 1 offline baseline
+
+Windows x64, Go 1.26.4. The same synthetic loopback HTTP fixture in `tests/agent_tasks.py` measured the CLI built from `79d2b78` with `--baseline` and the working tree without it. Tasks run independently. Output size can vary slightly with port length.
+
+| Task | CLI calls (before → after) | HTTP requests (before → after) | stdout bytes (before → after) |
+|---|---|---|---|
+| T01 Find one name among 30 | 1 → 1 | 1 → 1 | 1051 → 202 |
+| T03 Check the only successful build by branch | 1 → 1 | 1 → 1 | 307 → 307 |
+| T16 Latest report | 2 → 1 | 4 → 3 | 708 → 401 |
+
+The baseline used API listing and local filtering, `run find`, and find followed by report. Current paths use `job search`, `run find` and direct report. Five records passed the workflow schema, including parameter discovery and cursor output. Go fixtures cover shifted pages, inaccessible folders, duplicate inputs, list encoding, latest-build pinning and rejection before requests. No live model or production Jenkins was involved. Bytes do not measure model tokens. New real Jenkins tests were compiled only.
+
+Substitute a native executable for BINARY and a fresh output path. Omit `--check` to regenerate the index. The check validates inline command and flag names in both Skill languages without executing examples.
+
+```sh
+python tools/command_reference.py BINARY --check
+python tests/agent_tasks.py BINARY --records tasks.jsonl
+python tests/validate_contracts.py tasks.jsonl
+```
+
 ## 2026-12-17 · GitHub plugin with bundled tools
 
 On Windows x64, Codex installed the staged `0.2.0-rc.5` plugin in an isolated home. All six binaries matched their platform ZIPs. With PATH empty, the installed Windows binary checked the connection, triggered and followed a build on loopback Jenkins 2.568.3, and verified its artifact. The packaged DPAPI launcher also authenticated. The 62-plugin suite passed and 430 records passed schema validation. This run executed only the Windows x64 binary.

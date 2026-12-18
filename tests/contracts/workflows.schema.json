@@ -205,6 +205,34 @@
         "revisions": {"$ref": "#/$defs/revisions"}
       }
     },
+    "jobSearch": {
+      "type":"object","additionalProperties":false,
+      "required":["schemaVersion","kind","matches","scanned","folders","truncated"],
+      "properties":{
+        "schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.job.search"},
+        "scanned":{"type":"integer","minimum":0,"maximum":10000},
+        "folders":{"type":"integer","minimum":1,"maximum":20},
+        "skipped":{"type":"integer","minimum":1,"maximum":19},
+        "truncated":{"type":"boolean"},
+        "matches":{"type":"array","maxItems":100,"items":{
+          "type":"object","required":["job"],"additionalProperties":false,
+          "properties":{"job":{"type":"string","minLength":1},"class":{"type":"string"},"buildable":{"type":"boolean"}}
+        }}
+      }
+    },
+    "parameterReport": {
+      "type":"object","additionalProperties":false,
+      "required":["schemaVersion","kind","job","source","parameters"],
+      "properties":{
+        "schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.run.parameters"},
+        "job":{"type":"string"},"source":{"enum":["config","history"]},
+        "scanned":{"type":"integer","minimum":0,"maximum":100},"configUnavailable":{"type":"boolean"},
+        "parameters":{"type":"array","items":{
+          "type":"object","required":["name"],"additionalProperties":false,
+          "properties":{"name":{"type":"string"},"type":{"type":"string"},"runs":{"type":"integer","minimum":1,"maximum":100}}
+        }}
+      }
+    },
     "runLookup": {
       "type": "object",
       "required": ["schemaVersion", "kind", "job", "buildable", "inQueue", "parameterNames", "scanned", "limit", "running", "latest"],
@@ -219,6 +247,7 @@
         "parameterNames": {"type": ["array", "null"], "items": {"type": "string"}},
         "scanned": {"type": "integer", "minimum": 0, "maximum": 100},
         "limit": {"type": "integer", "minimum": 1, "maximum": 100},
+        "nextCursor": {"type":"string","pattern":"^[a-f0-9]{16}[.][1-9][0-9]*[.][1-9][0-9]*$"},
         "unverified": {"type": "integer", "minimum": 0},
         "running": {"type": "array", "items": {"type": "integer", "minimum": 1}},
         "latest": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/runSummary"}]},
@@ -785,6 +814,8 @@
     {"$ref":"#/$defs/check"},
     {"$ref":"#/$defs/configDiff"},
     {"$ref":"#/$defs/nodeDoctor"},
+    {"$ref":"#/$defs/jobSearch"},
+    {"$ref":"#/$defs/parameterReport"},
     {"$ref":"#/$defs/preflight"},
     {"$ref":"#/$defs/report"},
     {"$ref":"#/$defs/fetch"},

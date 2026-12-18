@@ -6,6 +6,14 @@ English | [简体中文](architecture.zh-CN.md)
 
 JOps uses the Go standard library for networking and local state. It works with Jenkinsfile, JCasC, the official CLI and existing deployment tools. The toolkit embeds no language model and runs no background monitor.
 
+## Design principles
+
+Measure a complete agent task. Protect correctness, authorization, reproducibility and maintainability first. Then reduce human intervention, tool calls, requests, waiting and model tokens. Go straight to known jobs and builds. Fetch just enough evidence for the next decision, support deeper queries and disclose missing, partial or truncated results.
+
+For each capability, identify the steps it replaces, the decision or error it eliminates and how to verify the benefit. Compare jk on overlapping tasks. Keep existing simple solutions. General dashboards, persistent monitoring and exhaustive resource administration are out of scope.
+
+The agent decides whether and how to use JOps based on the user's goal, project constraints and available evidence. The Skill explains capabilities, trade-offs and acceptance criteria. Example requests illustrate the reasoning and can be phrased in any language. The CLI handles deterministic protocols, filtering, correlation and verification. Projects own delivery requirements. Approximate matches aid discovery only. Preserve exact targets, approval, drift checks, recovery and read-back verification when shortening workflows.
+
 ## One system, four components
 
 - Root `SKILL.md` routes installation, configuration, orchestration, execution and repair to the relevant tools and guides.

@@ -8,9 +8,9 @@
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.zh-CN.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**面向 AI Agent 的 Jenkins 工程与运维工具包。**
+**面向 AI Agent 的 Jenkins CI/CD 工程 Skill。**
 
-**JOps** 帮助 AI 编程助手和工程师设计与维护流水线、跟踪构建、定位故障并核验制品。编程助手结合目标仓库的约定编写 Jenkinsfile 和构建脚本。JOps 提供可复用的工程方法与执行工具，让助手用简短的结果判断下一步，需要时再查看完整配置和日志。
+**JOps** 帮助 Agent 搭建和维护流水线、执行构建、定位故障、验证交付。在保证工程质量、授权边界和结果正确的前提下，尽量减少操作步骤、等待时间和模型 Token 消耗。Agent 按项目约定编写 Jenkinsfile 和构建脚本，`jops` 负责重复操作，默认返回下一步需要的证据。详见[设计原则](docs/architecture.zh-CN.md)和[研发路线图](docs/roadmap.zh-CN.md)。
 
 - **Codex Plugin** 可[从 GitHub 安装](#通过-codex-安装)，也可使用[本地插件 ZIP](docs/distribution.zh-CN.md#本地安装-codex-插件)。两者都内置 Skill、文档和 `jops`。
 - **Agent Skill** 通过 [SKILL.md](SKILL.zh-CN.md) 和 [操作速查](docs/agent-playbook.zh-CN.md) 帮助 Claude Code、Codex 和 OpenCode 等助手按任务选择最短操作路径。
@@ -39,9 +39,21 @@ codex plugin marketplace upgrade jops
 codex plugin add jops-for-jenkins@jops
 ```
 
+## Claude Code、OpenCode、GitHub Copilot CLI 和 Pi
+
+在项目根目录**任选一条**。第一条安装到 Claude Code，第二条为 OpenCode、Copilot CLI 和 Pi 安装一份共享的项目 Skill。两条命令均从分发分支获取文档和六个平台的内置工具。
+
+```sh
+npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-plugin/skills/jops-for-jenkins -a claude-code
+npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-plugin/skills/jops-for-jenkins -a opencode github-copilot pi
+```
+
+新开会话，直接问“帮我看看昨天为什么打包失败了，只排查”。[安装指南](docs/distribution.zh-CN.md#其他-agent)提供 Claude Code 原生市场、更新、离线 ZIP 和加载验证方法。同一会话只启用一份。
+
+
 ## 对 Agent 说什么
 
-直接描述要完成的事。Agent 先看当前项目如何构建、出包和发布，再判断哪一步适合用 JOps。下表是常见任务和预期交付，实际选用的工具取决于项目现场。
+用你习惯的语言说清楚想得到什么结果，无需点名工具或照抄示例。Agent 会结合你的目标和项目实际的构建、交付方式，判断哪个环节适合用 JOps。下表展示几种可能的处理方式。
 
 | 你可以这样说 | Agent 会做什么 | 你拿到什么 |
 |---|---|---|

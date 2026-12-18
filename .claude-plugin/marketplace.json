@@ -1,0 +1,16 @@
+{
+  "name": "jops",
+  "owner": {"name": "PerrinYong"},
+  "metadata": {"description": "JOps for Jenkins with bundled tools for Windows, macOS and Linux."},
+  "plugins": [{
+    "name": "jops-for-jenkins",
+    "description": "Set up project CI/CD, automate builds and packaging, diagnose failures and verify delivery with Jenkins.",
+    "source": {
+      "source": "url",
+      "url": "https://github.com/PerrinYong/jops-for-jenkins.git",
+      "ref": "codex-plugin",
+      "sha": "bf4e6a4026642c295ba93cfa12db7559caedcc89"
+    },
+    "strict": false
+  }]
+}

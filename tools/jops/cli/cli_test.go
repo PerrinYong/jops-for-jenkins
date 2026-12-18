@@ -18,7 +18,7 @@ func TestHelpRoutesToImplementedCommandGroups(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
 	}
-	for _, command := range []string{"discover", "connection inspect", "api", "run find", "run trigger", "--follow", "run watch|inspect|log|diagnose", "job render|render-scm|plan|apply|inspect|export|verify", "node list|inspect", "queue list", "plugin inventory", "jcasc schema|check"} {
+	for _, command := range []string{"discover", "connection inspect", "api", "run find", "run trigger", "--follow", "job search", "run params", "run watch", "run inspect|diagnose", "run log", "job render|render-scm|plan|apply|inspect|export|verify", "node list|inspect", "queue list", "plugin inventory", "jcasc schema|check"} {
 		if !strings.Contains(stdout.String(), command) {
 			t.Fatalf("help omitted %q", command)
 		}

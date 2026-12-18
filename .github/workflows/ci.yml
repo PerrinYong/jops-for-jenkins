@@ -28,6 +28,15 @@ jobs:
         run: |
           python -m pip install jsonschema==4.26.0
           python tests/validate_contracts.py
+      - name: Verify CLI references, Skill examples and offline tasks
+        shell: bash
+        run: |
+          binary="./jops$(go env GOEXE)"
+          python tools/command_reference.py "$binary" --check
+          python tests/agent_tasks.py "$binary" --records dist/tasks.jsonl
+          python tests/validate_contracts.py dist/tasks.jsonl
+      - name: Build the desktop directory candidate
+        run: |
           python tools/package.py --directory --out dist/directory-check
           python tests/distribution.py dist/native --directory dist/directory-check
       - name: Run the pinned GitHub plugin binary on the native host

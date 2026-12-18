@@ -2,7 +2,7 @@
 
 English | [简体中文](distribution.zh-CN.md)
 
-Codex runs JOps locally. Online operations need an existing account and a route to Jenkins. Enable one copy of the Skill per session.
+Your agent runs JOps on its execution host. Online operations need an existing account and a route to Jenkins. Enable one copy of the Skill per session.
 
 ## GitHub marketplace
 
@@ -27,6 +27,45 @@ codex plugin add jops-for-jenkins@jops
 
 Restart the session and repeat the offline check. The Skill and all six binaries update together, including when upgrading from the external-CLI edition. Jenkins profiles and any standalone CLI stay untouched. To uninstall, run `codex plugin remove jops-for-jenkins@jops`, then `codex plugin marketplace remove jops`.
 
+## Other agents
+
+Choose one installation per agent. The Skill requires local shell access for operations. A chat client without a local executor can still read the guides.
+
+### Claude Code marketplace
+
+When the GitHub default branch contains `.claude-plugin/marketplace.json`, use the following commands. Before publication, replace the repository argument with the absolute path to this checkout. The [catalog](https://code.claude.com/docs/en/plugins/marketplace-reference) pins the same public tools as Codex.
+
+```sh
+claude plugin marketplace add PerrinYong/jops-for-jenkins
+claude plugin install jops-for-jenkins@jops
+claude plugin list --json
+```
+
+Update with `claude plugin marketplace update jops` followed by `claude plugin update jops-for-jenkins@jops`. Restart Claude Code and look for `/jops-for-jenkins:jops-for-jenkins`. To remove it use `claude plugin uninstall jops-for-jenkins@jops`, then `claude plugin marketplace remove jops`.
+
+### Project or personal Skill
+
+| Host | Project | Personal | Check after restart |
+|---|---|---|---|
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `~/.claude/skills/` | `/jops-for-jenkins` |
+| [OpenCode](https://opencode.ai/docs/skills/) | `.agents/skills/` | `~/.config/opencode/skills/` | `opencode debug skill` |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) | `.agents/skills/` | `~/.copilot/skills/` | `copilot skill list --json` |
+| [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) | `.agents/skills/` | `~/.agents/skills/` | `/skill:jops-for-jenkins` |
+
+From a trusted project root with Node and npm, choose **one** [skills CLI](https://github.com/vercel-labs/skills) command. The first targets Claude Code. The second uses a shared project directory. Keep just the agent names you use. Review the source and destination before accepting.
+
+```sh
+npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-plugin/skills/jops-for-jenkins -a claude-code
+npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-plugin/skills/jops-for-jenkins -a opencode github-copilot pi
+```
+
+Use `npx skills@1.11.0 update jops-for-jenkins -p` for project updates. Check the commit in `skills-lock.json` and review changes before committing any vendored binaries. These commands follow the packaged `codex-plugin` branch. Installing the repository root on `main` selects the development source, which requires Go. For a fixed revision substitute a verified full commit for the branch or use a [Skill ZIP](#zip-selection).
+
+For offline installation extract that ZIP into one directory above. Check for `jops-for-jenkins/SKILL.md`, matching guides and `bin/`. Keep the directory intact. On upgrade replace only that Skill after checking the new bundle. For other hosts with Agent Skills support, use their documented search path and check discovery. Respect project trust settings. OpenCode and Copilot may also discover `.claude/skills/`. Check the reported path before adding another copy.
+
+Ask for an offline version check, then review a local Job XML. The GitHub Skill uses `bin/<os>-<arch>/jops`, the platform ZIP uses `bin/jops` (add `.exe` on Windows). Both resolve from the loaded Skill. Keep connection profiles outside the Skill and follow [first connection](#first-connection) for online work.
+
+
 ## ZIP selection
 
 Choose one ZIP for the **machine running your agent or CLI**. Each bundle works without Go, Python, daemons or additional Jenkins plugins.
@@ -34,7 +73,7 @@ Choose one ZIP for the **machine running your agent or CLI**. Each bundle works 
 | Bundle | Install | Entry |
 |---|---|---|
 | CLI | Extract to a private versioned directory. Add `bin` to PATH or invoke directly. | `jops` or `jops.exe` |
-| Skill | Extract into a project's `.agents/skills/` or a supported user directory such as `~/.agents/skills/`. | `jops-for-jenkins/SKILL.md` and adjacent `bin/` |
+| Skill | Extract once into the [project or personal skills directory](#other-agents) for your host. | `jops-for-jenkins/SKILL.md` and adjacent `bin/` |
 | Codex Plugin | Keep the complete extracted ZIP including `.agents/` in a stable private folder. Register it below. | One managed skill with its own `bin/` |
 
 Look for `jops-for-jenkins-<version>-<cli|skill|plugin>-<windows|darwin|linux>-<amd64|arm64>.zip`. Choose amd64 for x64 and arm64 for native Apple silicon or Windows on ARM. Verify the exact filename and SHA-256 against trusted `SHA256SUMS` before extracting. Use `Get-FileHash FILE.zip -Algorithm SHA256`, `sha256sum FILE.zip` or `shasum -a 256 FILE.zip`. A matching checksum alone cannot establish publisher identity. On Unix use `unzip` to preserve executable permissions. Enable only one skill entry per session.
@@ -77,7 +116,7 @@ Add `--codex` to test the extracted plugin through a temporary local catalog and
 
 Run `python tools/package.py --github` with the pinned CI Go toolchain. The new `dist/github/VERSION` tree contains only plugin files. Verify the six binaries against the platform builds with `python tests/distribution.py dist/VERSION --all --github-tree dist/github/VERSION`. For an installation test add `--codex`.
 
-Commit exactly this tree on top of `codex-plugin`. Record Unix `bin/*/jops` as Git mode `100755` even on Windows. Push that branch, then pin the full commit in `plugins[0].source.sha` in `.agents/plugins/marketplace.json` on `main`. After push, use `--codex --github` instead of `--github-tree ...` to test public installation and refresh. No CLI release is required.
+Commit exactly this tree on top of `codex-plugin`. Record Unix `bin/*/jops` as Git mode `100755` even on Windows. Push that branch, then pin the full commit in `plugins[0].source.sha` in both `.agents/plugins/marketplace.json` and `.claude-plugin/marketplace.json` on `main`. After push, use `--codex --github` instead of `--github-tree ...` to test public installation and refresh. No CLI release is required.
 
 ## First connection
 

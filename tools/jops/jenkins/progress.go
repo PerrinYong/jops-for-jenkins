@@ -144,10 +144,11 @@ func (t *Tracker) Poll(ctx context.Context, c *Client, job string, n int) Progre
 }
 
 func (c *Client) Report(ctx context.Context, job string, n int, full bool) (map[string]any, *Build, error) {
-	b, e := c.Build(ctx, job, n)
+	b, e := c.InspectBuild(ctx, job, n)
 	if e != nil {
 		return nil, nil, e
 	}
+	n = b.Number
 	p := new(Tracker).Poll(ctx, c, job, n)
 	path, _ := JobPath(job)
 	var info struct {

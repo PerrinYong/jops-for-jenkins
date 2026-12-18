@@ -25,6 +25,9 @@
 
 | 已知 | 直接执行 | 看什么 |
 |---|---|---|
+| 只知 Folder | `job search --folder team --depth 1` | 逐级缩小范围，检查 `truncated` |
+| 最近成功 | `run find --since 7d --result SUCCESS team/app` | 无匹配且有 `nextCursor` 时，按需带相同过滤条件和 `--cursor` 续查 |
+| 最新执行 | `run report team/app` | 后续核验使用返回的编号，自动构建可能并发 |
 | Job、分支、版本 | `run find --param BRANCH=main --param VERSION=1.2 team/app` | `latest` 看最新匹配，`previousSuccess` 仅供追溯 |
 | 构建号 | `run report team/app 42` | 终态、SCM、阶段证据、归档链接 |
 | 失败编号 | `run diagnose --max-bytes 8192 team/app 42` | 首个失败阶段、日志尾部。另查外部回执 |

@@ -472,10 +472,14 @@ Usage:
   jops connection inspect|test [--url URL] [--no-proxy]
   jops api [options] <relative-endpoint>
   jops run preflight [--node LABEL] [--param KEY=VALUE] [--show-default NAME] <job>
-  jops run find [--param KEY=VALUE] [--limit 25] <job>
+  jops job search [--folder PATH] [--depth 2] [--limit 20] [fragment]
+  jops run params [--source auto|config|history] [--limit 25] <job>
+  jops run find [--param KEY=VALUE] [--limit 25] [--since 7d] [--result SUCCESS] [--cursor VALUE] <job>
   jops run trigger --apply --out ticket.json [--follow --progress stages] [--param KEY=VALUE] <job>
-  jops run watch|inspect|log|diagnose [options] [job] [number]
-  jops run report [--full] [--match GLOB --dir NEW] <job> <number>
+  jops run watch [options] [job] [number]
+  jops run inspect|diagnose [options] <job> [number]
+  jops run log [options] <job> <number>
+  jops run report [--full] [--match GLOB --dir NEW] <job> [number]
   jops artifact fetch --match GLOB [--dir NEW] [--expected-sha SHA256] <job> <number>
   jops job review <config.xml>
   jops job diff <before.xml> <after.xml>

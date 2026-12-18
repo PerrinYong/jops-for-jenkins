@@ -1,4 +1,4 @@
-"""Install each bundle outside the checkout. Optionally use Codex and a disposable Jenkins."""
+"""Install each bundle outside the checkout. Optionally probe local agents or a disposable Jenkins."""
 import argparse
 import hashlib
 import json
@@ -64,6 +64,7 @@ def check_listing(files):
     for prompt in prompts:
         field(prompt, 128)
         check("@" not in prompt, "Prompt mention")
+        check(not re.search(r"[\u4e00-\u9fff]", prompt), "Chinese text in English prompt")
     check(len(listing["capabilities"]) <= 20, "Capability count")
     for capability in listing["capabilities"]:
         field(capability, 120)
@@ -82,13 +83,21 @@ def check_listing(files):
     check(width == height and width >= 48 and len(svg) <= 5*1024**2, "Icon dimensions")
 
 
-def audit_directory(folder):
+def audit_catalogs():
     catalog = json.loads((ROOT / ".agents/plugins/marketplace.json").read_bytes())
     item, = catalog["plugins"]
     source = item["source"]
     check(catalog["name"] == "jops" and item["name"] == NAME and
           source["source"] == "url" and source["url"] == f"https://github.com/{GITHUB}.git" and
           re.fullmatch("[0-9a-f]{40}", source["sha"]), "Expected a pinned GitHub plugin")
+    claude = json.loads((ROOT / ".claude-plugin/marketplace.json").read_bytes())
+    entry, = claude["plugins"]
+    check(claude["name"] == catalog["name"] and entry["name"] == NAME and
+          entry["source"] == dict(source, ref="codex-plugin") and entry["strict"] is False,
+          "Claude Code and Codex must install the same pinned GitHub tree")
+
+
+def audit_directory(folder):
     path = folder / f"{NAME}-{VERSION}-directory.zip"
     check(path.stat().st_size <= 100_000_000, "ZIP exceeds 100 MB")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -113,6 +122,9 @@ def audit_directory(folder):
                 if "://" not in link:
                     check(os.path.normpath(Path(name).parent / link).replace("\\", "/") in files, f"Broken link {name} -> {link}")
         if name.startswith(base + "SKILL"):
+            description = data.decode().partition("description: ")[2].partition("\n")[0]
+            check(bool(re.search(r"[\u4e00-\u9fff]", description)) == name.endswith(".zh-CN.md"),
+                  f"Skill description language mismatch in {name}")
             check(data.startswith(f"---\nname: {NAME}\ndescription: ".encode()) and
                   f"doctor --offline --expect-version {VERSION}" in data.decode() and
                   all(k in data for k in (b"`external`", b"doctor --profile", b"run preflight", b"run trigger --apply",
@@ -161,6 +173,7 @@ def cli_binary(folder, target, version):
 
 
 def audit(folder, version, targets):
+    audit_catalogs()
     names = {f"{NAME}-{version}-{kind}-{t}.zip" for t in targets for kind in ("cli", "skill", "plugin")}
     checksums = (folder / "SHA256SUMS").read_text().splitlines()
     sums = {name: digest for digest, name in (row.split("  ") for row in checksums)}
@@ -307,6 +320,63 @@ def install(folder, root, version, env, codex):
     return [cli, skill / NAME, plugin / "skills" / NAME]
 
 
+def probe_skills(agents, skill, env):
+    """Exercise the installed CLIs' loaders without sending prompts or using model accounts."""
+    home = Path(env["HOME"])
+    isolated = {k: v for k, v in env.items() if not k.startswith(
+        ("ANTHROPIC_", "CLAUDE_", "COPILOT_", "OPENCODE_", "PI_", "GITHUB_", "GH_"))}
+    isolated.update(CLAUDE_CONFIG_DIR=str(home / "claude"), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
+                    COPILOT_HOME=str(home / "copilot"), PI_CODING_AGENT_DIR=str(home / "pi"),
+                    XDG_CACHE_HOME=str(home / "cache"), XDG_DATA_HOME=str(home / "data"),
+                    XDG_STATE_HOME=str(home / "state"), OPENCODE_DISABLE_MODELS_FETCH="true",
+                    OPENCODE_DISABLE_AUTOUPDATE="true", OPENCODE_DISABLE_DEFAULT_PLUGINS="true")
+    expected = (skill / "SKILL.md").read_text(encoding="utf-8").split("---\n", 2)[1]
+    for agent in dict.fromkeys(agents):
+        # OpenCode and Copilot can also see .claude/skills and may prefer that copy.
+        project = home / "claude-project" if agent == "claude" else skill.parents[2]
+        project.mkdir(exist_ok=True)
+        exe = shutil.which(agent)
+        check(exe, f"{agent} CLI not found")
+
+        def request(*args, payload=None):
+            p = subprocess.run([exe, *args], cwd=project, env=isolated, timeout=60, check=True,
+                               input=json.dumps(payload) + "\n" if payload else "",
+                               capture_output=True, encoding="utf-8", errors="replace")
+            return p.stdout
+
+        if agent == "claude":
+            request("plugin", "validate", str(ROOT / ".claude-plugin/marketplace.json"), "--strict")
+            # Claude Code reads .claude/skills. Only copy our known test bundle.
+            dest = project / ".claude/skills" / NAME
+            shutil.copytree(skill, dest)
+            raw = request("-p", "--no-session-persistence", "--input-format", "stream-json",
+                          "--output-format", "stream-json", "--verbose",
+                          payload={"type": "control_request", "request_id": "init",
+                                   "request": {"subtype": "initialize"}})
+            response, = [r["response"]["response"] for r in map(json.loads, raw.splitlines())
+                         if r["type"] == "control_response"]
+            check(sum(c["name"] == NAME for c in response["commands"]) == 1, "Claude Skill missing")
+            run(dict(isolated, PATH=""), project, dest / "bin" / EXE,
+                "doctor", "--offline", "--expect-version", VERSION)
+            print("Claude Code discovered", NAME, flush=True)
+            continue
+        if agent == "opencode":
+            item, = [s for s in json.loads(request("debug", "skill")) if s["name"] == NAME]
+            path = Path(item["location"])
+        elif agent == "copilot":
+            item, = [s for s in json.loads(request("skill", "list", "--json")) if s["name"] == NAME]
+            check(item["enabled"] and item["source"] == "project", "Copilot project Skill disabled")
+            path = Path(item["path"]) / "SKILL.md"
+        elif agent == "pi":
+            raw = request("--mode", "rpc", "--no-session", "--offline", "--approve", "--no-extensions",
+                          payload={"type": "get_commands"})
+            item, = [s for s in json.loads(raw)["data"]["commands"] if s["name"] == "skill:" + NAME]
+            path = Path(item["sourceInfo"]["path"])
+        check(path.samefile(skill / "SKILL.md") and item["description"] and item["description"] in expected,
+              f"{agent} loaded a different Skill")
+        print(agent, "discovered", NAME, flush=True)
+
+
 def smoke(folder, root, args):
     cwd = root / "caller"
     cwd.mkdir()
@@ -355,6 +425,8 @@ def smoke(folder, root, args):
         if i and args.codex:
             remove_plugin(env, cwd)
         paths = install(folder if version == VERSION else root / "older", root, version, env, args.codex)
+        if version == VERSION and args.harness:
+            probe_skills(args.harness, paths[1], env)
         executables = [d / "bin" / EXE for d in paths]
         if version == VERSION and (args.github or args.github_tree):
             if args.codex:
@@ -423,6 +495,8 @@ if __name__ == "__main__":
     parser.add_argument("--directory", type=Path, help="also verify the desktop ZIP with the separately installed CLI")
     parser.add_argument("--all", action="store_true", help="require all 18 bundles")
     parser.add_argument("--codex", action="store_true")
+    parser.add_argument("--harness", nargs="+", choices=["claude", "opencode", "copilot", "pi"],
+                        help="check standalone Skill discovery with installed CLIs (no model calls)")
     github = parser.add_mutually_exclusive_group()
     github.add_argument("--github", action="store_true", help="install and refresh from public GitHub")
     github.add_argument("--github-tree", type=Path, help="verify the staged GitHub plugin")

@@ -325,7 +325,7 @@ func (c *Client) AuthCheck(ctx context.Context, job string, connection bool) (ma
 }
 
 func (c *Client) Preflight(ctx context.Context, job string, filters url.Values, limit int, selectors, show []string) (map[string]any, error) {
-	lookup, e := c.findRuns(ctx, job, filters, limit, true)
+	lookup, e := c.findRuns(ctx, job, filters, HistoryPage{Limit: limit}, true)
 	if e != nil {
 		return nil, e
 	}
@@ -350,7 +350,10 @@ func (c *Client) Preflight(ctx context.Context, job string, filters url.Values, 
 					continue
 				}
 				found = true
-				if len(p.Choices) > 0 && !slices.Contains(p.Choices, values[0]) || p.Type == "Boolean" && values[0] != "true" && values[0] != "false" {
+				scalar := p.Type == "Choice" || p.Type == "Boolean" || p.Type == "String"
+				badChoice := len(p.Choices) > 0 && !slices.Contains(p.Choices, values[0])
+				badBoolean := p.Type == "Boolean" && values[0] != "true" && values[0] != "false"
+				if (scalar && len(values) > 1) || badChoice || badBoolean {
 					mismatches = append(mismatches, name)
 				}
 			}

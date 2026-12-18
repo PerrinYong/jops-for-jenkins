@@ -2,6 +2,35 @@
 
 [English](acceptance.md) | 简体中文
 
+## 2026-12-18 · Windows x64 多宿主 Skill 发现
+
+使用公开工具包 `fae4cf37`（0.2.0-rc.6）、独立测试项目及临时配置。Claude Code 2.1.352 严格校验市场清单，通过本地市场从 GitHub 安装固定版本，初始化时列出带命名空间的技能命令，刷新后报告已是最新版。通过 `skills` CLI 1.11.0 也能从 GitHub 直接安装项目 Skill。Claude Code 列出独立技能命令。OpenCode 1.17.9、GitHub Copilot CLI 1.0.128 和 Pi 1.10.0 均找到共享的项目 Skill。插件与共享 Skill 的 Windows 工具一致，均通过离线自检、XML 生成和审查。
+
+两个项目技能目录均有副本时，OpenCode 选中了 Claude 目录中的版本。建议同一会话只启用一份。验收覆盖技能发现和内置工具执行，未评估各模型的自动选择率或生产 Jenkins 连接。
+
+针对本机平台构建的包，运行 `python tests/distribution.py dist/VERSION --harness claude opencode copilot pi` 可复验独立技能发现，仅列出已安装的宿主。加 `--codex` 可同时执行 Codex 安装测试。详见[安装指南](distribution.zh-CN.md#其他-agent)。
+
+
+## 2026-12-17 · 第一阶段离线基线
+
+Windows x64，Go 1.26.4。同一份 `tests/agent_tasks.py` 使用合成的本地 HTTP 响应。对照为 `79d2b78` 编译的 CLI 加 `--baseline`，新版使用工作区源码。每项独立运行。标准输出包含回环端口，端口位数可使字节数略有变化。
+
+| 任务 | CLI 调用（旧 → 新） | HTTP 请求（旧 → 新） | stdout 字节（旧 → 新） |
+|---|---|---|---|
+| T01 从 30 项中定位一个名称 | 1 → 1 | 1 → 1 | 1051 → 202 |
+| T03 按分支核对唯一的成功构建 | 1 → 1 | 1 → 1 | 307 → 307 |
+| T16 最新报告 | 2 → 1 | 4 → 3 | 708 → 401 |
+
+旧路径分别为 API 列出后本地过滤、`run find`、先 find 再 report。新路径为 `job search`、`run find`、直接 report。5 条输出通过工作流 Schema。脚本还检查参数来源和续页游标。Go 模拟测试覆盖分页漂移、无权访问子目录、重复输入、列表编码、最新构建证据绑定和无效选项请求前拒绝。未使用在线模型或业务 Jenkins，不能由字节数推算 Token 成本。新增真实 Jenkins 用例仅做编译检查。
+
+使用本机编译的程序替换 BINARY，选择新的输出路径。更新索引时去掉 `--check`。索引检查会对照双语 Skill 行内示例的命令与选项名称，不执行示例。
+
+```sh
+python tools/command_reference.py BINARY --check
+python tests/agent_tasks.py BINARY --records tasks.jsonl
+python tests/validate_contracts.py tasks.jsonl
+```
+
 ## 2026-12-17 · GitHub 插件内置工具
 
 Windows x64 上，Codex 在隔离目录安装了待发布的 `0.2.0-rc.5` 插件。六个平台的程序均与对应 ZIP 一致。清空 PATH 后，安装目录中的 Windows 程序在本机隔离 Jenkins 2.568.3 上检查连接、触发并跟踪构建、核验制品。包内 DPAPI 启动器也通过了认证。62 插件验收通过，430 条记录通过契约校验。本轮只执行了 Windows x64 程序。

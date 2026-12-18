@@ -25,6 +25,9 @@ Example reply (illustrative): “Yesterday's Windows build #42 failed to archive
 
 | Known | Run | Check |
 |---|---|---|
+| Folder only | `job search --folder team --depth 1` | Narrow the scope and check `truncated` |
+| Recent success | `run find --since 7d --result SUCCESS team/app` | On a miss, continue with the same filters and `--cursor` if `nextCursor` is present |
+| Latest execution | `run report team/app` | Pin the returned number for further checks, concurrent builds can start |
 | Job, branch, version | `run find --param BRANCH=main --param VERSION=1.2 team/app` | `latest` is the newest match. Use `previousSuccess` only for history |
 | Build number | `run report team/app 42` | Result, SCM, stage evidence and archive links |
 | Failed run | `run diagnose --max-bytes 8192 team/app 42` | First failed stage and log tail. Check external receipts separately |

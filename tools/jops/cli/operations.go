@@ -63,7 +63,11 @@ func writeJSON(out io.Writer, c *jenkins.Client, v any) error {
 }
 
 func runOperation(group string, args []string, stdout, stderr io.Writer) int {
-	if group == "job" && len(args) > 0 && args[0] == "review" {
+	if group == "job" && len(args) > 0 && (args[0] == "review" || args[0] == "diff") {
+		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+			fmt.Fprintln(stderr, "job review CONFIG.xml or job diff BEFORE.xml AFTER.xml")
+			return 0
+		}
 		return runLocalXML(args, stdout, stderr)
 	}
 	if group == "job" && len(args) > 0 && args[0] == "render" {
@@ -80,43 +84,68 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(group+" "+op, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	conn := bindConnectionFlags(fs)
-	apply := fs.Bool("apply", false, "confirm this exact server mutation after reviewing the target")
-	file := fs.String("file", "", "desired XML, plan or ticket file")
-	resume := fs.String("resume", "", "resume watch from the last durable ticket in a JSONL checkpoint")
-	checkpoint := fs.String("checkpoint", "", "new JSONL event checkpoint file; flushed after every event")
-	out := fs.String("out", "", "create a new local result file (never overwrite)")
-	snapshot := fs.String("snapshot", "", "new private recovery XML file for configuration updates")
-	sensitiveOutput := fs.Bool("sensitive-output", false, "acknowledge raw XML can contain secrets; write only to a private file")
-	expectedSHA := fs.String("expected-sha", "", "expected config digest or single downloaded artifact SHA-256")
-	create := fs.Bool("create", false, "plan a new job; never overwrite an existing job")
-	interval := fs.Duration("interval", 2*time.Second, "watch poll interval")
-	wait := fs.Duration("wait", 15*time.Minute, "total watch/diagnose deadline")
-	start := fs.Int64("start", 0, "progressive log server byte offset")
-	maxBytes := int64(64 << 10)
-	if group == "artifact" || group == "run" && op == "report" {
-		maxBytes = 512 << 20
-	}
-	budget := fs.Int64("max-bytes", maxBytes, "maximum log or total download bytes")
-	var follow, changesOnly bool
-	var limit int
-	if group == "run" {
-		switch op {
-		case "find", "preflight":
-			fs.IntVar(&limit, "limit", 25, "visible builds to scan (1..100)")
-		case "trigger":
-			fs.BoolVar(&follow, "follow", false, "sync ticket then watch state changes until completion")
-		case "watch":
-			fs.BoolVar(&changesOnly, "changes-only", false, "omit repeated queue and running polls from stdout")
-		}
-	}
-	var selectors, defaults headerFlags
-	var progress, match, dir string
-	var full, all bool
-	computeSHA := true
 	command := group + " " + op
+	var apply, sensitiveOutput, create, follow, changesOnly, full, all bool
+	var file, resume, checkpoint, out, snapshot, expectedSHA, progress, match, dir string
+	var folder, since, resultFilter, cursor, source string
+	var limit, depth int
+	var start, budget int64
+	var selectors, defaults, params, lists headerFlags
+	computeSHA := true
+	interval := 2 * time.Second
+	wait := fs.Duration("wait", 15*time.Minute, "total operation deadline")
+	if command != "run watch" {
+		fs.StringVar(&out, "out", "", "create a new output file, required for trigger and export")
+	}
+	if command == "job apply" || command == "run trigger" {
+		fs.BoolVar(&apply, "apply", false, "confirm this exact server mutation after reviewing the target")
+	}
+	if command == "run find" || command == "run preflight" || command == "run trigger" {
+		fs.Var(&params, "param", "non-secret KEY=VALUE, one value per name")
+		fs.Var(&lists, "param-list", "non-secret KEY=JSON_ARRAY of strings, one list per name")
+	}
+	if command == "run find" || command == "run preflight" || command == "run params" {
+		fs.IntVar(&limit, "limit", 25, "visible builds per scan (1..100)")
+	}
 	switch command {
+	case "job search":
+		fs.StringVar(&folder, "folder", "", "start at this exact folder path")
+		fs.IntVar(&depth, "depth", 2, "levels to search including direct children (1..5)")
+		fs.IntVar(&limit, "limit", 20, "maximum matches (1..100)")
+	case "run params":
+		fs.StringVar(&source, "source", "auto", "parameter names/types from auto, config or history")
+	case "run find":
+		fs.StringVar(&since, "since", "", "inclusive RFC3339 timestamp or lookback such as 24h or 7d")
+		fs.StringVar(&resultFilter, "result", "", "SUCCESS, FAILURE, UNSTABLE, ABORTED or NOT_BUILT")
+		fs.StringVar(&cursor, "cursor", "", "nextCursor from the previous page of this job")
 	case "run trigger", "run watch":
+		fs.DurationVar(&interval, "interval", interval, "watch poll interval")
+		fs.StringVar(&checkpoint, "checkpoint", "", "new JSONL event checkpoint, flushed after every event")
 		fs.StringVar(&progress, "progress", "", "stages: emit stage transitions, requires --follow on trigger")
+		if op == "trigger" {
+			fs.BoolVar(&follow, "follow", false, "sync ticket then watch changes until completion")
+		} else {
+			fs.StringVar(&resume, "resume", "", "resume from a JSONL checkpoint")
+			fs.StringVar(&file, "file", "", "read a saved build ticket")
+			fs.BoolVar(&changesOnly, "changes-only", false, "omit repeated queue and running polls")
+		}
+	case "job plan":
+		fs.StringVar(&file, "file", "", "desired XML file")
+		fs.BoolVar(&create, "create", false, "plan a new job")
+	case "job apply":
+		fs.StringVar(&file, "file", "", "reviewed plan file")
+		fs.StringVar(&snapshot, "snapshot", "", "new private recovery XML file for updates")
+	case "job export":
+		fs.BoolVar(&sensitiveOutput, "sensitive-output", false, "acknowledge sensitive XML, use a private directory")
+	case "job verify":
+		fs.StringVar(&expectedSHA, "expected-sha", "", "expected configuration SHA-256")
+	case "jcasc check":
+		fs.StringVar(&file, "file", "", "JCasC YAML file")
+	case "run log", "run diagnose":
+		fs.Int64Var(&budget, "max-bytes", 64<<10, "maximum log bytes")
+		if op == "log" {
+			fs.Int64Var(&start, "start", 0, "progressive log server byte offset")
+		}
 	case "run preflight", "job inspect":
 		fs.Var(&defaults, "show-default", "explicitly include this non-secret string parameter default")
 		if op == "preflight" {
@@ -125,22 +154,26 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 	case "node inspect", "node doctor":
 		fs.BoolVar(&all, "all", false, "all visible nodes")
 	case "run report", "artifact fetch":
+		fs.StringVar(&expectedSHA, "expected-sha", "", "expected SHA-256 for a single matched download")
+		fs.Int64Var(&budget, "max-bytes", 512<<20, "total download budget")
 		fs.StringVar(&match, "match", "", "download artifacts matching a basename or slash-separated path glob")
 		fs.StringVar(&dir, "dir", "", "new output directory (default: new temporary directory)")
 		fs.BoolVar(&computeSHA, "sha256", true, "SHA-256 always computed on download")
 		if op == "report" {
 			fs.BoolVar(&full, "full", false, "include all build and artifact metadata")
 		}
+	case "auth check", "connection test", "run inspect", "node list", "plugin inventory", "queue list", "jcasc schema":
+	default:
+		fmt.Fprintln(stderr, "unknown operation")
+		return 2
 	}
-	var params headerFlags
-	fs.Var(&params, "param", "non-secret build parameter KEY=VALUE; repeatable")
 	if err := fs.Parse(args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2
 	}
-	if *wait <= 0 || *interval <= 0 {
+	if *wait <= 0 || interval <= 0 {
 		fmt.Fprintln(stderr, "wait and interval must be positive")
 		return 2
 	}
@@ -152,12 +185,30 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "use --progress stages with run watch or run trigger --follow")
 		return 2
 	}
-	if command == "job diff" {
-		if *out != "" {
-			fmt.Fprintln(stderr, "job diff takes two XML paths and writes to stdout")
+	used := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { used[f.Name] = true })
+	for _, key := range []string{"expected-sha", "cursor", "since", "result", "match", "checkpoint", "file", "out", "resume", "progress", "dir", "folder", "snapshot"} {
+		if used[key] && strings.TrimSpace(fs.Lookup(key).Value.String()) == "" {
+			fmt.Fprintf(stderr, "--%s cannot be empty\n", key)
 			return 2
 		}
-		return runLocalXML(append([]string{op}, fs.Args()...), stdout, stderr)
+	}
+	if command == "run trigger" && !follow && (used["interval"] || used["checkpoint"] || used["progress"]) {
+		fmt.Fprintln(stderr, "--interval, --checkpoint and --progress require --follow")
+		return 2
+	}
+	if command == "run report" && match == "" && (used["max-bytes"] || used["sha256"] || used["dir"] || used["expected-sha"]) {
+		fmt.Fprintln(stderr, "download options require --match")
+		return 2
+	}
+	if command == "run params" && source == "config" && used["limit"] {
+		fmt.Fprintln(stderr, "--limit only applies to history or auto")
+		return 2
+	}
+	values, err := runParameters(params, lists)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
 	}
 	c, err := newClient(conn)
 	if err != nil {
@@ -168,14 +219,10 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, *wait)
 	defer cancel()
-	if group == "run" && op == "trigger" && (*file != "" || *resume != "" || (*checkpoint != "" && !follow)) {
-		fmt.Fprintln(stderr, "use run watch to resume; --checkpoint on trigger requires --follow")
-		return 2
-	}
 	var result any
 	var resultFile *os.File
-	if *out != "" {
-		resultFile, err = os.OpenFile(*out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if out != "" {
+		resultFile, err = os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
 			fmt.Fprintln(stderr, "cannot reserve output file; no Jenkins mutation attempted")
 			return 2
@@ -192,6 +239,22 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 	var journal *os.File
 	var triggered *jenkins.Ticket
 	switch command {
+	case "job search":
+		if fs.NArg() > 1 || (fs.NArg() == 0 && folder == "") {
+			fmt.Fprintln(stderr, "provide a name fragment or --folder")
+			return 2
+		}
+		var data *jenkins.SearchResult
+		if data, err = c.SearchJobs(ctx, folder, fs.Arg(0), depth, limit); err == nil {
+			result = data
+		}
+	case "run params":
+		if err = require(1); err == nil {
+			var data *jenkins.ParameterReport
+			if data, err = c.Parameters(ctx, fs.Arg(0), source, limit); err == nil {
+				result = data
+			}
+		}
 	case "auth check", "connection test":
 		if fs.NArg() > 1 || command == "connection test" && fs.NArg() != 0 {
 			err = errors.New("auth check accepts one optional job; connection test accepts none")
@@ -207,17 +270,14 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		}
 		result = check
 	case "run report", "artifact fetch":
-		if err = require(2); err != nil {
-			break
+		number, e := readNumber(fs, group == "run")
+		if e != nil {
+			fmt.Fprintln(stderr, e)
+			return 2
 		}
-		if match == "" && (group == "artifact" || dir != "" || *expectedSHA != "") {
-			err = errors.New("use --match to select archived files")
-			break
-		}
-		var number int
-		number, err = strconv.Atoi(fs.Arg(1))
-		if err != nil {
-			break
+		if match == "" && group == "artifact" {
+			fmt.Fprintln(stderr, "use --match to select archived files")
+			return 2
 		}
 		var build *jenkins.Build
 		var data map[string]any
@@ -239,7 +299,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 				}
 				dir = filepath.Join(private, "files")
 			}
-			files, e := c.Fetch(ctx, build, match, dir, *expectedSHA, *budget)
+			files, e := c.Fetch(ctx, build, match, dir, expectedSHA, budget)
 			if e != nil {
 				err = e
 				if len(files) > 0 {
@@ -267,27 +327,19 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		if err = require(1); err != nil {
 			break
 		}
-		var values url.Values
-		if values, err = runParameters(params); err != nil {
-			break
-		}
 		if op == "preflight" {
 			result, err = c.Preflight(ctx, fs.Arg(0), values, limit, selectors, defaults)
 			break
 		}
 		var lookup *jenkins.RunLookup
-		if lookup, err = c.FindRuns(ctx, fs.Arg(0), values, limit); err == nil {
+		if lookup, err = c.FindPage(ctx, fs.Arg(0), values, jenkins.HistoryPage{Limit: limit, Since: since, Result: resultFilter, Cursor: cursor}); err == nil {
 			result = lookup
 		}
 	case "run trigger":
 		if err = require(1); err != nil {
 			break
 		}
-		var values url.Values
-		if values, err = runParameters(params); err != nil {
-			break
-		}
-		if !*apply {
+		if !apply {
 			err = errors.New("trigger requires --apply after confirming job side effects")
 			break
 		}
@@ -295,9 +347,9 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 			err = errors.New("trigger requires --out ticket.json so the queue ID can be recovered after interruption")
 			break
 		}
-		if *checkpoint != "" {
+		if checkpoint != "" {
 			// Reserve both files before the first POST.
-			journal, err = openJournal(*checkpoint)
+			journal, err = openJournal(checkpoint)
 			if err != nil {
 				break
 			}
@@ -323,15 +375,15 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		var ticket jenkins.Ticket
 		if triggered != nil {
 			ticket = *triggered
-		} else if *resume != "" {
-			if *file != "" {
+		} else if resume != "" {
+			if file != "" {
 				err = errors.New("--file and --resume are mutually exclusive")
 			} else if err = require(0); err == nil {
-				ticket, err = loadCheckpoint(*resume)
+				ticket, err = loadCheckpoint(resume)
 			}
-		} else if *file != "" {
+		} else if file != "" {
 			if err = require(0); err == nil {
-				err = readJSONFile(*file, &ticket)
+				err = readJSONFile(file, &ticket)
 			}
 		} else {
 			if err = require(2); err == nil {
@@ -343,12 +395,8 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			break
 		}
-		if triggered == nil && *out != "" {
-			err = errors.New("watch writes JSON Lines to stdout; --out is not supported")
-			break
-		}
-		if triggered == nil && *checkpoint != "" {
-			journal, err = openJournal(*checkpoint)
+		if triggered == nil && checkpoint != "" {
+			journal, err = openJournal(checkpoint)
 			if err != nil {
 				break
 			}
@@ -358,7 +406,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		var tracker jenkins.Tracker
 		var lastSource string
 		var b *jenkins.Build
-		b, err = c.Watch(ctx, &ticket, *interval, func(event any) error {
+		b, err = c.Watch(ctx, &ticket, interval, func(event any) error {
 			fields := event.(map[string]any)
 			state := fields["state"].(string)
 			changed := false
@@ -400,46 +448,43 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 			return code
 		}
 	case "run inspect", "run diagnose", "run log":
-		if err = require(2); err != nil {
-			break
-		}
-		var n int
-		n, err = strconv.Atoi(fs.Arg(1))
-		if err != nil {
-			break
+		n, e := readNumber(fs, op == "diagnose" || op == "inspect")
+		if e != nil {
+			fmt.Fprintln(stderr, e)
+			return 2
 		}
 		switch op {
 		case "inspect":
 			var b *jenkins.Build
-			b, err = c.Build(ctx, fs.Arg(0), n)
+			b, err = c.InspectBuild(ctx, fs.Arg(0), n)
 			if err == nil {
 				result = map[string]any{"schemaVersion": "v1", "kind": "jenkins.build", "job": fs.Arg(0), "build": b}
 			}
 		case "diagnose":
-			result, err = c.Diagnose(ctx, fs.Arg(0), n, *budget)
+			result, err = c.Diagnose(ctx, fs.Arg(0), n, budget)
 		case "log":
-			result, err = c.Log(ctx, fs.Arg(0), n, *start, *budget)
+			result, err = c.Log(ctx, fs.Arg(0), n, start, budget)
 		}
 	case "job plan":
 		if err = require(1); err != nil {
 			break
 		}
-		if *file == "" {
+		if file == "" {
 			err = errors.New("--file desired.xml is required")
 			break
 		}
-		result, err = c.PlanConfig(ctx, fs.Arg(0), *file, *create)
+		result, err = c.PlanConfig(ctx, fs.Arg(0), file, create)
 	case "job apply":
 		if err = require(0); err != nil {
 			break
 		}
-		if !*apply {
+		if !apply {
 			err = errors.New("configuration write requires --apply after reviewing the plan")
 			break
 		}
 		var p jenkins.Plan
-		if err = readJSONFile(*file, &p); err == nil {
-			result, err = c.ApplyConfig(ctx, p, *snapshot)
+		if err = readJSONFile(file, &p); err == nil {
+			result, err = c.ApplyConfig(ctx, p, snapshot)
 		}
 	case "job inspect":
 		if err = require(1); err != nil {
@@ -454,7 +499,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		if err = require(1); err != nil {
 			break
 		}
-		if resultFile == nil || !*sensitiveOutput {
+		if resultFile == nil || !sensitiveOutput {
 			err = errors.New("raw XML export requires --out and --sensitive-output; protect the parent directory ACL")
 			break
 		}
@@ -474,7 +519,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		if err = require(1); err != nil {
 			break
 		}
-		if *expectedSHA == "" {
+		if expectedSHA == "" {
 			err = errors.New("--expected-sha is required")
 			break
 		}
@@ -483,7 +528,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		if err == nil {
 			actual := jenkins.SHA(data)
 			status := "verified"
-			if actual != *expectedSHA {
+			if actual != expectedSHA {
 				status = "drift"
 				err = errors.New("configuration digest differs from expected revision")
 			}
@@ -531,12 +576,12 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		if err = require(0); err != nil {
 			break
 		}
-		if *file == "" {
+		if file == "" {
 			err = errors.New("--file casc.yaml is required")
 			break
 		}
 		var data []byte
-		data, err = os.ReadFile(*file)
+		data, err = os.ReadFile(file)
 		if err != nil {
 			break
 		}
@@ -565,7 +610,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		code = 2
 	}
 	if result != nil {
-		if *out != "" {
+		if out != "" {
 			err = errors.Join(err, writeJSON(resultFile, c, result), resultFile.Sync())
 		} else if e := writeJSON(stdout, c, result); e != nil {
 			err = errors.Join(err, e)
@@ -583,14 +628,40 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 	return code
 }
 
-func runParameters(params []string) (url.Values, error) {
+func readNumber(fs *flag.FlagSet, latest bool) (int, error) {
+	if latest && fs.NArg() == 1 {
+		return 0, nil
+	}
+	n, e := strconv.Atoi(fs.Arg(1))
+	if fs.NArg() != 2 || e != nil || n < 1 {
+		return 0, errors.New("expected job and positive build number (options precede arguments)")
+	}
+	return n, nil
+}
+
+func runParameters(params, lists []string) (url.Values, error) {
 	values := url.Values{}
-	for _, p := range params {
-		k, v, ok := strings.Cut(p, "=")
-		if !ok || k == "" {
-			return nil, errors.New("parameter must be KEY=VALUE")
+	for i, items := range [][]string{params, lists} {
+		for _, p := range items {
+			k, v, ok := strings.Cut(p, "=")
+			if !ok || k == "" || strings.TrimSpace(k) != k || values.Has(k) {
+				return nil, errors.New("use one KEY=VALUE or KEY=JSON_ARRAY per unique parameter name")
+			}
+			if i == 0 {
+				values.Set(k, v)
+				continue
+			}
+			var entries []*string
+			if json.Unmarshal([]byte(v), &entries) != nil || len(entries) == 0 {
+				return nil, errors.New("--param-list requires a nonempty JSON array of strings")
+			}
+			for _, item := range entries {
+				if item == nil {
+					return nil, errors.New("--param-list does not accept null")
+				}
+				values.Add(k, *item)
+			}
 		}
-		values.Add(k, v)
 	}
 	return values, nil
 }

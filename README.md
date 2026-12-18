@@ -8,9 +8,9 @@ English | [简体中文](README.zh-CN.md)
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**An agent-first toolkit for Jenkins engineering and operations.**
+**An agent-first Skill for Jenkins CI/CD engineering.**
 
-**JOps** helps AI coding agents and engineers design and maintain pipelines, track builds, diagnose failures, and verify artifacts. The agent uses the target repository’s conventions to write the Jenkinsfile and build scripts. JOps provides reusable procedures and tools that return concise evidence for the next decision, with full configuration and logs available on demand.
+**JOps** helps agents build and maintain pipelines, run builds, diagnose failures and verify delivery. We aim to reduce steps, elapsed time and model tokens while preserving correctness, authorization and engineering quality. Agents write Jenkinsfiles and build scripts using project conventions. The `jops` CLI handles repeatable work and returns the evidence needed for the next decision. See the [design principles](docs/architecture.md) and [roadmap](docs/roadmap.md).
 
 - **Codex Plugin** — [Install from GitHub](#install-with-codex) or use the [local plugin ZIP](docs/distribution.md#local-codex-installation). Both include the Skill, guides and `jops`.
 - **Agent Skill** — [SKILL.md](SKILL.md) and the [agent playbook](docs/agent-playbook.md) guide Claude Code, Codex, OpenCode, and other agents to the shortest workflow for each task.
@@ -39,9 +39,21 @@ codex plugin marketplace upgrade jops
 codex plugin add jops-for-jenkins@jops
 ```
 
+## Claude Code, OpenCode, GitHub Copilot CLI and Pi
+
+From the project root, choose **one** command. The first installs for Claude Code. The second installs a single project Skill shared by OpenCode, Copilot CLI and Pi. Both fetch the guides and six native tools from the packaged branch.
+
+```sh
+npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-plugin/skills/jops-for-jenkins -a claude-code
+npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-plugin/skills/jops-for-jenkins -a opencode github-copilot pi
+```
+
+Open a new session and ask “Why did packaging fail yesterday? Check only.” For [Claude Code marketplace setup, updates, ZIPs and discovery checks](docs/distribution.md#other-agents), see the installation guide. Avoid loading the same Skill twice.
+
+
 ## What to ask your agent
 
-Describe the outcome in your own words. The agent checks how the project builds, packages and ships, then decides where JOps fits. These examples show expected results. Tool selection depends on project context.
+Describe the outcome in your own words, in any language. You can leave out the tool name. The agent uses your goal and the project's build and delivery process to decide where Jenkins can help. The examples below illustrate that judgment.
 
 | Ask | The agent will | You get |
 |---|---|---|

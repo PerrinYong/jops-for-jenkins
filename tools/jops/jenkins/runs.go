@@ -92,16 +92,26 @@ func (c *Client) Build(ctx context.Context, job string, number int) (*Build, err
 	if number < 1 {
 		return nil, errors.New("build number must be positive")
 	}
+	return c.InspectBuild(ctx, job, number)
+}
+
+// InspectBuild resolves lastBuild only when number is zero. Callers must pin
+// later reads to the returned number. Ticket tracking always uses Build.
+func (c *Client) InspectBuild(ctx context.Context, job string, number int) (*Build, error) {
+	selector := strconv.Itoa(number)
+	if number == 0 {
+		selector = "lastBuild"
+	}
 	path, err := JobPath(job)
 	if err != nil {
 		return nil, err
 	}
 	var build Build
-	_, err = c.GetJSONContext(ctx, fmt.Sprintf("%s%d/api/json?tree=number,queueId,building,result,timestamp,duration,builtOn,artifacts[fileName,relativePath]", path, number), &build)
+	_, err = c.GetJSONContext(ctx, fmt.Sprintf("%s%s/api/json?tree=number,queueId,building,result,timestamp,duration,builtOn,artifacts[fileName,relativePath]", path, selector), &build)
 	if err != nil {
 		return nil, err
 	}
-	if build.Number != number {
+	if build.Number < 1 || (number != 0 && build.Number != number) {
 		return nil, errors.New("Jenkins build response does not match requested number")
 	}
 	build.addLinks(c, path)
@@ -305,11 +315,12 @@ type Bundle struct {
 }
 
 func (c *Client) Diagnose(ctx context.Context, job string, number int, budget int64) (*Bundle, error) {
-	b, err := c.Build(ctx, job, number)
+	b, err := c.InspectBuild(ctx, job, number)
 	if err != nil {
 		return nil, err
 	}
 	path, _ := JobPath(job)
+	number = b.Number
 	base := fmt.Sprintf("%s%d/", path, number)
 	bundle := &Bundle{"v1", "jenkins.evidence", c.BaseURL(), job, number, time.Now().UTC().Format(time.RFC3339), b, map[string]Evidence{}}
 	// Explicit field selection excludes build parameter values, changeset text,
