@@ -37,7 +37,19 @@ jops artifact fetch --match '*.json' --sha256 --dir json-42 team/app 42
 
 已知构建号直接用 `jops run inspect team/app 42` 查看归档，或用 `jops run diagnose --max-bytes 8192 team/app 42` 定位失败。缺失的测试、stage、插件或权限不能当成成功。
 
+### 找到任务并核对输入
+
+用 `jops job search --folder team android` 在可见子项名称中做不区分大小写的包含匹配。省略片段可列出指定 Folder，省略 Folder 则从根搜索。默认深度 2、最多 20 个结果，`--depth` 可选 1 至 5，`--limit` 可选 1 至 100。最多访问 20 个目录，每个只扫描前 500 项。边界外还有数据或子目录返回 403/404 时标记 `truncated`，后者另计 `skipped`。Jenkins 可能隐藏无权限的项目。仅用完整路径执行写入。
+
+`jops run params team/app` 优先返回配置中的名称与类型。无定义或读取配置返回 403/404 时才改查历史，后者标记 `configUnavailable`。可指定 `--source config` 或 `--source history --limit 25`。历史仅统计出现次数，不取值，不能据此推断当前允许的值。
+
+`run find`、`run preflight` 和 `run trigger` 每个非机密参数只指定一次。普通字符串用 `--param X=a,b` 保留逗号。确认插件接受重复表单字段后才使用 `--param-list 'P=["a","b"]'`。查询按顺序比较数组，不能确认的拼接值标为未知。预检不授予触发权限。触发的 `--interval`、`--checkpoint` 和 `--progress` 必须配合 `--follow`。触发不支持 `--expected-sha`，源码需另行核验。
+
+`run inspect`、`run diagnose` 和 `run report` 省略编号时读取 `lastBuild`，再用返回的编号获取证据。它可能仍在运行。报告下载选项需搭配 `--match`。跟踪或单独下载仍需明确身份。可查[命令选项](commands.zh-CN.md)。
+
 ### 查找构建
+
+用 `--result SUCCESS` 等筛选已结束的结果，用 `--since 7d`、`--since 24h` 或带时区的 RFC3339 时间设置含边界的起点。每次只汇总本页。扫描满页时返回 `nextCursor`，有可能下一页为空。保留原过滤条件并加 `--cursor VALUE`。跨页需要固定时间界限时用绝对时间。游标绑定实例、Job 和上一页末条记录。检测到边界变化时从头重查，分页没有事务快照保证。
 
 ```sh
 jops run find --param BRANCH=main --param CHANNEL=candidate team/app

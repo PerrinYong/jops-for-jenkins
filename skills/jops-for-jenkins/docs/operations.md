@@ -37,7 +37,19 @@ jops artifact fetch --match '*.json' --sha256 --dir json-42 team/app 42
 
 For a known run, use `jops run inspect team/app 42` for archives or `jops run diagnose --max-bytes 8192 team/app 42` for failure evidence. Missing tests, stages, plugins or permissions cannot establish success.
 
+### Discover jobs and inputs
+
+Use `jops job search --folder team android` for a case-insensitive substring of a visible child name. Omit the fragment to browse a named folder or omit the folder to search from root. Defaults are two levels and 20 results. Set `--depth` (1–5) and `--limit` (1–100). Search visits at most 20 folders and scans the first 500 entries in each. Omitted entries and 403/404 child folders set `truncated`. The latter count toward `skipped`. Jenkins can hide inaccessible items. Writes require the exact path.
+
+`jops run params team/app` prefers configured names and types. Missing definitions or config 403/404 allow a history lookup. The latter set `configUnavailable`. Force `--source config` or `--source history --limit 25`. Historical counts never request values and cannot prove current allowed values.
+
+Use each non-secret name once in `run find`, `run preflight` and `run trigger`. Keep literal commas with `--param X=a,b`. Use `--param-list 'P=["a","b"]'` only for plugins accepting repeated form fields. History compares arrays in order and treats ambiguous flattened lists as unknown. Preflight grants no permission. Trigger requires `--follow` for `--interval`, `--checkpoint` and `--progress`. Trigger rejects `--expected-sha`. Verify source separately.
+
+Omit the number on `run inspect`, `run diagnose` or `run report` to read `lastBuild` and pin subsequent evidence to its number. It may still be running. Report download flags require `--match`. Watch and standalone downloads still require an explicit identity. See the [option index](commands.md).
+
 ### Find a build
+
+Use `--result SUCCESS` or another terminal result and an inclusive `--since 7d`, `--since 24h` or RFC3339 timestamp. Summaries are per page. A full scan window returns `nextCursor` even if the next page is empty. Repeat filters with `--cursor VALUE`. Use absolute time for a fixed cutoff. Cursors bind the controller, job and prior boundary build. Restart if the boundary shifts. Pages are not a transactional snapshot.
 
 ```sh
 jops run find --param BRANCH=main --param CHANNEL=candidate team/app
