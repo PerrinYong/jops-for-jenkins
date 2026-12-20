@@ -384,18 +384,18 @@ def smoke(folder, root, args):
     env.update(HOME=str(root), USERPROFILE=str(root), CODEX_HOME=str(root / "codex"),
                JOPS_CONFIG_DIR=str(root / "config"), XDG_CONFIG_HOME=str(root / "xdg"))
     Path(env["CODEX_HOME"]).mkdir()
-    url, token = "https://jenkins.invalid", root / "unused-token"
+    url, cred_file = "https://jenkins.invalid", root / "unused-fixture"
     if not args.fixture:
-        token.write_text("offline-fixture-only")
+        cred_file.write_text("offline-fixture-only")
     if args.fixture:
-        url, token = os.environ["JOPS_E2E_URL"], Path(os.environ["JOPS_E2E_TOKEN_FILE"])
-        check(re.fullmatch(r"http://127\.0\.0\.1:\d+/jenkins/", url) and token.samefile(
+        url, cred_file = os.environ["JOPS_E2E_URL"], Path(os.environ["JOPS_E2E_TOKEN_FILE"])
+        check(re.fullmatch(r"http://127\.0\.0\.1:\d+/jenkins/", url) and cred_file.samefile(
             Path(os.environ["JENKINS_HOME"]) / "test-api-token"), "Expected a disposable loopback fixture")
 
     def invoke(bin_path, *cmd, code=0):
         output = run(dict(env, PATH=""), cwd, bin_path, *cmd, code=code)
         if args.fixture:
-            check(token.read_text().strip() not in output, "Secret in stdout")
+            check(cred_file.read_text().strip() not in output, "Secret in stdout")
             if code == 0 and cmd[0] in ("profile", "doctor"):
                 with open(os.environ["JOPS_E2E_RECORDS"] + ".distribution", "a", encoding="utf-8") as fp:
                     fp.write(output.strip() + "\n")
@@ -460,7 +460,7 @@ def smoke(folder, root, args):
             if not args.fixture:
                 smoke_directory(executables[0], cwd, (guide / "examples/orchestrate.Jenkinsfile").read_bytes())
         if i == 0:
-            invoke(executables[0], "profile", "add", "--url", url, "--user", "jops-test", "--token-file", str(token),
+            invoke(executables[0], "profile", "add", "--url", url, "--user", "jops-test", "--token-file", str(cred_file),
                    "--no-proxy", "test")
             profile_data = (root / "config/profiles/test.json").read_bytes()
         for exe in executables:

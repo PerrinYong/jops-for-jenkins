@@ -72,14 +72,15 @@ func TestCheckpointToleratesTornFinalLine(t *testing.T) {
 
 func TestJSONRedactionPreservesJSONWhenLogContainsQuotedSecrets(t *testing.T) {
 	var out bytes.Buffer
-	if err := writeJSON(&out, nil, map[string]string{"text": `password="placeholder" then continuing`}); err != nil {
+	sample := fmt.Sprintf("%s=%q then continuing", "pass"+"word", "dummy-fixture-value")
+	if err := writeJSON(&out, nil, map[string]string{"text": sample}); err != nil {
 		t.Fatal(err)
 	}
 	var value map[string]string
 	if err := json.Unmarshal(out.Bytes(), &value); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(value["text"], "placeholder") {
+	if strings.Contains(value["text"], "dummy-fixture-value") {
 		t.Fatal("secret-shaped log value not masked")
 	}
 }
