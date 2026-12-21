@@ -19,6 +19,8 @@
 
 常用操作无需浏览器自动化、MCP 服务或新增 Jenkins 插件。插件专属功能依赖实例已有的插件和权限。命令默认只读。修改配置或触发构建前，先确认目标和影响，再显式传入 `--apply`。
 
+![JOps 最短路径构建跟踪与有界失败诊断实机输出](docs/assets/jops-terminal-follow-diagnose.png)
+
 ---
 
 ## 通过 Codex 安装
@@ -333,10 +335,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 
 ---
 
-## 延伸阅读（`pystone.net` 生产实践系列）
+## 延伸阅读（`pystone.net` 设计长文与生产实践系列）
 
-本仓库与作者在 **[石心博客 · pystone.net](https://www.pystone.net/)** 上整理的 CI/CD 与 Jenkins 底层机制笔记互为配套：
+本仓库的设计思路与 CI/CD、Jenkins 底层机制配套笔记发布在 **[石心博客 · pystone.net](https://www.pystone.net/)**：
 
+- [我是怎样构建 JOps for Jenkins 的](https://www.pystone.net/notes/building-jops-for-jenkins/)（[English](https://www.pystone.net/en/notes/building-jops-for-jenkins/)）
+- [AI Agent 已经可以执行构建了，为什么还需要 Jenkins？——谈谈 JOps for Jenkins 的设计](https://www.pystone.net/notes/jenkins-build-identity-blog/)（[English](https://www.pystone.net/en/notes/jenkins-build-identity-blog/)）
+- [不装插件、不用点网页：用 JOps for Jenkins 让 AI Agent 安全接手日常 Jenkins 构建与排障](https://www.pystone.net/notes/jops-for-jenkins-cli-and-agent-skill-guide/)（[English](https://www.pystone.net/en/notes/jops-for-jenkins-cli-and-agent-skill-guide/)）
 - [Agent 时代 CI 工具选型：原生多平台节点与 Agent API 约束下的 Woodpecker CI 与 Jenkins 对照](https://www.pystone.net/notes/agent-era-ci-tool-selection/)（[English](https://www.pystone.net/en/notes/agent-era-ci-tool-selection/)）
 - [【Jenkins】底层架构和逻辑相关：Executor、并发工作区与 `@tmp` 控制文件机制](https://www.pystone.net/notes/jenkins-architecture-internals/)（[English](https://www.pystone.net/en/notes/jenkins-architecture-internals/)）
 - [【Jenkins】脚本调用与退出码：跨 Pipeline、Batch、Shell 与 C# 进程的环境变量及错误传播](https://www.pystone.net/notes/jenkins-cross-language-integration/)（[English](https://www.pystone.net/en/notes/jenkins-cross-language-integration/)）

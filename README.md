@@ -19,6 +19,8 @@ English | [简体中文](README.zh-CN.md)
 
 Common operations require no browser automation, MCP server, or additional Jenkins plugins. Plugin-specific features depend on the installed plugins and permissions. Commands default to read-only. Review the target and side effects before passing `--apply` to change configuration or trigger a build.
 
+![JOps shortest-path build tracking and bounded failure diagnosis](docs/assets/jops-terminal-follow-diagnose.png)
+
 ---
 
 ## Install with Codex
@@ -335,8 +337,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 
 ## Related Jenkins & CI Engineering Notes
 
-Companion engineering articles on **[pystone.net](https://www.pystone.net/)**:
+Design essays and companion engineering articles on **[pystone.net](https://www.pystone.net/en/)**:
 
+- [How I Built JOps for Jenkins](https://www.pystone.net/en/notes/building-jops-for-jenkins/) ([中文版](https://www.pystone.net/notes/building-jops-for-jenkins/))
+- [AI Agents Can Already Run Builds, So Why Do We Still Need Jenkins? Designing JOps for Jenkins](https://www.pystone.net/en/notes/jenkins-build-identity-blog/) ([中文版](https://www.pystone.net/notes/jenkins-build-identity-blog/))
+- [Operating Existing Jenkins Safely with AI Agents: JOps CLI & Agent Skill Guide](https://www.pystone.net/en/notes/jops-for-jenkins-cli-and-agent-skill-guide/) ([中文版](https://www.pystone.net/notes/jops-for-jenkins-cli-and-agent-skill-guide/))
 - [CI Tool Selection in the Agent Era: Comparing Woodpecker CI and Jenkins under Native Multi-OS & Agent API Constraints](https://www.pystone.net/en/notes/agent-era-ci-tool-selection/) ([中文版](https://www.pystone.net/notes/agent-era-ci-tool-selection/))
 - [Jenkins Architecture and Execution Internals: Executors, Workspaces, and `@tmp` Control Files](https://www.pystone.net/en/notes/jenkins-architecture-internals/) ([中文版](https://www.pystone.net/notes/jenkins-architecture-internals/))
 - [Jenkins Script Invocation & Exit Codes Across Pipeline, Batch, Shell, and C# Processes](https://www.pystone.net/en/notes/jenkins-cross-language-integration/) ([中文版](https://www.pystone.net/notes/jenkins-cross-language-integration/))
