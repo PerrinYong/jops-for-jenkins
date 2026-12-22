@@ -7,6 +7,7 @@
 [![Go 1.24+](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.zh-CN.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![HOL Guard](https://hol.org/api/registry/badges/plugin?slug=perrinyong%2Fjops-for-jenkins&metric=release&format=svg)](https://hol.org/registry/plugins/perrinyong%2Fjops-for-jenkins?utm_source=hol_marketplace&utm_medium=plugins_badge&utm_campaign=plugins&utm_content=perrinyong%2Fjops-for-jenkins&ref=plugin-author-2e7b0773)
 
 **面向 AI Agent 的 Jenkins CI/CD 工程 Skill。**
 
