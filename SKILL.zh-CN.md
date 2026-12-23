@@ -60,7 +60,8 @@ Jenkins 负责的环节，或需要从 Jenkins 获取的证据，适合用 JOps 
 | 接手项目或环境 | 读[项目接入](docs/project-integration.zh-CN.md)、项目 AGENTS、目标 Jenkinsfile 和脚本。项目语义和设备清单由项目与组织维护。 |
 | Controller、节点、插件未知 | 离线 `connection inspect`，再按需选 `discover`、`node inspect`、`queue list` 或 `plugin inventory`。 |
 | 新建或修改 Job | 见[操作手册](docs/operations.zh-CN.md)。私存已有 XML 或生成 inline/SCM XML。计划、确认、留快照后应用、回读、验证。 |
-| Controller、节点、升级或编排 | [维护](docs/maintenance.zh-CN.md)、[生产实践](docs/production-practices.zh-CN.md)、[JCasC](examples/controller-node.yaml)、[流水线](examples/orchestrate.Jenkinsfile)。 |
+| 新增节点、远程命令、终端或 CLI 传输故障 | [节点操作](docs/node-registration.zh-CN.md)。只查状态用 `node doctor NAME`。 |
+| Controller、升级或编排 | [维护](docs/maintenance.zh-CN.md)，只读相关章节。 |
 | 深入配置或缺少命令 | 查 [API](docs/http-api.zh-CN.md) 和[安全边界](docs/safety.zh-CN.md)。按需用 `api`、JCasC、Jenkinsfile、config.xml、官方 CLI 或有文档的插件 API。保留未知插件字段。 |
 | 判断支持程度 | [验收](docs/acceptance.zh-CN.md)、[架构](docs/architecture.zh-CN.md)。 |
 

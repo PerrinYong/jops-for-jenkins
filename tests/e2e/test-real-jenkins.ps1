@@ -56,8 +56,8 @@ if ($WithPlugins) {
 $jenkinsProcess = $null
 $agentProcess = $null
 try {
-    $jenkinsProcess = Start-Process -FilePath $java -ArgumentList @('-Djenkins.install.runSetupWizard=false','-jar',"`"$war`"",'--httpListenAddress=127.0.0.1',"--httpPort=$port",'--prefix=/jenkins') -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runPath 'stdout.log') -RedirectStandardError (Join-Path $runPath 'stderr.log')
     $env:JOPS_E2E_URL = "http://127.0.0.1:$port/jenkins/"
+    $jenkinsProcess = Start-Process -FilePath $java -ArgumentList @('-Djenkins.install.runSetupWizard=false','-jar',"`"$war`"",'--httpListenAddress=127.0.0.1',"--httpPort=$port",'--prefix=/jenkins') -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runPath 'stdout.log') -RedirectStandardError (Join-Path $runPath 'stderr.log')
     $env:JOPS_E2E_RECORDS = Join-Path $runPath 'contracts.jsonl'
     $env:JOPS_E2E_TOKEN_FILE = Join-Path $runPath 'test-api-token'
     # PowerShell 7 can otherwise send loopback traffic to HTTP_PROXY.
@@ -104,6 +104,29 @@ try {
         $auth = & (Join-Path $repo 'tools/invoke-jops.ps1') -ConnectionFile $fixtureConfig -JenkinsUrl $env:JOPS_E2E_URL -- auth check --no-proxy
         if ($LASTEXITCODE -ne 0 -or ($auth | ConvertFrom-Json).identity -ne 'jops-test') { throw 'Token-first launcher failed' }
         Write-Output 'Token-first launcher passed'
+        if (!$WithPlugins) {
+            # Disposable, loopback-only controller. The packaged JOps CLI never runs Java.
+            $jar = Join-Path $runPath 'jenkins-cli.jar'
+            $nodeXML = Join-Path $runPath 'new-node.xml'
+            $launcher = Join-Path $repo 'tools/invoke-jops.ps1'
+            $localURL = "http://127.0.0.1:$port/jenkins/"
+            Invoke-WebRequest @loopback ($localURL+'jnlpJars/jenkins-cli.jar') -UseBasicParsing -OutFile $jar -TimeoutSec 30
+            $draft = & $launcher -ConnectionFile $fixtureConfig -- node render --remote-fs /srv/ci/worker-1 --out $nodeXML worker-1
+            if ($LASTEXITCODE -ne 0 -or ($draft | ConvertFrom-Json).sha256 -ne (Get-FileHash $nodeXML).Hash) { throw 'Node render failed' }
+            $cliArgs = @('-jar', $jar, '-s', $localURL, '-auth', ('@' + (Join-Path $runPath 'test-cli-auth')))
+            Get-Content -Raw $nodeXML | & $java @cliArgs -webSocket create-node worker-1
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture create-node failed' }
+            $saved = Join-Path $runPath 'readback.xml'
+            $xmlText = (& $java @cliArgs -http get-node worker-1) -join "`n"
+            if ($LASTEXITCODE -ne 0) { throw 'Fixture get-node failed' }
+            [IO.File]::WriteAllText($saved, $xmlText)
+            # Jenkins XStream emits XML 1.1. Reuse the structural diff, not PowerShell's XML 1.0 parser.
+            $diff = & $launcher -ConnectionFile $fixtureConfig -- job diff $nodeXML $saved
+            if ($LASTEXITCODE -ne 0 -or ($diff | ConvertFrom-Json).changes.Count -ne 0) {
+                throw 'Fixture get-node readback failed'
+            }
+            Write-Output 'Inbound node XML: WebSocket creation and HTTP readback passed'
+        }
         if ($DistributionDir) {
             $bundle = (Resolve-Path -LiteralPath $DistributionDir).Path
             $cli = @(Get-ChildItem -LiteralPath $bundle -File -Filter '*-cli-windows-amd64.zip')

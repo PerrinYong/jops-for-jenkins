@@ -10,6 +10,40 @@ import (
 	"github.com/PerrinYong/jops-for-jenkins/tools/jops/jenkins"
 )
 
+// Only render new inbound nodes; never read a controller or launch the official CLI.
+func runRenderNode(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("node render", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	root := fs.String("remote-fs", "", "dedicated absolute workspace root on the agent host")
+	output := fs.String("out", "", "new inbound node XML; never overwrite")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 1 || *output == "" || *root == "" {
+		fmt.Fprintln(stderr, "node render requires --remote-fs ABSOLUTE_PATH --out NEW.xml NAME")
+		return 2
+	}
+	data, err := jenkins.RenderInboundNode(fs.Arg(0), *root)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	if err := jenkins.WriteNew(*output, data); err != nil {
+		fmt.Fprintln(stderr, "cannot create new node XML file")
+		return 1
+	}
+	if err := writeJSON(stdout, nil, map[string]any{
+		"schemaVersion": "v1", "kind": "jenkins.node.render", "status": "rendered", "sha256": jenkins.SHA(data),
+	}); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}
+
 // Rendering is entirely local and must not require a Jenkins connection.
 func runRender(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("job render", flag.ContinueOnError)

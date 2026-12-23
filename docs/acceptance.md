@@ -2,6 +2,10 @@
 
 English | [简体中文](acceptance.zh-CN.md)
 
+## 2026-12-23 · Inbound worker registration
+
+On Windows x64, `tests/e2e/test-real-jenkins.ps1` with the disposable loopback Jenkins 2.568.3 fixture (without optional plugins) verified `node render`, official CLI WebSocket creation, HTTP readback and zero structural differences via `job diff` despite an XML 1.1 declaration. The test did not start the new worker or exercise a production proxy. The Windows CLI, Skill, Plugin, upgrade and desktop directory checks passed locally; no release was published.
+
 ## 2026-12-18 · Agent Skill discovery on Windows x64
 
 Public tool tree `fae4cf37` (0.2.0-rc.6), isolated projects and temporary settings. Claude Code 2.1.352 passed strict catalog validation, installed the pinned GitHub plugin via a local catalog, listed the namespaced command at initialization and reported up to date after refresh. The `skills` CLI 1.11.0 also installed the project Skill directly from GitHub. Claude Code listed the standalone command. OpenCode 1.17.9, GitHub Copilot CLI 1.0.128 and Pi 1.10.0 resolved the shared project Skill. The native Windows binaries from the plugin and shared Skill matched and passed offline checks, XML rendering and review.

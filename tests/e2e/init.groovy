@@ -9,6 +9,7 @@ if (System.getenv('JOPS_E2E_REQUIRE_PLUGINS') == 'true') {
     new File(j.rootDir, 'test-agent-secret').text = worker.toComputer().getJnlpMac()
 } else {
     j.setNumExecutors(1)
+    jenkins.model.JenkinsLocationConfiguration.get().setUrl(System.getenv('JOPS_E2E_URL'))
 }
 j.setSlaveAgentPort(-1)
 j.setSystemMessage('JOps for Jenkins isolated acceptance fixture')
@@ -28,5 +29,8 @@ authorization.setAllowAnonymousRead(false)
 j.setAuthorizationStrategy(authorization)
 def token = user.getProperty(jenkins.security.ApiTokenProperty.class).tokenStore.generateNewToken('isolated-test')
 new File(j.rootDir, 'test-api-token').text = token.plainValue
+if (System.getenv('JOPS_E2E_REQUIRE_PLUGINS') != 'true') {
+    new File(j.rootDir, 'test-cli-auth').text = user.id + ':' + token.plainValue
+}
 user.save()
 j.save()

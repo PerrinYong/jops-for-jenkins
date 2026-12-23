@@ -165,6 +165,8 @@ jops job apply --apply --file plan.json --snapshot before.xml
 
 ### 5. 排查内网代理 502、阻塞队列、离线节点与 JCasC 配置
 
+新增节点或排查官方 CLI 故障，见[节点登记](docs/node-registration.zh-CN.md)。日常构建与节点检查走 Remote API，JOps 客户端不需要 Java。
+
 ```bash
 # 纯离线检查本机 HTTP_PROXY / HTTPS_PROXY 是否错误接管了内网 Jenkins 地址（不发任何网络包）
 jops connection inspect --url http://jenkins.internal.example:8080

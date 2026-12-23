@@ -14,7 +14,7 @@ META = json.loads((ROOT / "packaging/plugin.json").read_text(encoding="utf-8"))
 NAME = META["name"]
 VERSION = META["version"]
 TARGETS = [f"{os_}-{arch}" for os_ in ("windows", "darwin", "linux") for arch in ("amd64", "arm64")]
-GUIDES = "agent-playbook commands architecture http-api maintenance operations production-practices project-integration safety acceptance".split()
+GUIDES = "agent-playbook commands architecture http-api maintenance node-registration operations production-practices project-integration safety acceptance".split()
 EXAMPLES = "controller-node.yaml maintenance.Jenkinsfile orchestrate.Jenkinsfile".split()
 
 

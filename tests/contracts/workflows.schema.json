@@ -753,6 +753,16 @@
         "route":{"$ref":"#/$defs/connectionRoute"},"apiReadable":{"type":"boolean"}
       }
     },
+    "nodeRender": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "status", "sha256"],
+      "properties": {
+        "schemaVersion": {"const": "v1"},
+        "kind": {"const": "jenkins.node.render"},
+        "status": {"const": "rendered"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }
+    },
     "nodeDoctor": {
       "type":"object","required":["schemaVersion","kind","nodes","findings","unverified"],
       "properties":{"schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.node.doctor"},
@@ -813,6 +823,7 @@
     {"$ref": "#/$defs/profile"},
     {"$ref":"#/$defs/check"},
     {"$ref":"#/$defs/configDiff"},
+    {"$ref":"#/$defs/nodeRender"},
     {"$ref":"#/$defs/nodeDoctor"},
     {"$ref":"#/$defs/jobSearch"},
     {"$ref":"#/$defs/parameterReport"},

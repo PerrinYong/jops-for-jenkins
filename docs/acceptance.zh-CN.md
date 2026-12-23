@@ -2,6 +2,10 @@
 
 [English](acceptance.md) | 简体中文
 
+## 2026-12-23 · 入站节点登记
+
+Windows x64 上用 `tests/e2e/test-real-jenkins.ps1` 启动隔离的回环 Jenkins 2.568.3（未启用可选插件），验证 `node render`、官方 CLI 经 WebSocket 创建、HTTP 回读及 `job diff` 比对。回读含 XML 1.1 声明，结构差异为零。未启动新节点或验证生产反向代理。Windows CLI、Skill、Plugin、升级及桌面目录包均通过本地检查，未发布新版本。
+
 ## 2026-12-18 · Windows x64 多宿主 Skill 发现
 
 使用公开工具包 `fae4cf37`（0.2.0-rc.6）、独立测试项目及临时配置。Claude Code 2.1.352 严格校验市场清单，通过本地市场从 GitHub 安装固定版本，初始化时列出带命名空间的技能命令，刷新后报告已是最新版。通过 `skills` CLI 1.11.0 也能从 GitHub 直接安装项目 Skill。Claude Code 列出独立技能命令。OpenCode 1.17.9、GitHub Copilot CLI 1.0.128 和 Pi 1.10.0 均找到共享的项目 Skill。插件与共享 Skill 的 Windows 工具一致，均通过离线自检、XML 生成和审查。

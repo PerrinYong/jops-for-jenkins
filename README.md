@@ -165,6 +165,8 @@ When Jenkins normalizes XML or injects default fields on write, `job apply` retu
 
 ### 5. Troubleshoot Corporate Proxy 502s, Blocked Queues, Nodes, and JCasC
 
+For a new worker or a failing official CLI, see [node registration](docs/node-registration.md). Routine builds and node checks use the Remote API without Java on the JOps client.
+
 ```bash
 # Check offline whether HTTP_PROXY / HTTPS_PROXY is hijacking a private Jenkins URL (sends zero network packets)
 jops connection inspect --url http://jenkins.internal.example:8080

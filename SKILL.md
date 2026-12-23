@@ -60,7 +60,8 @@ Default to read-only. Require explicit authorization for the exact target and ef
 | New project or environment | [Project integration](docs/project-integration.md), project AGENTS, target Jenkinsfile and scripts. Keep project semantics and site inventory outside this tool. |
 | Unknown controller, node or plugin | `connection inspect` offline, then only the required `discover`, `node inspect`, `queue list` or `plugin inventory`. |
 | Edit or create jobs | [Operations](docs/operations.md). Export existing XML privately or render inline/SCM XML. Plan, confirm, apply with recovery snapshot, re-fetch and verify. |
-| Controller, nodes, upgrades or orchestration | [Maintenance](docs/maintenance.md), [production practices](docs/production-practices.md), [JCasC](examples/controller-node.yaml), [Pipeline](examples/orchestrate.Jenkinsfile). |
+| New agent, remote command, terminal or CLI transport error | [Worker access](docs/node-registration.md). For status alone, use `node doctor NAME`. |
+| Controller, upgrades or orchestration | [Maintenance](docs/maintenance.md). Follow only the relevant section. |
 | Deeper configuration or missing command | [API](docs/http-api.md) and [safety](docs/safety.md). Use targeted `api` requests, JCasC, Jenkinsfile, config.xml, official CLI or documented plugin APIs. Keep unknown plugin fields. |
 | Evaluate support | [Acceptance](docs/acceptance.md), [architecture](docs/architecture.md). |
 

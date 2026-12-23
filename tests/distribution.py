@@ -155,6 +155,8 @@ def smoke_directory(exe, cwd, example):
 
     doctor = invoke("doctor", "--offline", "--expect-version", VERSION)
     check(doctor["ok"] and doctor["offline"] and doctor["platform"] == HOST, "Directory doctor")
+    node = invoke("node", "render", "--remote-fs", "/srv/ci/worker-1", "--out", "node.xml", "worker-1")
+    check(node["kind"] == "jenkins.node.render" and b"<mode>EXCLUSIVE</mode>" in (cwd / "node.xml").read_bytes(), "Node draft")
     (cwd / "Jenkinsfile").write_bytes(example)
     draft = invoke("job", "render", "--file", "Jenkinsfile", "--out", "inline.xml")
     review = invoke("job", "review", "inline.xml")

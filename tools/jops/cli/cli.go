@@ -485,6 +485,7 @@ Usage:
   jops job diff <before.xml> <after.xml>
   jops job render|render-scm|plan|apply|inspect|export|verify [options] [job]
   jops node list|inspect|doctor [--all] [node]
+  jops node render --remote-fs ABSOLUTE_PATH --out NEW.xml NAME
   jops queue list [options]
   jops plugin inventory [options]
   jops jcasc schema|check [options]

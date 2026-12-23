@@ -84,7 +84,8 @@ if ($JopsArguments.Count -eq 0) {
 if ($env:JOPS_PROFILE -or ($JopsArguments -match '^--?profile(=|$)')) { throw 'Use the CLI directly for named profiles. Do not mix DPAPI and profile credentials.' }
 $inspectRoute = $JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'connection' -and $JopsArguments[1] -eq 'inspect'
 $offline = ($JopsArguments[0] -eq 'doctor' -and $JopsArguments -contains '--offline') -or $inspectRoute -or ($JopsArguments[0] -in @("help","-h","--help","version","--version") -or
-    ($JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'job' -and $JopsArguments[1] -in @('diff','review','render','render-scm')))
+    ($JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'job' -and $JopsArguments[1] -in @('diff','review','render','render-scm')) -or
+    ($JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'node' -and $JopsArguments[1] -eq 'render'))
 if (!$offline -and (($boundUrl -and $boundUrl -cne $JenkinsUrl) -or
     ($JopsArguments -match '^--?(url|user|token-file|auth-secret-file|ca-file)(=|$)'))) {
     throw 'Cannot override the DPAPI connection. Select a separate connection file.'

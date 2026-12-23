@@ -63,6 +63,9 @@ func writeJSON(out io.Writer, c *jenkins.Client, v any) error {
 }
 
 func runOperation(group string, args []string, stdout, stderr io.Writer) int {
+	if group == "node" && len(args) > 0 && args[0] == "render" {
+		return runRenderNode(args[1:], stdout, stderr)
+	}
 	if group == "job" && len(args) > 0 && (args[0] == "review" || args[0] == "diff") {
 		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
 			fmt.Fprintln(stderr, "job review CONFIG.xml or job diff BEFORE.xml AFTER.xml")
