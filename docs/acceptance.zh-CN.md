@@ -4,6 +4,10 @@
 
 ## 2026-12-24 · 命令执行平台
 
+[提交 d4bf8af 的六项原生测试](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/51392067747) 全部通过，覆盖 Windows、macOS 和 Linux 各自的 x64 与 ARM64。每台机器都通过启动器运行了本次打包的程序，验证了安装、升级和 5 条模拟 HTTP 任务记录。CLI、Skill、插件 ZIP 返回的架构均符合预期。另行运行了市场固定版本（`bf4e6a4`）的二进制，六个平台均通过 `doctor --offline`。该市场版本尚未包含新的 Shell 启动器。
+
+以上验证覆盖运行 JOps 的机器。Linux 和 macOS 作为 Jenkins 构建节点仍需单独验收。
+
 [此前的 CI](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/51377589865) 已在 Windows x64、macOS ARM64 和 Linux x64 上运行固定版本 0.2.0-rc.6 的内置程序。当时尚未加入 Shell 启动器。
 
 本地改动通过 Windows x64 和 Linux x64（WSL2）的 Go 测试与 vet、18 个压缩包校验、Windows 隔离 Codex 安装与升级，以及 Linux 源码、CLI、Skill、插件 ZIP 和 GitHub 插件目录检查。Linux 验证了空 PATH、命名连接路由、版本和平台不匹配、程序缺失，以及从其他目录生成 Windows 节点路径。两端的模拟 HTTP 任务共 10 条记录通过 Schema 校验。本次未在 macOS 上运行新启动器，未测试真实 Jenkins 构建节点。

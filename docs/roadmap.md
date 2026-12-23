@@ -50,7 +50,7 @@ Hold model, prompt, project and isolated Jenkins snapshot constant across direct
 ## Release acceptance gaps
 
 - Real Multibranch SCM indexing, branch deletion and lifecycle. Inline/SCM Pipeline, JCasC, a separate Windows node and orchestration passed isolated acceptance. See the delivery record.
-- Exercise all six native launch paths and verify real Linux and macOS Jenkins workers separately. See the [acceptance records](acceptance.md) for host coverage.
+- Verify real Linux and macOS Jenkins workers. [All six JOps execution hosts passed](acceptance.md).
 - Enterprise proxies, private CAs, permission changes, controller restarts and deleted builds.
 - At least three independent users. Measure time to first useful build, node onboarding, environment changes, pipeline repair success and manual diagnosis time.
 - User confirmation of licensing, public release and final community posts and accounts.

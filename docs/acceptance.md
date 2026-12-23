@@ -4,6 +4,10 @@ English | [简体中文](acceptance.zh-CN.md)
 
 ## 2026-12-24 · Execution hosts
 
+The [six native jobs for d4bf8af](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/51392067747) passed on Windows, macOS and Linux, each on x64 and ARM64. Each host ran the new packages through its launcher, checked installation and upgrade, and validated five synthetic HTTP task records. The CLI, Skill and plugin ZIPs reported the expected architecture. As a separate check, the binary pinned by the marketplace (`bf4e6a4`) passed `doctor --offline` on every host. That published tree predates the shell launcher.
+
+These tests cover the machine running JOps. Linux and macOS Jenkins workers still need separate validation.
+
 The [previous CI run](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/51377589865) ran the pinned 0.2.0-rc.6 binary on Windows x64, macOS ARM64 and Linux x64. It predates the shell launcher.
 
 Local changes passed Go tests and vet on Windows x64 and Linux x64 (WSL2), checks of all 18 archives, isolated Codex installation and upgrade on Windows, and Linux source, CLI, Skill, plugin ZIP and GitHub tree checks. Linux exercised an empty PATH, profile routing, mismatched versions and platforms, missing binaries, and rendering a Windows node path from another directory. Both hosts passed the synthetic HTTP tasks (10 schema records combined). This run did not execute the new launcher on macOS or test a real Jenkins worker.
