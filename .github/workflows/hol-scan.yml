@@ -1,0 +1,25 @@
+name: hol-scan
+on:
+  push:
+    branches: [main]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashgraph-online/ai-plugin-scanner-action@38a7c0d091f1456421e23b86363f42bf43a50bdb
+        with:
+          report_to_hol: "true"
+          pr_comment: "off"
+          fail_on_severity: none

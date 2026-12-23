@@ -1,0 +1,47 @@
+{
+  "name": "jops-for-jenkins",
+  "version": "0.2.0",
+  "description": "Set up project CI/CD, automate builds and packaging, diagnose failures and verify delivery with Jenkins.",
+  "author": {
+    "name": "PerrinYong",
+    "url": "https://github.com/PerrinYong"
+  },
+  "homepage": "https://github.com/PerrinYong/jops-for-jenkins",
+  "repository": "https://github.com/PerrinYong/jops-for-jenkins",
+  "documentationUrl": "https://github.com/PerrinYong/jops-for-jenkins/blob/main/docs/distribution.md",
+  "license": "Apache-2.0",
+  "keywords": [
+    "jenkins",
+    "ci-cd",
+    "devops",
+    "build-automation",
+    "release-engineering",
+    "agent-skills"
+  ],
+  "interface": {
+    "displayName": "JOps for Jenkins",
+    "shortDescription": "Build and manage Jenkins CI",
+    "longDescription": "Check Jenkins® nodes, review Pipeline changes, verify applied settings, diagnose failed builds and check artifact hashes. The GitHub plugin and local ZIP include jops. The OpenAI directory candidate uses a separately installed, matching CLI. Use an authorized connection for live operations. Start with read-only checks. Confirm changes and builds before execution. Command output may enter the conversation. Independent project. Jenkins® is a registered trademark of LF Charities Inc.",
+    "developerName": "PerrinYong",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/PerrinYong/jops-for-jenkins",
+    "supportURL": "https://github.com/PerrinYong/jops-for-jenkins/issues",
+    "privacyPolicyURL": "https://github.com/PerrinYong/jops-for-jenkins/blob/main/PRIVACY.md",
+    "termsOfServiceURL": "https://github.com/PerrinYong/jops-for-jenkins/blob/main/TERMS.md",
+    "brandColor": "#006A61",
+    "composerIcon": "./packaging/icon.svg",
+    "logo": "./packaging/icon.svg",
+    "screenshots": [
+      "./docs/assets/jops-terminal-follow-diagnose.png"
+    ],
+    "defaultPrompt": [
+      "Set up CI/CD for this repository. Reuse the existing build and tests. Start with a package that stays private.",
+      "Why did packaging fail yesterday? Find the right run and show the evidence. Do not rerun it.",
+      "Can we ship this build? Check its commit, tests, artifact hashes and any missing release evidence."
+    ]
+  }
+}

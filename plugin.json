@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "jops-for-jenkins",
+  "version": "0.2.0",
+  "description": "Set up project CI/CD, automate builds and packaging, diagnose failures and verify delivery with Jenkins.",
+  "author": {
+    "name": "PerrinYong",
+    "url": "https://github.com/PerrinYong"
+  },
+  "homepage": "https://github.com/PerrinYong/jops-for-jenkins",
+  "repository": "https://github.com/PerrinYong/jops-for-jenkins",
+  "documentationUrl": "https://github.com/PerrinYong/jops-for-jenkins/blob/main/docs/distribution.md",
+  "license": "Apache-2.0",
+  "keywords": [
+    "jenkins",
+    "ci-cd",
+    "devops",
+    "build-automation",
+    "release-engineering",
+    "agent-skills"
+  ]
+}
