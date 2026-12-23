@@ -83,7 +83,10 @@ if ($JopsArguments.Count -eq 0) {
 
 if ($env:JOPS_PROFILE -or ($JopsArguments -match '^--?profile(=|$)')) { throw 'Use the CLI directly for named profiles. Do not mix DPAPI and profile credentials.' }
 $inspectRoute = $JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'connection' -and $JopsArguments[1] -eq 'inspect'
-$offline = ($JopsArguments[0] -eq 'doctor' -and $JopsArguments -contains '--offline') -or $inspectRoute -or ($JopsArguments[0] -in @("help","-h","--help","version","--version") -or
+$topicHelp = $JopsArguments.Count -in @(2,3) -and $JopsArguments[-1] -cin @('-h','--help')
+$nodeCommand = if ($JopsArguments.Count -ge 2 -and $JopsArguments[0] -ceq 'node') { $JopsArguments[1] } else { '' }
+$preview = $nodeCommand -ceq 'create' -and !($JopsArguments -match '^--?apply(=|$)')
+$offline = $topicHelp -or $preview -or $nodeCommand -ceq 'tools' -or ($JopsArguments[0] -eq 'doctor' -and $JopsArguments -contains '--offline') -or $inspectRoute -or ($JopsArguments[0] -in @("help","-h","--help","version","--version") -or
     ($JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'job' -and $JopsArguments[1] -in @('diff','review','render','render-scm')) -or
     ($JopsArguments.Count -ge 2 -and $JopsArguments[0] -eq 'node' -and $JopsArguments[1] -eq 'render'))
 if (!$offline -and (($boundUrl -and $boundUrl -cne $JenkinsUrl) -or
@@ -97,6 +100,7 @@ if (!$offline -and (!$CredentialPath -or !(Test-Path -LiteralPath $CredentialPat
     throw "Protected Jenkins PSCredential file does not exist: $CredentialPath"
 }
 $previousEnvironment = @{
+    JOPS_DPAPI_NODE_TOOLS = $env:JOPS_DPAPI_NODE_TOOLS
     JENKINS_URL = $env:JENKINS_URL
     JENKINS_USER = $env:JENKINS_USER
     JENKINS_AUTH_SECRET = $env:JENKINS_AUTH_SECRET
@@ -158,10 +162,31 @@ function Get-JopsExecutable {
     }
 }
 
+# Only the administrator-approved CLI from this connection's tool manifest can run.
+# This is deliberately not an arbitrary Java/CLI argument passthrough.
 try {
     foreach ($name in $previousEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
     $executable = Get-JopsExecutable
-    if ($inspectRoute) { $env:JENKINS_URL = $JenkinsUrl }
+    if ($inspectRoute -or $nodeCommand -ceq 'tools') { $env:JENKINS_URL = $JenkinsUrl }
+    # Adapt only the selected connection's adjacent trust file. No credentials in this manifest.
+    $nodeOnline = !$offline -and ($JopsArguments[0] -ceq 'official' -or $nodeCommand -cin @('create','verify','export'))
+    if ($nodeOnline -or ($nodeCommand -ceq 'tools' -and !$topicHelp -and !($JopsArguments -match '^--?out(=|$)'))) {
+        if ($nodeOnline) {
+            $source = if ($connection.ContainsKey('TokenCredentialPath')) { 'TokenCredentialPath' } else { 'CredentialPath' }
+            if (!$connection.ContainsKey($source) -or $CredentialPath -cne $connection[$source] -or $connection.JenkinsUrl -cne $JenkinsUrl) {
+                throw 'Official CLI requires the identity bound to this connection.'
+            }
+        }
+        # PowerShell's current location can differ from the process working directory.
+        $dir = Split-Path -Parent ($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ConnectionFile))
+        $trust = Join-Path $dir 'jenkins-cli-tools.psd1'
+        $json = Join-Path $dir 'jenkins-cli-tools.json'
+        if (Test-Path -LiteralPath $trust -PathType Leaf) {
+            $env:JOPS_DPAPI_NODE_TOOLS = Import-PowerShellDataFile -LiteralPath $trust | ConvertTo-Json -Compress
+        } elseif (Test-Path -LiteralPath $json -PathType Leaf) {
+            $env:JOPS_DPAPI_NODE_TOOLS = [IO.File]::ReadAllText($json)
+        } else { throw 'Missing trusted tool manifest beside the connection file. See jops help node tools.' }
+    }
     if (!$offline) {
         $credential = Import-Clixml -LiteralPath $CredentialPath
         if ($credential -isnot [System.Management.Automation.PSCredential]) {

@@ -763,6 +763,25 @@
         "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
       }
     },
+    "nodeConfig": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "status"],
+      "properties": {
+        "schemaVersion": {"const": "v1"},
+        "kind": {"enum":["jenkins.node.tools","jenkins.node.create","jenkins.node.verify","jenkins.node.export"]},
+        "status": {"type":"string"},
+        "node": {"type":"string","pattern":"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$"},
+        "transport": {"enum":["webSocket","http"]},
+        "sha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+        "draftSHA256": {"type":"string","pattern":"^[a-f0-9]{64}$"}
+      },
+      "oneOf":[
+        {"properties":{"kind":{"const":"jenkins.node.tools"},"status":{"enum":["checked","prepared"]}},"required":["transport"]},
+        {"properties":{"kind":{"const":"jenkins.node.export"},"status":{"const":"exported"}},"required":["node","transport","sha256"]},
+        {"properties":{"kind":{"const":"jenkins.node.create"},"status":{"const":"planned"}},"required":["node","draftSHA256"]},
+        {"properties":{"kind":{"enum":["jenkins.node.create","jenkins.node.verify"]},"status":{"const":"verified"}},"required":["node","draftSHA256","transport"]}
+      ]
+    },
     "nodeDoctor": {
       "type":"object","required":["schemaVersion","kind","nodes","findings","unverified"],
       "properties":{"schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.node.doctor"},
@@ -824,6 +843,7 @@
     {"$ref":"#/$defs/check"},
     {"$ref":"#/$defs/configDiff"},
     {"$ref":"#/$defs/nodeRender"},
+    {"$ref":"#/$defs/nodeConfig"},
     {"$ref":"#/$defs/nodeDoctor"},
     {"$ref":"#/$defs/jobSearch"},
     {"$ref":"#/$defs/parameterReport"},

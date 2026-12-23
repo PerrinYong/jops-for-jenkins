@@ -27,6 +27,49 @@ jops node render --remote-fs /srv/ci/worker-1 --out desired.xml worker-1
 
 只生成新文件与 SHA-256，不联网、不启动 Java、不含密钥。固定为永久入站节点、WebSocket、同名标签、EXCLUSIVE、单执行器；预先创建工作目录。名称限 ASCII 字母数字开头，后接字母数字、下划线或连字符，总长不超过 128。使用独立绝对路径（支持 Windows 盘符），不用变量、根目录或尾部分隔符。不要用模板覆盖已有配置。
 
+### 复用连接，按需准备工具
+
+`node list`、`inspect` 和 `doctor` 使用 Remote API，渲染和预览离线完成。只有确认创建、导出和核验配置才需要与 Controller 匹配的官方 CLI。复用当前 profile 或 Windows 连接，不另建凭据、不安装主机服务、不提供终端、不自动切换传输方式。
+
+`jops node tools` 离线检查两份摘要。缺少配置时，管理员可用独立核验过的本地文件和 SHA-256 生成清单。不搜索 PATH，不下载、执行或自动信任程序。JAR 来自该 Controller 的 `jnlpJars/jenkins-cli.jar`。保护 Java 及运行目录、JAR 和配置文件，升级后重新核验。使用 HTTPS，HTTP 仅用于本机回环测试。
+
+已有 profile 或 DPAPI 连接时不必重填地址。准备清单时默认检查 `JAVA_HOME` 下的 Java 和输出文件同目录的 `jenkins-cli.jar`，也可用 `--java` 和 `--jar` 显式指定。两份可信摘要仍为必填。
+
+```sh
+jops node tools --profile ci --java-sha256 "$JAVA_SHA256" --jar-sha256 "$CLI_SHA256" --out jenkins-cli-tools.json
+```
+
+新文件放在与 `profiles/` 同级的受保护 JOps 配置根目录（可用 `JOPS_CONFIG_DIR` 指定），不放项目内。默认 WebSocket，仅在双工 HTTP 已确认可用时指定 `--transport http`。Java 直连，使用自己的信任库；API 自定义 CA 不会被静默忽略，命令会拒绝执行。其他 Controller 使用独立受保护配置根目录。
+
+```sh
+jops node create --file desired.xml worker-1
+# 仅在明确批准该新节点后执行创建：
+jops node create --file desired.xml worker-1 --apply
+jops node verify --remote-fs /srv/ci/worker-1 worker-1
+jops node doctor worker-1
+```
+
+`--file` 只接受未改动的渲染模板（兼容 LF/CRLF），程序重新生成 XML，不透传文件。也可直接指定 `--remote-fs PATH`。创建后自动回读，一致才返回 `verified`。结果不明时先对照批准的草稿核验，不重发。单独 `node verify NAME` 以实际返回的根目录检查模板，不证明路径符合预期或节点在线。获准私存时用 `node export --out NEW.xml --sensitive-output NAME`，回执只含元数据和摘要，勿将导出当作覆盖模板。
+
+### Windows：复用 JOps 认证
+
+DPAPI 启动器也支持连接文件旁的同名 JSON 清单，已有 PSD1 时优先使用后者。由管理员在批准的 `jenkins-connection.psd1` 同目录放置 **不含凭据** 的 `jenkins-cli-tools.psd1`。固定可信 Java 安装、来自同一 Controller 的官方 JAR、各自校验值和完全相同的 HTTPS 地址。工具目录和配置只允许可信管理员维护，不能放在不受信的工作区。升级后重新核验并更新摘要。示例：
+
+```powershell
+@{
+    JenkinsUrl = 'https://jenkins.example.com/jenkins/'
+    Java = 'C:\Trusted\jdk-21\bin\java.exe'
+    JavaSHA256 = '<verified java.exe SHA-256>'
+    Jar = 'C:\Trusted\jenkins-cli.jar'
+    JarSHA256 = '<verified jenkins-cli.jar SHA-256>'
+    Transport = 'webSocket'
+}
+```
+
+`tools/invoke-jops.ps1 -- node verify worker-1` 等使用相同命令。旧 `official who-am-i`、`official create-node`、`official get-node` 仅供兼容；旧 `get-node` 是核验而非导出，旧 `create-node` 仍返回 `accepted`。禁止任意 XML 或额外 Java 参数。
+
+### 独立官方 CLI
+
 以下是**管理员**在受保护的新目录使用的 POSIX 示例。使用同一 Controller 的 `jnlpJars/jenkins-cli.jar`、兼容 Java、含上下文路径的批准 URL 及管理员预置的受限认证文件。不要从 JOps 提取凭据。先检查本实例帮助及目标不存在；未核实身份、写权限、配置归属和审批前不得执行创建。
 
 ```sh

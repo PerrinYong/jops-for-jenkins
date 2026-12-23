@@ -27,6 +27,49 @@ jops node render --remote-fs /srv/ci/worker-1 --out desired.xml worker-1
 
 Writes a new file and reports SHA-256. No network, Java or secrets. Fixed permanent inbound node, WebSocket, same-name label, EXCLUSIVE, one executor. Precreate its work directory. Use 1–128 ASCII letters, digits, underscores or hyphens starting with a letter or digit. Supply a dedicated absolute path (Windows drive paths supported), without variables, filesystem roots or trailing separators. Never replace existing settings with a template.
 
+### One connection, approved tools only
+
+`node list`, `inspect` and `doctor` use the Remote API. Rendering and preview are offline. Only creation with `--apply`, export and verification need the controller-matched Jenkins CLI. They reuse the selected profile or Windows connection. No extra credential, host installation, remote shell or automatic fallback.
+
+Run `jops node tools` to check both pins offline. If absent, an administrator can prepare a manifest with independently approved local files and SHA-256 values. No PATH lookup, download, execution or trust on first use. Use the controller's own `jnlpJars/jenkins-cli.jar`. Protect Java, its runtime directory, the JAR and the config from untrusted writers. Use HTTPS (HTTP only for local fixtures); recheck after upgrades.
+
+Use an existing profile or DPAPI connection for the URL. If configured, preparation checks Java under `JAVA_HOME` and `jenkins-cli.jar` next to the new manifest. Override with `--java` and `--jar` only during preparation. Both trusted hashes are still required.
+
+```sh
+jops node tools --profile ci --java-sha256 "$JAVA_SHA256" --jar-sha256 "$CLI_SHA256" --out jenkins-cli-tools.json
+```
+
+Place this new file under the same protected JOps configuration root as `profiles/` (or `JOPS_CONFIG_DIR`), not the project. Configure `--transport http` only for confirmed duplex HTTP support; default is WebSocket. Java uses its own trust store and direct transport; an API custom CA is rejected, not silently ignored. Use a separate protected configuration root for another controller.
+
+```sh
+jops node create --file desired.xml worker-1
+# Only with explicit approval for this NEW node:
+jops node create --file desired.xml worker-1 --apply
+jops node verify --remote-fs /srv/ci/worker-1 worker-1
+jops node doctor worker-1
+```
+
+`--file` accepts only the unchanged render template (LF/CRLF); JOps regenerates it instead of forwarding XML. Or use `--remote-fs PATH` directly. Creation returns `verified` only after readback. If uncertain, verify against the approved draft before any retry. Bare `node verify NAME` checks the template using the reported root, not your intended path or connectivity. For authorized private export use `node export --out NEW.xml --sensitive-output NAME`; the receipt includes only metadata and a hash. Never use an export as an update template.
+
+### Windows: reuse the JOps identity
+
+The DPAPI launcher accepts the JSON file beside the connection. For compatibility it gives priority to the existing PSD1 file. An administrator places a **non-secret** `jenkins-cli-tools.psd1` beside the approved `jenkins-connection.psd1`. Pin a trusted Java installation, the official JAR from that same controller, their verified hashes and the exact HTTPS URL. Protect the tool and configuration directories against untrusted writers; do not use an untrusted workspace. Reverify after upgrades.
+
+```powershell
+@{
+    JenkinsUrl = 'https://jenkins.example.com/jenkins/'
+    Java = 'C:\Trusted\jdk-21\bin\java.exe'
+    JavaSHA256 = '<verified java.exe SHA-256>'
+    Jar = 'C:\Trusted\jenkins-cli.jar'
+    JarSHA256 = '<verified jenkins-cli.jar SHA-256>'
+    Transport = 'webSocket'
+}
+```
+
+Use the same commands, e.g. `tools/invoke-jops.ps1 -- node verify worker-1`. Legacy `official who-am-i`, `official create-node` and `official get-node` remain for compatibility only; legacy get verifies, not exports, and legacy create retains `accepted`. No arbitrary XML or JVM arguments.
+
+### Standalone official CLI
+
 These POSIX examples are for an **administrator** in a new protected directory. Use the same controller's `jnlpJars/jenkins-cli.jar`, compatible Java, an approved URL including its context path, and a protected admin-provisioned auth file. Never extract JOps credentials. Consult instance help and confirm the node does not exist. Verify identity, write permission, configuration ownership and approval before creation.
 
 ```sh

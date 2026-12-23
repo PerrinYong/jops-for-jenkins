@@ -15,11 +15,18 @@ import (
 var inboundName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$`)
 var driveRoot = regexp.MustCompile(`^[A-Za-z]:[\\/]`)
 
+func validateInboundName(name string) error {
+	if !inboundName.MatchString(name) || strings.EqualFold(name, "built-in") || strings.EqualFold(name, "master") {
+		return errors.New("use a dedicated node name: 1-128 ASCII letters, digits, _ or -, starting with a letter or digit")
+	}
+	return nil
+}
+
 // RenderInboundNode is a creation template, never a replacement for a get-node export.
 // Validate the remote path independent of the OS running jops.
 func RenderInboundNode(name, root string) ([]byte, error) {
-	if !inboundName.MatchString(name) || strings.EqualFold(name, "built-in") || strings.EqualFold(name, "master") {
-		return nil, errors.New("use a dedicated node name: 1-128 ASCII letters, digits, _ or -, starting with a letter or digit")
+	if err := validateInboundName(name); err != nil {
+		return nil, err
 	}
 	p := root
 	if driveRoot.MatchString(root) {

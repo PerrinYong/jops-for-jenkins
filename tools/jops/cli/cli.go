@@ -41,10 +41,16 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, version strin
 		return 2
 	}
 
+	if topic, ok := helpTopic(args); ok {
+		return showHelp(topic, stdout, stderr, version)
+	}
+	return dispatch(args, stdin, stdout, stderr, version)
+}
+
+func dispatch(args []string, stdin io.Reader, stdout, stderr io.Writer, version string) int {
 	switch args[0] {
-	case "help", "-h", "--help":
-		printUsage(stdout)
-		return 0
+	case "official":
+		return runLegacyNode(args[1:], stdout, stderr)
 	case "version", "--version":
 		fmt.Fprintf(stdout, "jops %s\n", version)
 		return 0
@@ -204,18 +210,34 @@ func runAPI(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 func bindProfile(c *connectionFlags) {
+	// flag.PrintDefaults otherwise includes the operator's URL, identity and paths.
+	c.flags.Usage = func() {
+		fmt.Fprintf(c.flags.Output(), "Options for jops %s:\n", c.flags.Name())
+		for _, name := range []string{"profile", "url", "user", "ca-file"} {
+			if f := c.flags.Lookup(name); f != nil {
+				f.DefValue = ""
+			}
+		}
+		c.flags.PrintDefaults()
+	}
 	c.flags.StringVar(&c.profile, "profile", os.Getenv("JOPS_PROFILE"), "named Jenkins connection (or JOPS_PROFILE)")
 }
 
-func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
+func bindIdentityFlags(flags *flag.FlagSet) *connectionFlags {
 	connection := &connectionFlags{flags: flags}
 	bindProfile(connection)
 	flags.StringVar(&connection.url, "url", os.Getenv("JENKINS_URL"), "Jenkins base URL (or JENKINS_URL)")
 	flags.StringVar(&connection.username, "user", os.Getenv("JENKINS_USER"), "Jenkins username (or JENKINS_USER)")
 	flags.StringVar(&connection.authSecretFile, "auth-secret-file", "", "file containing a Jenkins authentication secret")
 	flags.StringVar(&connection.tokenFile, "token-file", "", "protected file containing a Jenkins API token")
+	connection.caFile = os.Getenv("JENKINS_CA_FILE")
+	return connection
+}
+
+func bindConnectionFlags(flags *flag.FlagSet) *connectionFlags {
+	connection := bindIdentityFlags(flags)
 	flags.DurationVar(&connection.timeout, "timeout", 30*time.Second, "request timeout")
-	flags.StringVar(&connection.caFile, "ca-file", os.Getenv("JENKINS_CA_FILE"), "custom PEM CA bundle; TLS verification remains enabled")
+	flags.StringVar(&connection.caFile, "ca-file", connection.caFile, "custom PEM CA bundle; TLS verification remains enabled")
 	flags.IntVar(&connection.retries, "retries", 2, "retry count for read-only 429/502/503/504 responses (0..5)")
 	flags.BoolVar(&connection.noProxy, "no-proxy", false, "connect directly and ignore HTTP_PROXY/HTTPS_PROXY for this invocation")
 	return connection
@@ -458,10 +480,12 @@ func discover(client *jenkins.Client) (*discoveryResult, error) {
 	}, nil
 }
 
-func printUsage(output io.Writer) {
-	fmt.Fprintln(output, `JOps for Jenkins - an agent-first toolkit for Jenkins engineering and operations
+func printUsage(output io.Writer) { fmt.Fprintln(output, usage) }
+
+const usage = `JOps for Jenkins - an agent-first toolkit for Jenkins engineering and operations
 
 Usage:
+  jops help [GROUP [COMMAND]]
   jops version
   jops profile add --url URL --user USER --token-file ABS_PATH [--ca-file ABS_PATH] [--no-proxy] NAME
   jops profile list
@@ -486,11 +510,16 @@ Usage:
   jops job render|render-scm|plan|apply|inspect|export|verify [options] [job]
   jops node list|inspect|doctor [--all] [node]
   jops node render --remote-fs ABSOLUTE_PATH --out NEW.xml NAME
+  jops node create (--remote-fs PATH | --file DRAFT.xml) [--apply] NAME
+  jops node verify [--remote-fs PATH | --file DRAFT.xml] NAME
+  jops node export --out NEW.xml --sensitive-output NAME
+  jops node tools [--profile NAME | --url URL] [--java-sha256 HASH --jar-sha256 HASH --out NEW.json]
   jops queue list [options]
   jops plugin inventory [options]
   jops jcasc schema|check [options]
 
-Options must precede positional arguments. Mutations require --apply.
+Options precede positional arguments (node create also accepts trailing --apply).
+Mutations require --apply.
 Exit codes: 0 success; 1 request/verification error; 2 usage;
 3 completed non-SUCCESS build; 4 watch timeout/interruption (build continues).
 
@@ -503,5 +532,4 @@ Authentication:
   Use connection inspect before authenticated calls when a private Controller may
   be intercepted by HTTP_PROXY/HTTPS_PROXY; --no-proxy applies only to this process.
 
-Run "jops <command> -h" for command options.`)
-}
+Run "jops help node" or "jops node create --help" for focused help.`

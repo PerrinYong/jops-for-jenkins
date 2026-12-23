@@ -105,7 +105,7 @@ try {
         if ($LASTEXITCODE -ne 0 -or ($auth | ConvertFrom-Json).identity -ne 'jops-test') { throw 'Token-first launcher failed' }
         Write-Output 'Token-first launcher passed'
         if (!$WithPlugins) {
-            # Disposable, loopback-only controller. The packaged JOps CLI never runs Java.
+            # Only this isolated controller and its own CLI may see the fixture identity.
             $jar = Join-Path $runPath 'jenkins-cli.jar'
             $nodeXML = Join-Path $runPath 'new-node.xml'
             $launcher = Join-Path $repo 'tools/invoke-jops.ps1'
@@ -113,19 +113,69 @@ try {
             Invoke-WebRequest @loopback ($localURL+'jnlpJars/jenkins-cli.jar') -UseBasicParsing -OutFile $jar -TimeoutSec 30
             $draft = & $launcher -ConnectionFile $fixtureConfig -- node render --remote-fs /srv/ci/worker-1 --out $nodeXML worker-1
             if ($LASTEXITCODE -ne 0 -or ($draft | ConvertFrom-Json).sha256 -ne (Get-FileHash $nodeXML).Hash) { throw 'Node render failed' }
-            $cliArgs = @('-jar', $jar, '-s', $localURL, '-auth', ('@' + (Join-Path $runPath 'test-cli-auth')))
-            Get-Content -Raw $nodeXML | & $java @cliArgs -webSocket create-node worker-1
-            if ($LASTEXITCODE -ne 0) { throw 'Fixture create-node failed' }
-            $saved = Join-Path $runPath 'readback.xml'
-            $xmlText = (& $java @cliArgs -http get-node worker-1) -join "`n"
-            if ($LASTEXITCODE -ne 0) { throw 'Fixture get-node failed' }
-            [IO.File]::WriteAllText($saved, $xmlText)
-            # Jenkins XStream emits XML 1.1. Reuse the structural diff, not PowerShell's XML 1.0 parser.
-            $diff = & $launcher -ConnectionFile $fixtureConfig -- job diff $nodeXML $saved
-            if ($LASTEXITCODE -ne 0 -or ($diff | ConvertFrom-Json).changes.Count -ne 0) {
-                throw 'Fixture get-node readback failed'
-            }
-            Write-Output 'Inbound node XML: WebSocket creation and HTTP readback passed'
+            $trust = Join-Path $runPath 'jenkins-cli-tools.psd1'
+            $pins = "@{ JenkinsUrl='$localURL'; Java='$($java.Replace("'","''"))'; JavaSHA256='$((Get-FileHash $java).Hash)'; Jar='$($jar.Replace("'","''"))'; JarSHA256='$((Get-FileHash $jar).Hash)'; Transport='webSocket' }"
+            $pins | Set-Content -LiteralPath $trust -Encoding UTF8
+            $id = & $launcher -ConnectionFile $fixtureConfig -- official who-am-i
+            if (($id | ConvertFrom-Json).status -ne 'authenticated') { throw 'Official CLI not authenticated' }
+            if ($id -match 'jops-test|Authenticated as|Authorities') { throw 'Raw CLI output leaked' }
+            $failure = & $launcher -ConnectionFile $fixtureConfig -- official delete-node worker-1 2>&1
+            if ($LASTEXITCODE -eq 0 -or "$failure" -notlike 'Expected official*') { throw 'Wrong rejection: Expected official*' }
+            $pins.Replace($localURL, 'https://invalid.example/') | Set-Content -LiteralPath $trust -Encoding UTF8
+            $failure = & $launcher -ConnectionFile $fixtureConfig -- official who-am-i 2>&1
+            if ($LASTEXITCODE -eq 0 -or "$failure" -notlike 'Official CLI controller mismatch*') { throw 'Wrong rejection: Official CLI controller mismatch*' }
+            $pins.Replace((Get-FileHash $jar).Hash, ('0' * 64)) | Set-Content -LiteralPath $trust -Encoding UTF8
+            $failure = & $launcher -ConnectionFile $fixtureConfig -- official who-am-i 2>&1
+            if ($LASTEXITCODE -eq 0 -or "$failure" -notlike 'Official CLI tool path*') { throw 'Wrong rejection: Official CLI tool path*' }
+            $pins | Set-Content -LiteralPath $trust -Encoding UTF8
+            $failure = & $launcher -ConnectionFile $fixtureConfig -- official create-node --remote-fs /srv/ci/worker-1 worker-1 2>&1
+            if ($LASTEXITCODE -eq 0 -or "$failure" -notlike 'Expected official*') { throw 'Wrong rejection: Expected official*' }
+            $created = & $launcher -ConnectionFile $fixtureConfig -- official create-node --remote-fs /srv/ci/worker-1 worker-1 --apply
+            if (($created | ConvertFrom-Json).status -ne 'accepted') { throw 'Fixture create-node failed' }
+            $pins.Replace('webSocket','http') | Set-Content -LiteralPath $trust -Encoding UTF8
+            $checked = & $launcher -ConnectionFile $fixtureConfig -- official get-node --remote-fs /srv/ci/worker-1 worker-1
+            if (($checked | ConvertFrom-Json).status -ne 'verified') { throw 'Fixture get-node readback failed' }
+            $failure = & $launcher -ConnectionFile $fixtureConfig -- official get-node --remote-fs /srv/ci/other-root worker-1 2>&1
+            if ($LASTEXITCODE -eq 0 -or "$failure" -notlike 'Node configuration does not match*') { throw 'Wrong rejection: Node configuration does not match*' }
+            $manifest = Join-Path $runPath 'jenkins-cli-tools.json'
+            $prepared = & $launcher -ConnectionFile $fixtureConfig -- node tools --java $java --java-sha256 (Get-FileHash $java).Hash --jar-sha256 (Get-FileHash $jar).Hash --out $manifest
+            if (($prepared | ConvertFrom-Json).status -ne 'prepared') { throw 'Tool manifest preparation failed' }
+            $privateXML = Join-Path $runPath 'verified-node.xml'
+            $export = & $launcher -ConnectionFile $fixtureConfig -- node export --sensitive-output --out $privateXML worker-1
+            if (($export | ConvertFrom-Json).sha256 -ne (Get-FileHash $privateXML).Hash -or $export -match '<slave>') { throw 'Private export failed' }
+            $verify = & $launcher -ConnectionFile $fixtureConfig -- node verify --file $nodeXML worker-1
+            if (($verify | ConvertFrom-Json).draftSHA256 -ne ($draft | ConvertFrom-Json).sha256) { throw 'Draft verification failed' }
+            Push-Location $runPath
+            try { $ready = & $launcher -ConnectionFile './connection.psd1' -- node tools }
+            finally { Pop-Location }
+            if (($ready | ConvertFrom-Json).status -ne 'checked') { throw 'Tool verification failed' }
+            $plan = & $launcher -ConnectionFile $fixtureConfig -- node create --remote-fs /srv/ci/worker-2 worker-2
+            if (($plan | ConvertFrom-Json).status -ne 'planned') { throw 'Missing offline plan' }
+            $result = & $launcher -ConnectionFile $fixtureConfig -- node create --remote-fs /srv/ci/worker-2 worker-2 --apply
+            if (($result | ConvertFrom-Json).status -ne 'verified') { throw 'Create with readback failed' }
+            $check = & $launcher -ConnectionFile $fixtureConfig -- node verify worker-2
+            if (($check | ConvertFrom-Json).draftSHA256 -ne ($plan | ConvertFrom-Json).draftSHA256) { throw 'Template verification failed' }
+            # Exercise the portable profile path independently of the DPAPI adapter.
+            $oldConfigDir = $env:JOPS_CONFIG_DIR
+            try {
+                $env:JOPS_CONFIG_DIR = $runPath
+                $native = Join-Path $runPath 'jops.exe'
+                & go build -C $repo -o $native ./tools/jops
+                if ($LASTEXITCODE -ne 0) { throw 'Native build failed' }
+                $profile = & $native profile add --url $localURL --user jops-test --token-file $env:JOPS_E2E_TOKEN_FILE --no-proxy fixture
+                if (($profile | ConvertFrom-Json).created -ne 'fixture') { throw 'Missing isolated profile' }
+                $toolCheck = & $native node tools --profile fixture
+                if (($toolCheck | ConvertFrom-Json).status -ne 'checked') { throw 'Profile pins not found' }
+                $third = Join-Path $runPath 'third.xml'
+                $rendered = & $native node render --out $third --remote-fs /srv/ci/worker-3 worker-3
+                $fromFile = & $native node create --profile fixture --file $third --apply worker-3
+                if ($LASTEXITCODE -ne 0 -or ($fromFile | ConvertFrom-Json).draftSHA256 -ne ($rendered | ConvertFrom-Json).sha256) { throw 'Portable profile registration failed' }
+                $duplicate = & $native node create --profile fixture --file $third --apply worker-3 2>&1
+                if ($LASTEXITCODE -ne 1 -or "$duplicate" -notmatch 'reconcile') { throw 'Duplicate creation not rejected' }
+                $confirmed = & $native node verify --profile fixture --file $third worker-3
+                if ($LASTEXITCODE -ne 0 -or ($confirmed | ConvertFrom-Json).status -ne 'verified') { throw 'Profile reconciliation failed' }
+            } finally { $env:JOPS_CONFIG_DIR = $oldConfigDir }
+            Write-Output 'Inbound node XML: DPAPI/profile, WebSocket/HTTP, plan, create, verify, private export, duplicate rejection, pins and legacy aliases passed'
         }
         if ($DistributionDir) {
             $bundle = (Resolve-Path -LiteralPath $DistributionDir).Path
@@ -154,6 +204,9 @@ try {
     }
     Push-Location $repo
     try { go test -tags=e2e -count=1 -timeout 5m -v ./tests/e2e; if ($LASTEXITCODE -ne 0) { throw 'Real Jenkins acceptance failed' } } finally { Pop-Location }
+    if (!$WithPlugins) {
+        [IO.File]::AppendAllLines($env:JOPS_E2E_RECORDS, [string[]]@($draft,$prepared,$ready,$plan,$result,$verify,$check,$export,$fromFile,$confirmed))
+    }
 } finally {
     if ($agentProcess -and -not $agentProcess.HasExited) { Stop-Process -Id $agentProcess.Id }
     if ($jenkinsProcess -and -not $jenkinsProcess.HasExited) { Stop-Process -Id $jenkinsProcess.Id }

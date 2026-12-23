@@ -63,8 +63,15 @@ func writeJSON(out io.Writer, c *jenkins.Client, v any) error {
 }
 
 func runOperation(group string, args []string, stdout, stderr io.Writer) int {
-	if group == "node" && len(args) > 0 && args[0] == "render" {
-		return runRenderNode(args[1:], stdout, stderr)
+	if group == "node" && len(args) > 0 {
+		switch args[0] {
+		case "render":
+			return runRenderNode(args[1:], stdout, stderr)
+		case "tools":
+			return runNodeTools(args[1:], stdout, stderr)
+		case "create", "verify", "export":
+			return runNodeConfig(args[0], args[1:], stdout, stderr, false)
+		}
 	}
 	if group == "job" && len(args) > 0 && (args[0] == "review" || args[0] == "diff") {
 		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
@@ -80,7 +87,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		return runRenderSCM(args[1:], stdout, stderr)
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "subcommand required")
+		fmt.Fprintf(stderr, "subcommand required; try jops help %s\n", group)
 		return 2
 	}
 	op := args[0]
@@ -167,7 +174,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		}
 	case "auth check", "connection test", "run inspect", "node list", "plugin inventory", "queue list", "jcasc schema":
 	default:
-		fmt.Fprintln(stderr, "unknown operation")
+		fmt.Fprintf(stderr, "unknown operation; try jops help %s\n", group)
 		return 2
 	}
 	if err := fs.Parse(args[1:]); err != nil {

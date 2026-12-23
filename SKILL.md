@@ -41,28 +41,14 @@ Never solicit, read, display or forward secrets, inspect credential stores, modi
 
 ## Jenkins operations
 
-Start with one row. For recurring build, delivery and configuration decisions, use the [agent playbook](docs/agent-playbook.md). Skip inventory for known targets. Consult the [option index](docs/commands.md) on demand.
+Use `help GROUP` then `help GROUP COMMAND` or `GROUP COMMAND --help` offline. Skip inventory for known targets. Consult the [playbook](docs/agent-playbook.md) or [options](docs/commands.md) only as needed.
 
 Default to read-only. Require explicit authorization for the exact target and effects before writes, triggers, plugin or credential changes, restarts, deletes, Script Console or arbitrary node commands. Never infer delivery from SUCCESS alone. Check project evidence and mark unknown, inaccessible or truncated results. Observe on demand only.
 
-| Need | First action |
-|---|---|
-| Partial name | `job search --folder team app`. Confirm the exact path before writes. |
-| Inputs or latest report | `run params team/app` distinguishes config from history. Use `run report team/app` for the latest report, then pin its number. |
-| Before a new build | `run preflight --node worker --param BRANCH=main team/app`. Verify inputs, SCM, nodes, queue and recent matches. |
-| Collect evidence | `run report --match '*manifest*.json' team/app 42` to download and hash. For files alone use `artifact fetch --match '*.json' team/app 42`. |
-| Access or configuration | `auth check team/app`, `connection test`, `node doctor --all`, `job inspect team/app`, offline `job diff before.xml after.xml`. |
-| Latest run, prior success, queue, active builds, parameter names or artifact links | `run find --param BRANCH=main team/app`. Omit or repeat non-secret filters. A missing match in the visible window proves neither absence nor safety to retrigger. |
-| Known build or failure | `run inspect team/app 42` for all archive links, `run diagnose --max-bytes 8192 team/app 42` for failure evidence. |
-| Authorized build and result | Verify project inputs and side effects. `run trigger --apply --follow --progress stages --out NEW.json --param BRANCH=main team/app`. Omit `--follow` to return after ticket sync. |
-| Interrupted wait | `run watch --changes-only --file NEW.json` or `--resume events.jsonl`. Never replay an ambiguous write. Check queue and history. |
-| New project or environment | [Project integration](docs/project-integration.md), project AGENTS, target Jenkinsfile and scripts. Keep project semantics and site inventory outside this tool. |
-| Unknown controller, node or plugin | `connection inspect` offline, then only the required `discover`, `node inspect`, `queue list` or `plugin inventory`. |
-| Edit or create jobs | [Operations](docs/operations.md). Export existing XML privately or render inline/SCM XML. Plan, confirm, apply with recovery snapshot, re-fetch and verify. |
-| New agent, remote command, terminal or CLI transport error | [Worker access](docs/node-registration.md). For status alone, use `node doctor NAME`. |
-| Controller, upgrades or orchestration | [Maintenance](docs/maintenance.md). Follow only the relevant section. |
-| Deeper configuration or missing command | [API](docs/http-api.md) and [safety](docs/safety.md). Use targeted `api` requests, JCasC, Jenkinsfile, config.xml, official CLI or documented plugin APIs. Keep unknown plugin fields. |
-| Evaluate support | [Acceptance](docs/acceptance.md), [architecture](docs/architecture.md). |
+- Builds: confirm the full job path, inputs and effects with `run preflight`. Check queue and recent runs. After approval use `run trigger --apply --out NEW.json`, then watch the ticket. Never repeat an ambiguous write, even if a history search is empty. Use `run diagnose` for failures and `run report` for evidence.
+- Workers: `node doctor NAME` for availability; see [registration and access](docs/node-registration.md) only for administration or transport issues. Configuration verification does not establish connectivity.
+- [Job changes](docs/operations.md): private export, plan, confirm, snapshot, apply, read back and verify. Preserve unknown plugin fields.
+- On demand: [project integration](docs/project-integration.md), [maintenance](docs/maintenance.md), [API](docs/http-api.md), [safety](docs/safety.md), [acceptance](docs/acceptance.md), [architecture](docs/architecture.md). Project parameters, inventories and deployment policy belong to the project.
 
 ## Offline Pipeline review
 

@@ -26,7 +26,7 @@ type profile struct {
 
 var profileName = regexp.MustCompile("^[a-z][a-z0-9_-]{0,62}$")
 
-func profileDir() (string, error) {
+func configDir() (string, error) {
 	root := os.Getenv("JOPS_CONFIG_DIR")
 	if root == "" {
 		base, err := os.UserConfigDir()
@@ -38,7 +38,12 @@ func profileDir() (string, error) {
 	if !filepath.IsAbs(root) {
 		return "", errors.New("JOPS_CONFIG_DIR must be absolute")
 	}
-	return filepath.Join(root, "profiles"), nil
+	return root, nil
+}
+
+func profileDir() (string, error) {
+	root, err := configDir()
+	return filepath.Join(root, "profiles"), err
 }
 
 func profilePath(name string) (string, error) {
