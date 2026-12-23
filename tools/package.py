@@ -25,12 +25,20 @@ def source(path):
     return file.read_bytes().replace(b"\r\n", b"\n")
 
 
+def unix_launcher(layout):
+    script = source("tools/invoke-jops.sh")
+    if script.count(b"\nlayout=source\n") != 1:
+        raise ValueError("Missing launcher layout")
+    return script.replace(b"\nlayout=source\n", f"\nlayout={layout}\n".encode())
+
+
 def zip_bundle(path, files):
     with zipfile.ZipFile(path, "x") as out:
         for name, data in sorted(files.items()):
             entry = zipfile.ZipInfo(name)
             entry.create_system = 3
-            entry.external_attr = (0o100755 if name.endswith(("/jops", "/jops.exe")) else 0o100644) << 16
+            executable = name.endswith(("/jops", "/jops.exe", "/invoke-jops.sh"))
+            entry.external_attr = (0o100755 if executable else 0o100644) << 16
             out.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
     with zipfile.ZipFile(path) as archive:
         if sorted(archive.namelist()) != sorted(files) or any(archive.read(k) != v for k, v in files.items()):
@@ -61,11 +69,17 @@ def bundles(target, version, binary):
     common = {exe: binary, "LICENSE": source("LICENSE")}
     if target.startswith("windows-"):
         common["tools/invoke-jops.ps1"] = source("tools/invoke-jops.ps1")
+        common["examples/jenkins-connection.psd1"] = source("examples/jenkins-connection.psd1")
+    else:
+        common["tools/invoke-jops.sh"] = unix_launcher(target)
     for suffix in (".md", ".zh-CN.md"):
         for name in ("distribution", "authentication"):
             path = "docs/" + name + suffix
             common[path] = source(path)
-    common["examples/jenkins-connection.psd1"] = source("examples/jenkins-connection.psd1")
+    # The CLI ZIP only carries setup guides. Keep links to the full handbook usable.
+    for path in ("docs/authentication.md", "docs/authentication.zh-CN.md"):
+        common[path] = common[path].replace(
+            b"](node-registration.", b"](https://github.com/PerrinYong/jops-for-jenkins/blob/main/docs/node-registration.")
     yield "cli", common
 
     skill = {**common, **skill_files(version, "bundled")}
@@ -109,6 +123,7 @@ def directory_files(runtime="external"):
 def github_files(binary=compile_cli):
     files = directory_files("github")
     base = f"skills/{NAME}/"
+    files[base + "tools/invoke-jops.sh"] = unix_launcher("github")
     for path in ("tools/invoke-jops.ps1", "examples/jenkins-connection.psd1"):
         files[base + path] = source(path)
     for target in TARGETS:
@@ -123,7 +138,7 @@ def build_github(output):
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-        if path.name == "jops":
+        if path.name in ("jops", "invoke-jops.sh"):
             path.chmod(0o755)
     print(output)
 

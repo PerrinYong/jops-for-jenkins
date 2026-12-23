@@ -2,6 +2,12 @@
 
 English | [简体中文](acceptance.zh-CN.md)
 
+## 2026-12-24 · Execution hosts
+
+The [previous CI run](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/51377589865) ran the pinned 0.2.0-rc.6 binary on Windows x64, macOS ARM64 and Linux x64. It predates the shell launcher.
+
+Local changes passed Go tests and vet on Windows x64 and Linux x64 (WSL2), checks of all 18 archives, isolated Codex installation and upgrade on Windows, and Linux source, CLI, Skill, plugin ZIP and GitHub tree checks. Linux exercised an empty PATH, profile routing, mismatched versions and platforms, missing binaries, and rendering a Windows node path from another directory. Both hosts passed the synthetic HTTP tasks (10 schema records combined). This run did not execute the new launcher on macOS or test a real Jenkins worker.
+
 ## 2026-12-23 · Inbound worker registration
 
 On Windows x64, `tests/e2e/test-real-jenkins.ps1` with the disposable loopback Jenkins 2.568.3 fixture (without optional plugins) verified `node render`, official CLI WebSocket creation, HTTP readback and zero structural differences via `job diff` despite an XML 1.1 declaration. The test did not start the new worker or exercise a production proxy. The Windows CLI, Skill, Plugin, upgrade and desktop directory checks passed locally; no release was published.

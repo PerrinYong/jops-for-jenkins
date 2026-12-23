@@ -50,7 +50,7 @@
 ## 正式发布的验收缺口
 
 - 真实 Multibranch SCM 索引/分支删除等生命周期验证。inline/SCM Pipeline、JCasC、独立 Windows Node 和任务编排已完成隔离真机验收；详见交付记录。
-- 源码工具在 Linux/macOS 上的实际运行及真实 Linux/macOS 节点验证；不要把编译通过当成运行验证。
+- 验证六种平台组合下的启动流程，另行验收真实 Linux 和 macOS Jenkins 构建节点。已有运行证据见[验收记录](acceptance.zh-CN.md)。
 - 企业代理、私有 CA、权限变化、Controller 重启和构建被删除的试点。
 - 至少 3 个独立用户试用，测量安装到首个有效构建的时间、节点接入与环境变更耗时、流水线修复成功率和人工定位时间。
 - 用户确认 LICENSE、公开 Release 和社区发帖账号/最终内容。

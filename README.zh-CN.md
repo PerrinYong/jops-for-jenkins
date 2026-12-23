@@ -35,6 +35,8 @@ codex plugin add jops-for-jenkins@jops
 
 插件内置 Windows、macOS、Linux 的 x64 和 ARM64 版本，无需单独安装 CLI 或配置 PATH。打开新会话即可[描述你的任务](#对-agent-说什么)。操作 Jenkins 时使用[已授权的连接](docs/distribution.zh-CN.md#首次连接)。
 
+在 macOS、Linux（含 WSL）上，Skill 用 `/bin/sh "<技能目录>/tools/invoke-jops.sh" -- doctor --offline` 自动选择本机程序。三种系统都支持[命名连接](docs/authentication.zh-CN.md)，只有可选的 DPAPI 凭据助手依赖 Windows。
+
 更新时先刷新市场，再重新安装插件。Skill、文档和工具会同步更新，打开新会话即可使用。
 
 ```sh
@@ -245,7 +247,7 @@ go build -o jops ./tools/jops
 
 #### 退出码约定（供脚本与 Agent 判断分支）
 
-自动化场景请使用 `tools/invoke-jops.ps1` 或编译后的 `jops` 二进制（`go run` 会把所有非零退出码统一折叠为 `1`）：
+自动化可直接使用本机二进制、macOS/Linux 的 `/bin/sh tools/invoke-jops.sh -- <参数>` 或 Windows DPAPI 的 `tools/invoke-jops.ps1`。三者均保留 CLI 退出码。`go run` 会把非零退出码折叠为 `1`。
 
 | 退出码 | 含义 |
 | --- | --- |
@@ -299,6 +301,7 @@ tools/package.py      生成 CLI、Skill 和 Plugin
 docs/                 分主题运维手册（操作速查、Job/构建闭环、认证、多平台节点、安全与验收记录）
 tools/jops/           零外部依赖的 Go CLI 源码及单元、协议回归测试
 tools/invoke-jops.ps1 保留精确退出码的 Windows DPAPI 共享凭据启动器
+tools/invoke-jops.sh  macOS 和 Linux 启动器，支持源码和内置工具
 examples/             可按实际环境改造的 JCasC 节点配置与 Jenkinsfile 样板
 tests/e2e/            一次性隔离本机 Jenkins LTS + 62 个 SHA-256 锁定插件的端到端验收套件
 tests/contracts/      校验 CLI 机器可读输出的 Draft 2020-12 JSON Schema

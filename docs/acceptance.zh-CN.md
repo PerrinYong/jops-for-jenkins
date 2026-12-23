@@ -2,6 +2,12 @@
 
 [English](acceptance.md) | 简体中文
 
+## 2026-12-24 · 命令执行平台
+
+[此前的 CI](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/51377589865) 已在 Windows x64、macOS ARM64 和 Linux x64 上运行固定版本 0.2.0-rc.6 的内置程序。当时尚未加入 Shell 启动器。
+
+本地改动通过 Windows x64 和 Linux x64（WSL2）的 Go 测试与 vet、18 个压缩包校验、Windows 隔离 Codex 安装与升级，以及 Linux 源码、CLI、Skill、插件 ZIP 和 GitHub 插件目录检查。Linux 验证了空 PATH、命名连接路由、版本和平台不匹配、程序缺失，以及从其他目录生成 Windows 节点路径。两端的模拟 HTTP 任务共 10 条记录通过 Schema 校验。本次未在 macOS 上运行新启动器，未测试真实 Jenkins 构建节点。
+
 ## 2026-12-23 · 入站节点登记
 
 Windows x64 上用 `tests/e2e/test-real-jenkins.ps1` 启动隔离的回环 Jenkins 2.568.3（未启用可选插件），验证 `node render`、官方 CLI 经 WebSocket 创建、HTTP 回读及 `job diff` 比对。回读含 XML 1.1 声明，结构差异为零。未启动新节点或验证生产反向代理。Windows CLI、Skill、Plugin、升级及桌面目录包均通过本地检查，未发布新版本。

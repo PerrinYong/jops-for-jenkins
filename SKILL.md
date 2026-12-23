@@ -29,10 +29,9 @@ For planning and repository work, proceed with local evidence even without a con
 
 CLI source for this installation is `source`. Resolve the matching entry from the Skill directory reported by the host. Keep the caller's working directory. Invoke by absolute path. On first use or upgrade run `doctor --offline`. If missing, untrusted or mismatched, stop execution and point the user to [installation](docs/distribution.md). Never auto-install or substitute a program.
 
-- `github` uses only this Skill's `bin/<os>-<arch>/jops` (Windows: `jops.exe`). Resolve from the loaded SKILL.md. Use the **local execution host**, never the Jenkins node. Map Windows, macOS and Linux to `windows`, `darwin` and `linux`. Map x64/x86_64 to `amd64` and ARM64/aarch64 to `arm64`. For Windows DPAPI the launcher is next to this file under `tools/`. On unsupported platforms or missing execute permission, stop. Never fall back to PATH.
+- For `github` and `bundled`, select by **where the command runs**, independent of the Jenkins node. On macOS and Linux (including WSL), use `/bin/sh "<skill>/tools/invoke-jops.sh" -- <args>`. It selects the bundled x64 or ARM64 program. On Windows use `bin/windows-<arch>/jops.exe` for GitHub (x64 → `amd64`, ARM64 → `arm64`) or `bin/jops.exe` for a platform ZIP. Never fall back to PATH.
 - `external` (OpenAI directory candidate) uses the user's separately installed trusted `jops` or `jops.exe`. Verify the user-designated path or resolved PATH application. Reject workspace lookalikes, aliases and functions.
-- `bundled` (local packages) uses `bin/jops` or `bin/jops.exe` relative to this file.
-- In a trusted source checkout use `go run ./tools/jops` from the repository.
+- In a trusted source checkout use the same shell command on macOS/Linux (requires Go). On Windows use a local build or `go run ./tools/jops` from the repository.
 
 During plugin setup, report the CLI version. Check an existing profile or DPAPI connection only when selected. Setup never changes configuration or starts a build.
 

@@ -4,9 +4,17 @@ permissions:
   contents: read
 jobs:
   unit:
+    name: unit (${{ matrix.target }})
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - {os: ubuntu-latest, target: linux-amd64}
+          - {os: ubuntu-24.04-arm, target: linux-arm64}
+          - {os: macos-15-intel, target: darwin-amd64}
+          - {os: macos-latest, target: darwin-arm64}
+          - {os: windows-latest, target: windows-amd64}
+          - {os: windows-11-arm, target: windows-arm64}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -20,7 +28,8 @@ jobs:
       - name: Verify native packages and upgrades
         shell: bash
         run: |
-          python tools/package.py --out dist/native --target "$(go env GOOS)-$(go env GOARCH)"
+          test "$(go env GOHOSTOS)-$(go env GOHOSTARCH)" = "${{ matrix.target }}"
+          python tools/package.py --out dist/native --target "${{ matrix.target }}"
           python tests/distribution.py dist/native --upgrade
       - if: runner.os == 'Linux'
         run: go test -race ./...
@@ -33,6 +42,10 @@ jobs:
         run: |
           binary="./jops$(go env GOEXE)"
           python tools/command_reference.py "$binary" --check
+          if [[ "$RUNNER_OS" != Windows ]]; then
+            unzip -q dist/native/*-cli-${{ matrix.target }}.zip -d dist/cli
+            binary=dist/cli/tools/invoke-jops.sh
+          fi
           python tests/agent_tasks.py "$binary" --records dist/tasks.jsonl
           python tests/validate_contracts.py dist/tasks.jsonl
       - name: Build the desktop directory candidate
@@ -46,8 +59,12 @@ jobs:
           pin=$(python -X utf8 -c 'import json; print(json.load(open(".agents/plugins/marketplace.json"))["plugins"][0]["source"]["sha"])')
           version=$(python -X utf8 -c 'import json; print(json.load(open("packaging/plugin.json"))["version"])')
           git fetch --depth=1 origin "$pin"
-          git archive "$pin" skills/jops-for-jenkins/bin | tar -x -C dist
-          exe="dist/skills/jops-for-jenkins/bin/$(go env GOOS)-$(go env GOARCH)/jops$(go env GOEXE)"
+          git archive "$pin" skills/jops-for-jenkins | tar -x -C dist
+          skill=dist/skills/jops-for-jenkins
+          exe="$skill/bin/${{ matrix.target }}/jops$(go env GOEXE)"
+          if [[ "$RUNNER_OS" != Windows && -f "$skill/tools/invoke-jops.sh" ]]; then
+            exe="$skill/tools/invoke-jops.sh"
+          fi
           "$exe" doctor --offline --expect-version "$version"
   real-jenkins:
     strategy:

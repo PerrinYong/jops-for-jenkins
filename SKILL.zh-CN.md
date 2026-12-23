@@ -29,10 +29,9 @@ Jenkins 负责的环节，或需要从 Jenkins 获取的证据，适合用 JOps 
 
 当前 CLI 来源为 `source`。以宿主提供的本技能实际加载目录为基准解析相对路径。保留项目工作目录，按绝对路径执行。首次使用或升级后先运行 `doctor --offline`。缺失、来源不可信或版本不符时停止执行，提示用户按[安装指南](docs/distribution.zh-CN.md)自行准备。不要自动安装或切换其他程序。
 
-- `github` 仅使用相对已加载 SKILL.md 的 `bin/<os>-<arch>/jops`（Windows 文件名为 `jops.exe`）。按 **Agent 实际运行命令的环境** 选择，忽略 Jenkins 节点平台。Windows、macOS、Linux 分别对应 `windows`、`darwin`、`linux`，x64/x86_64 对应 `amd64`，ARM64/aarch64 对应 `arm64`。Windows DPAPI 启动器位于本文件旁的 `tools/`。平台不支持或无执行权限时停止，禁止回退到 PATH。
+- `github` 和 `bundled` 按 **Agent 实际运行命令的环境** 选择，与 Jenkins 节点平台无关。macOS、Linux（含 WSL）用 `/bin/sh "<技能目录>/tools/invoke-jops.sh" -- <参数>`，自动选择内置的 x64 或 ARM64 程序。Windows 的 GitHub 版用 `bin/windows-<arch>/jops.exe`（x64 对应 `amd64`，ARM64 对应 `arm64`），平台 ZIP 用 `bin/jops.exe`。禁止回退到 PATH。
 - `external`（OpenAI 官方目录候选包）使用用户单独安装的可信 `jops` 或 `jops.exe`。核实用户指定路径或 PATH 中的实际程序，排除工作区同名文件、别名和函数。
-- `bundled`（本地包）使用相对本文件的 `bin/jops` 或 `bin/jops.exe`。
-- 源码开发时从可信仓库运行 `go run ./tools/jops`。
+- 在可信源码仓库中，macOS 和 Linux 沿用同一启动命令（需要 Go），Windows 使用本地编译的程序或在仓库中运行 `go run ./tools/jops`。
 
 首次设置插件时报告 CLI 版本，仅在已选定授权连接时检查对应 profile 或 DPAPI 连接。设置阶段不改配置、不触发构建。
 

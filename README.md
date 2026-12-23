@@ -35,6 +35,8 @@ codex plugin add jops-for-jenkins@jops
 
 The plugin includes `jops` for Windows, macOS and Linux on x64 and ARM64. No separate CLI install or PATH changes are needed. Start a new session and [describe your task](#what-to-ask-your-agent). For live operations use an [authorized Jenkins connection](docs/distribution.md#first-connection).
 
+On macOS and Linux (including WSL), the Skill selects the native binary with `/bin/sh "<skill>/tools/invoke-jops.sh" -- doctor --offline`. Use a [named profile](docs/authentication.md) on any platform. Only the optional DPAPI credential helper requires Windows.
+
 To update the Skill, guides and binaries together, refresh the catalog and reinstall the plugin. Start a new session.
 
 ```sh
@@ -245,7 +247,7 @@ See **[Authentication & Credential Boundaries](docs/authentication.md)** for cus
 
 #### Exit Codes for Scripts & Agents
 
-Use the Windows launcher (`tools/invoke-jops.ps1`) or a compiled `jops` binary when automation branches on exit codes (`go run` folds all non-zero exit codes into `1`):
+Use the native binary, `/bin/sh tools/invoke-jops.sh -- <args>` on macOS/Linux or `tools/invoke-jops.ps1` for Windows DPAPI. All preserve the CLI exit code. `go run` folds non-zero exit codes into `1`.
 
 | Exit Code | Meaning |
 | --- | --- |
@@ -299,6 +301,7 @@ tools/package.py      CLI, Skill and Plugin generator
 docs/                 Focused operational guides (playbook, operations, auth, nodes, safety, acceptance)
 tools/jops/           Zero-dependency Go CLI source and unit / protocol regression tests
 tools/invoke-jops.ps1 Windows DPAPI credential launcher preserving exact CLI exit codes
+tools/invoke-jops.sh  macOS and Linux launcher for source and bundled tools
 examples/             Reference JCasC controller-node YAML and Pipeline Jenkinsfiles
 tests/e2e/            Disposable local Jenkins LTS + 62 SHA-256-locked plugin E2E suite
 tests/contracts/      Draft 2020-12 JSON Schemas validating CLI machine outputs

@@ -17,7 +17,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from package import NAME, VERSION, TARGETS, build, bundles, directory_files, github_files
+from package import NAME, VERSION, TARGETS, build, bundles, directory_files, github_files, unix_launcher
 
 EXE = "jops.exe" if os.name == "nt" else "jops"
 ARCH = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
@@ -200,8 +200,10 @@ def audit(folder, version, targets):
                     check(archive.read(entry) == files[name], "Bundle drift " + name)
                     check(not re.search(r"(^|/)(\.local|\.git|tests|__pycache__)/|\.xml$|\.log$|\.pem$|\.key$", name),
                           "Unexpected private file")
-                    if name.endswith(("/jops", "/jops.exe")):
+                    if name.endswith(("/jops", "/jops.exe", "/invoke-jops.sh")):
                         check(entry.external_attr >> 16 & 0o111, "Missing executable bit")
+                    if name.endswith("/invoke-jops.sh"):
+                        check(f"\nlayout={target}\n".encode() in files[name], "Incorrect launcher target")
                     if name.endswith(".md"):
                         for link in re.findall(r"\]\(([^) #]+)\)", files[name].decode()):
                             if "://" not in link:
@@ -280,6 +282,51 @@ def remove_plugin(env, cwd, name=MARKET):
     run(env, cwd, "codex", "plugin", "marketplace", "remove", name)
 
 
+def check_launcher(base, env, cwd, version):
+    isolated = dict(env, PATH="")
+    if os.name == "nt":
+        # With -File, omit the separator. No DPAPI credential is needed offline.
+        shell = shutil.which("pwsh") or shutil.which("powershell")
+        check(shell, "Missing PowerShell for the Windows launcher test")
+        entry = [shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                 "-File", base / "tools/invoke-jops.ps1"]
+    else:
+        entry = [base / "tools/invoke-jops.sh", "--"]
+    doctor = json.loads(run(isolated, cwd, *entry, "doctor", "--offline", "--expect-version", version))
+    check(doctor["ok"] and doctor["platform"] == HOST, "Launcher selected the wrong platform")
+    print(f"Native launcher OK: {doctor['platform']} {doctor['version']}", flush=True)
+    run(isolated, cwd, *entry, "doctor", "--offline", "--expect-version", "wrong", code=2)
+    if os.name != "nt":
+        run(isolated, cwd, *entry, "run", "trigger", "--profile", "test", JOB, code=1)
+        route = json.loads(run(isolated, cwd, *entry, "connection", "inspect", "--profile", "test"))
+        check(route["mode"] == "direct", "Profile not passed to launcher")
+
+
+def test_unix_layouts(root, env, cwd, binary):
+    # Exercise the GitHub layout on native-only CI jobs, including missing binaries.
+    base = root / "native plugin"
+    launcher = base / "tools/invoke-jops.sh"
+    launcher.parent.mkdir(parents=True)
+    launcher.write_bytes(unix_launcher("github"))
+    launcher.chmod(0o755)
+    exe = base / "bin" / HOST / "jops"
+    exe.parent.mkdir(parents=True)
+    shutil.copy2(binary, exe)
+    check_launcher(base, env, cwd, VERSION)
+    output = "node & worker.xml"
+    remote = r"D:\CI Work\节点"
+    run(env, cwd, launcher, "node", "render", "--remote-fs", remote, "--out", output, "worker-1")
+    check(ET.parse(cwd / output).findtext("remoteFS") == remote, "Lost quoting or caller directory")
+    exe.rename(base / "bin/jops")
+    run(dict(env, PATH=str(base / "bin")), cwd, launcher, "version", code=2)
+    other = "linux-arm64" if HOST != "linux-arm64" else "linux-amd64"
+    launcher.write_bytes(unix_launcher(other))
+    run(env, cwd, launcher, "version", code=2)
+    source = ROOT / "tools/invoke-jops.sh"
+    info = json.loads(run(env, cwd, "/bin/sh", source, "doctor", "--offline"))
+    check(info["platform"] == HOST and info["ok"], "Source launcher")
+
+
 def verify_github(plugin, folder, env, cwd):
     expected = github_files(lambda target, version: cli_binary(folder, target, version))
     paths = {p.relative_to(plugin).as_posix() for p in plugin.rglob("*") if p.is_file() and ".git" not in p.parts}
@@ -292,7 +339,7 @@ def verify_github(plugin, folder, env, cwd):
         if "/bin/" not in name:
             actual = actual.replace(b"\r\n", b"\n")
         check(actual == data, "GitHub plugin drift " + name)
-        if path.name == "jops" and os.name != "nt":
+        if path.name in ("jops", "invoke-jops.sh") and os.name != "nt":
             check(os.access(path, os.X_OK), "Missing execute permission " + name)
     exe = plugin / "skills" / NAME / "bin" / HOST / EXE
     result = json.loads(run(dict(env, PATH=""), cwd, exe, "doctor", "--offline", "--expect-version", VERSION))
@@ -465,7 +512,11 @@ def smoke(folder, root, args):
             invoke(executables[0], "profile", "add", "--url", url, "--user", "jops-test", "--token-file", str(cred_file),
                    "--no-proxy", "test")
             profile_data = (root / "config/profiles/test.json").read_bytes()
+        if os.name != "nt" and version == VERSION:
+            test_unix_layouts(root, env, cwd, executables[0])
         for exe in executables:
+            base = exe.parents[2] if exe.parent.name == HOST else exe.parents[1]
+            check_launcher(base, env, cwd, version)
             check(json.loads(invoke(exe, "doctor", "--offline", "--expect-version", version))["ok"], "Offline doctor")
             invoke(exe, "doctor", "--expect-version", "wrong", code=2)
             check(json.loads(invoke(exe, "profile", "list"))["profiles"] == ["test"], "Profile list")
