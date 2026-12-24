@@ -347,15 +347,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 
 ## Related Jenkins & CI Engineering Notes
 
-Design essays and companion engineering articles on **[pystone.net](https://www.pystone.net/en/)**:
+Design essays and companion engineering articles on **[perrinyong.com](https://perrinyong.com/en/)**:
 
-- [Why Coding Agents Still Need Jenkins: Building JOps for Jenkins](https://www.pystone.net/en/notes/why-coding-agents-still-need-jenkins/) ([中文版](https://www.pystone.net/notes/why-coding-agents-still-need-jenkins/) · [Jenkins.io Guest Post](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/) · [HOL Blog](https://hol.org/blog/why-coding-agents-still-need-jenkins-building-jops-for-jenkins))
-- [How I Built JOps for Jenkins](https://www.pystone.net/en/notes/building-jops-for-jenkins/) ([中文版](https://www.pystone.net/notes/building-jops-for-jenkins/))
-- [AI Agents Can Already Run Builds, So Why Do We Still Need Jenkins? Designing JOps for Jenkins](https://www.pystone.net/en/notes/jenkins-build-identity-blog/) ([中文版](https://www.pystone.net/notes/jenkins-build-identity-blog/))
-- [Operating Existing Jenkins Safely with AI Agents: JOps CLI & Agent Skill Guide](https://www.pystone.net/en/notes/jops-for-jenkins-cli-and-agent-skill-guide/) ([中文版](https://www.pystone.net/notes/jops-for-jenkins-cli-and-agent-skill-guide/))
-- [CI Tool Selection in the Agent Era: Comparing Woodpecker CI and Jenkins under Native Multi-OS & Agent API Constraints](https://www.pystone.net/en/notes/agent-era-ci-tool-selection/) ([中文版](https://www.pystone.net/notes/agent-era-ci-tool-selection/))
-- [Jenkins Architecture and Execution Internals: Executors, Workspaces, and `@tmp` Control Files](https://www.pystone.net/en/notes/jenkins-architecture-internals/) ([中文版](https://www.pystone.net/notes/jenkins-architecture-internals/))
-- [Jenkins Script Invocation & Exit Codes Across Pipeline, Batch, Shell, and C# Processes](https://www.pystone.net/en/notes/jenkins-cross-language-integration/) ([中文版](https://www.pystone.net/notes/jenkins-cross-language-integration/))
+- [Why Coding Agents Still Need Jenkins: Building JOps for Jenkins](https://perrinyong.com/en/notes/why-coding-agents-still-need-jenkins/) ([中文版](https://perrinyong.com/notes/why-coding-agents-still-need-jenkins/) · [Jenkins.io Guest Post](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/) · [HOL Blog](https://hol.org/blog/why-coding-agents-still-need-jenkins-building-jops-for-jenkins))
+- [How I Built JOps for Jenkins](https://perrinyong.com/en/notes/building-jops-for-jenkins/) ([中文版](https://perrinyong.com/notes/building-jops-for-jenkins/))
+- [AI Agents Can Already Run Builds, So Why Do We Still Need Jenkins? Designing JOps for Jenkins](https://perrinyong.com/en/notes/jenkins-build-identity-blog/) ([中文版](https://perrinyong.com/notes/jenkins-build-identity-blog/))
+- [Operating Existing Jenkins Safely with AI Agents: JOps CLI & Agent Skill Guide](https://perrinyong.com/en/notes/jops-for-jenkins-cli-and-agent-skill-guide/) ([中文版](https://perrinyong.com/notes/jops-for-jenkins-cli-and-agent-skill-guide/))
+- [CI Tool Selection in the Agent Era: Comparing Woodpecker CI and Jenkins under Native Multi-OS & Agent API Constraints](https://perrinyong.com/en/notes/agent-era-ci-tool-selection/) ([中文版](https://perrinyong.com/notes/agent-era-ci-tool-selection/))
+- [Jenkins Architecture and Execution Internals: Executors, Workspaces, and `@tmp` Control Files](https://perrinyong.com/en/notes/jenkins-architecture-internals/) ([中文版](https://perrinyong.com/notes/jenkins-architecture-internals/))
+- [Jenkins Script Invocation & Exit Codes Across Pipeline, Batch, Shell, and C# Processes](https://perrinyong.com/en/notes/jenkins-cross-language-integration/) ([中文版](https://perrinyong.com/notes/jenkins-cross-language-integration/))
 
 ## Support & Feedback
 
