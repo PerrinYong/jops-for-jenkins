@@ -7,7 +7,9 @@ English | [简体中文](README.zh-CN.md)
 [![Go 1.24+](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Jenkins.io Blog](https://img.shields.io/badge/jenkins.io%2Fblog-Guest_Post-D24939?logo=jenkins&logoColor=white)](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/)
 [![HOL Guard](https://hol.org/api/registry/badges/plugin?slug=perrinyong%2Fjops-for-jenkins&metric=release&format=svg)](https://hol.org/registry/plugins/perrinyong%2Fjops-for-jenkins?utm_source=hol_marketplace&utm_medium=plugins_badge&utm_campaign=plugins&utm_content=perrinyong%2Fjops-for-jenkins&ref=plugin-author-2e7b0773)
+[![GitHub Stars](https://img.shields.io/github/stars/PerrinYong/jops-for-jenkins?style=social)](https://github.com/PerrinYong/jops-for-jenkins/stargazers)
 
 **An agent-first Skill for Jenkins CI/CD engineering.**
 
@@ -21,6 +23,8 @@ English | [简体中文](README.zh-CN.md)
 Common operations require no browser automation, MCP server, or additional Jenkins plugins. Plugin-specific features depend on the installed plugins and permissions. Commands default to read-only. Review the target and side effects before passing `--apply` to change configuration or trigger a build.
 
 ![JOps shortest-path build tracking and bounded failure diagnosis](docs/assets/jops-terminal-follow-diagnose.png)
+
+> **Not debugging a Jenkins build right now?** Give [this repository a ⭐ Star](https://github.com/PerrinYong/jops-for-jenkins) to bookmark it for your next CI/CD setup or broken pipeline. Design background: [Why AI Agents Still Need Jenkins (`jenkins.io/blog`)](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/).
 
 ---
 
@@ -345,12 +349,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 
 Design essays and companion engineering articles on **[pystone.net](https://www.pystone.net/en/)**:
 
+- [Why Coding Agents Still Need Jenkins: Building JOps for Jenkins](https://www.pystone.net/en/notes/why-coding-agents-still-need-jenkins/) ([中文版](https://www.pystone.net/notes/why-coding-agents-still-need-jenkins/) · [Jenkins.io Guest Post](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/) · [HOL Blog](https://hol.org/blog/why-coding-agents-still-need-jenkins-building-jops-for-jenkins))
 - [How I Built JOps for Jenkins](https://www.pystone.net/en/notes/building-jops-for-jenkins/) ([中文版](https://www.pystone.net/notes/building-jops-for-jenkins/))
 - [AI Agents Can Already Run Builds, So Why Do We Still Need Jenkins? Designing JOps for Jenkins](https://www.pystone.net/en/notes/jenkins-build-identity-blog/) ([中文版](https://www.pystone.net/notes/jenkins-build-identity-blog/))
 - [Operating Existing Jenkins Safely with AI Agents: JOps CLI & Agent Skill Guide](https://www.pystone.net/en/notes/jops-for-jenkins-cli-and-agent-skill-guide/) ([中文版](https://www.pystone.net/notes/jops-for-jenkins-cli-and-agent-skill-guide/))
 - [CI Tool Selection in the Agent Era: Comparing Woodpecker CI and Jenkins under Native Multi-OS & Agent API Constraints](https://www.pystone.net/en/notes/agent-era-ci-tool-selection/) ([中文版](https://www.pystone.net/notes/agent-era-ci-tool-selection/))
 - [Jenkins Architecture and Execution Internals: Executors, Workspaces, and `@tmp` Control Files](https://www.pystone.net/en/notes/jenkins-architecture-internals/) ([中文版](https://www.pystone.net/notes/jenkins-architecture-internals/))
 - [Jenkins Script Invocation & Exit Codes Across Pipeline, Batch, Shell, and C# Processes](https://www.pystone.net/en/notes/jenkins-cross-language-integration/) ([中文版](https://www.pystone.net/notes/jenkins-cross-language-integration/))
+
+## Support & Feedback
+
+If JOps saves you tokens or debugging time, please consider giving it a ⭐ **[Star on GitHub](https://github.com/PerrinYong/jops-for-jenkins)**. Stars help other Jenkins engineers and agent builders discover the project. Bug reports, edge cases, and suggestions are welcome in [GitHub Issues](https://github.com/PerrinYong/jops-for-jenkins/issues).
 
 ## License
 

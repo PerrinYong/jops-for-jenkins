@@ -7,7 +7,9 @@
 [![Go 1.24+](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-6E56CF)](SKILL.zh-CN.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Jenkins.io Blog](https://img.shields.io/badge/jenkins.io%2Fblog-Guest_Post-D24939?logo=jenkins&logoColor=white)](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/)
 [![HOL Guard](https://hol.org/api/registry/badges/plugin?slug=perrinyong%2Fjops-for-jenkins&metric=release&format=svg)](https://hol.org/registry/plugins/perrinyong%2Fjops-for-jenkins?utm_source=hol_marketplace&utm_medium=plugins_badge&utm_campaign=plugins&utm_content=perrinyong%2Fjops-for-jenkins&ref=plugin-author-2e7b0773)
+[![GitHub Stars](https://img.shields.io/github/stars/PerrinYong/jops-for-jenkins?style=social)](https://github.com/PerrinYong/jops-for-jenkins/stargazers)
 
 **面向 AI Agent 的 Jenkins CI/CD 工程 Skill。**
 
@@ -21,6 +23,8 @@
 常用操作无需浏览器自动化、MCP 服务或新增 Jenkins 插件。插件专属功能依赖实例已有的插件和权限。命令默认只读。修改配置或触发构建前，先确认目标和影响，再显式传入 `--apply`。
 
 ![JOps 最短路径构建跟踪与有界失败诊断实机输出](docs/assets/jops-terminal-follow-diagnose.png)
+
+> **手头暂时没有待排查的 Jenkins 构建？** 不妨先给本仓库点个右上角 ⭐ **[Star 收藏备查](https://github.com/PerrinYong/jops-for-jenkins)**，下次搭建 CI/CD 或排查打包失败时直接交给 Agent 即可。设计背景见 [Jenkins 官方社区博客客座文章（`jenkins.io/blog`）](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/)。
 
 ---
 
@@ -345,12 +349,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 
 本仓库的设计思路与 CI/CD、Jenkins 底层机制配套笔记发布在 **[石心博客 · pystone.net](https://www.pystone.net/)**：
 
+- [为什么编程 Agent 仍需要 Jenkins：构建 JOps for Jenkins](https://www.pystone.net/notes/why-coding-agents-still-need-jenkins/)（[English](https://www.pystone.net/en/notes/why-coding-agents-still-need-jenkins/) · [Jenkins 官方博客客座文章](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/) · [HOL 社区博客](https://hol.org/blog/why-coding-agents-still-need-jenkins-building-jops-for-jenkins)）
 - [我是怎样构建 JOps for Jenkins 的](https://www.pystone.net/notes/building-jops-for-jenkins/)（[English](https://www.pystone.net/en/notes/building-jops-for-jenkins/)）
 - [AI Agent 已经可以执行构建了，为什么还需要 Jenkins？——谈谈 JOps for Jenkins 的设计](https://www.pystone.net/notes/jenkins-build-identity-blog/)（[English](https://www.pystone.net/en/notes/jenkins-build-identity-blog/)）
 - [不装插件、不用点网页：用 JOps for Jenkins 让 AI Agent 安全接手日常 Jenkins 构建与排障](https://www.pystone.net/notes/jops-for-jenkins-cli-and-agent-skill-guide/)（[English](https://www.pystone.net/en/notes/jops-for-jenkins-cli-and-agent-skill-guide/)）
 - [Agent 时代 CI 工具选型：原生多平台节点与 Agent API 约束下的 Woodpecker CI 与 Jenkins 对照](https://www.pystone.net/notes/agent-era-ci-tool-selection/)（[English](https://www.pystone.net/en/notes/agent-era-ci-tool-selection/)）
 - [【Jenkins】底层架构和逻辑相关：Executor、并发工作区与 `@tmp` 控制文件机制](https://www.pystone.net/notes/jenkins-architecture-internals/)（[English](https://www.pystone.net/en/notes/jenkins-architecture-internals/)）
 - [【Jenkins】脚本调用与退出码：跨 Pipeline、Batch、Shell 与 C# 进程的环境变量及错误传播](https://www.pystone.net/notes/jenkins-cross-language-integration/)（[English](https://www.pystone.net/en/notes/jenkins-cross-language-integration/)）
+
+## 支持与反馈
+
+如果 JOps 帮你节省了排障时间或模型 Token，欢迎点亮右上角 ⭐ **[GitHub Star](https://github.com/PerrinYong/jops-for-jenkins)**，帮助更多维护 Jenkins 的工程师和 Agent 开发者发现本项目。问题反馈、边界案例与改进建议欢迎提交至 [GitHub Issues](https://github.com/PerrinYong/jops-for-jenkins/issues)。
 
 ## 开源许可证
 

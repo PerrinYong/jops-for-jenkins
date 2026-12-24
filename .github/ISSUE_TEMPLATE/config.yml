@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "📖 Design Post on Official Jenkins Blog (jenkins.io)"
+    url: https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/
+    about: Read why coding agents still benefit from deterministic Jenkins operations and how JOps fits in.
+  - name: "⭐ Star & Bookmark JOps on GitHub"
+    url: https://github.com/PerrinYong/jops-for-jenkins
+    about: If JOps saved you debugging time or tokens, starring the repository helps other Jenkins engineers discover it.
