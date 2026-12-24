@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 META = json.loads((ROOT / "packaging/plugin.json").read_text(encoding="utf-8"))
 NAME = META["name"]
 VERSION = META["version"]
+REPOSITORY = META["repository"]
 TARGETS = [f"{os_}-{arch}" for os_ in ("windows", "darwin", "linux") for arch in ("amd64", "arm64")]
 GUIDES = "agent-playbook commands architecture http-api maintenance node-registration operations production-practices project-integration safety acceptance".split()
 EXAMPLES = "controller-node.yaml maintenance.Jenkinsfile orchestrate.Jenkinsfile".split()
@@ -79,7 +80,7 @@ def bundles(target, version, binary):
     # The CLI ZIP only carries setup guides. Keep links to the full handbook usable.
     for path in ("docs/authentication.md", "docs/authentication.zh-CN.md"):
         common[path] = common[path].replace(
-            b"](node-registration.", b"](https://github.com/PerrinYong/jops-for-jenkins/blob/main/docs/node-registration.")
+            b"](node-registration.", f"]({REPOSITORY}/blob/main/docs/node-registration.".encode())
     yield "cli", common
 
     skill = {**common, **skill_files(version, "bundled")}

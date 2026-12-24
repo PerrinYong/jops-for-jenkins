@@ -200,10 +200,14 @@ try {
         if ($TokenCredentialPath) { $env:JENKINS_TOKEN = $plainCredential }
         else { $env:JENKINS_AUTH_SECRET = $plainCredential }
     }
+    # Windows PowerShell 5.1 treats redirected native stderr as an ErrorRecord.
+    # Keep the CLI's diagnostic and exit code even when the caller uses 2>&1.
+    if ($PSVersionTable.PSVersion.Major -eq 5) { $ErrorActionPreference = 'Continue' }
     & $executable @JopsArguments
     $exitCode = $LASTEXITCODE
 }
 finally {
+    $ErrorActionPreference = 'Stop'
     foreach ($name in $previousEnvironment.Keys) {
         $previousValue = $previousEnvironment[$name]
         if ($null -eq $previousValue) {

@@ -170,7 +170,11 @@ try {
                 $rendered = & $native node render --out $third --remote-fs /srv/ci/worker-3 worker-3
                 $fromFile = & $native node create --profile fixture --file $third --apply worker-3
                 if ($LASTEXITCODE -ne 0 -or ($fromFile | ConvertFrom-Json).draftSHA256 -ne ($rendered | ConvertFrom-Json).sha256) { throw 'Portable profile registration failed' }
-                $duplicate = & $native node create --profile fixture --file $third --apply worker-3 2>&1
+                # Windows PowerShell 5.1 otherwise throws on redirected native stderr.
+                $duplicate = & {
+                    $ErrorActionPreference = 'Continue'
+                    & $native node create --profile fixture --file $third --apply worker-3 2>&1
+                }
                 if ($LASTEXITCODE -ne 1 -or "$duplicate" -notmatch 'reconcile') { throw 'Duplicate creation not rejected' }
                 $confirmed = & $native node verify --profile fixture --file $third worker-3
                 if ($LASTEXITCODE -ne 0 -or ($confirmed | ConvertFrom-Json).status -ne 'verified') { throw 'Profile reconciliation failed' }

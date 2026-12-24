@@ -23,7 +23,9 @@ EXE = "jops.exe" if os.name == "nt" else "jops"
 ARCH = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine().lower(), platform.machine().lower())
 HOST = f"{platform.system().lower()}-{ARCH}"
 MARKET = "jops-local"
-GITHUB = "PerrinYong/" + NAME
+# Keep the trusted install source independent of the publisher and Skill ID.
+GITHUB = "PerrinYong/jops-for-jenkins"
+PROJECT_URL = f"https://github.com/{GITHUB}"
 JOB = "jops-isolated-fixture"
 
 
@@ -71,7 +73,7 @@ def check_listing(files):
     author_url = "https://github.com/PerrinYong"
     check(manifest["author"]["name"] == listing["developerName"] == "PerrinYong" and
           manifest["author"]["url"] == author_url, "Publisher identity mismatch")
-    homepage = f"{author_url}/{NAME}"
+    homepage = PROJECT_URL
     check(manifest["homepage"] == manifest["repository"] == homepage, "Project URL mismatch")
     for key, suffix in {"websiteURL": "", "supportURL": "/issues", "privacyPolicyURL": "/blob/main/PRIVACY.md",
                         "termsOfServiceURL": "/blob/main/TERMS.md"}.items():
@@ -84,11 +86,19 @@ def check_listing(files):
 
 
 def audit_catalogs():
+    for path in ("packaging/plugin.json", "plugin.json", ".codex-plugin/plugin.json",
+                 ".claude-plugin/plugin.json", ".cursor-plugin/plugin.json"):
+        manifest = json.loads((ROOT / path).read_bytes())
+        check(manifest["name"] == NAME and manifest["repository"] == manifest["homepage"] == PROJECT_URL,
+              f"Project identity mismatch in {path}")
+        if "documentationUrl" in manifest:
+            check(manifest["documentationUrl"] == PROJECT_URL + "/blob/main/docs/distribution.md",
+                  f"Documentation URL mismatch in {path}")
     catalog = json.loads((ROOT / ".agents/plugins/marketplace.json").read_bytes())
     item, = catalog["plugins"]
     source = item["source"]
     check(catalog["name"] == "jops" and item["name"] == NAME and
-          source["source"] == "url" and source["url"] == f"https://github.com/{GITHUB}.git" and
+          source["source"] == "url" and source["url"] == PROJECT_URL + ".git" and
           re.fullmatch("[0-9a-f]{40}", source["sha"]), "Expected a pinned GitHub plugin")
     claude = json.loads((ROOT / ".claude-plugin/marketplace.json").read_bytes())
     entry, = claude["plugins"]
@@ -193,6 +203,11 @@ def audit(folder, version, targets):
             check(all(field in info for field in ("GOOS=" + os_, "GOARCH=" + arch, "CGO_ENABLED=0")),
                   "Wrong target " + target)
         for kind, files in bundles(target, version, binary):
+            if kind == "cli":
+                for suffix in (".md", ".zh-CN.md"):
+                    guide = files["docs/authentication" + suffix]
+                    check(f"]({PROJECT_URL}/blob/main/docs/node-registration{suffix}".encode() in guide,
+                          f"Wrong CLI handbook link in authentication{suffix}")
             path = folder / f"{NAME}-{version}-{kind}-{target}.zip"
             check(hashlib.sha256(path.read_bytes()).hexdigest() == sums[path.name], "SHA-256 mismatch")
             with zipfile.ZipFile(path) as archive:
