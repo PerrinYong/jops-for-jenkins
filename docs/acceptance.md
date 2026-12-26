@@ -2,6 +2,12 @@
 
 English | [简体中文](acceptance.zh-CN.md)
 
+## 2026-12-27 · Isolated logs for parallel failures
+
+On Windows x64, both disposable Jenkins 2.568.3 suites passed. The final run produced 605 schema-validated records. With 62 pinned plugins including Pipeline REST API 2.41, a worker ran a failing batch step in the `compiler` branch. A sibling then wrote more than 8 KiB. With `run diagnose --max-bytes 8192`, only the step log contained `MISSING_HEADER_123`. The console retained 8,171 bytes. A separate `error` step had no log, so the console kept its full budget. The core-only suite verified console fallback on a failed Freestyle job.
+
+A separate nested-stage run exposed the stage and step but no branch link. JOps omitted the branch. Multiple failures, permission errors and a slow stage endpoint were tested with simulated HTTP responses.
+
 ## 2026-12-24 · Execution hosts
 
 The [six native jobs for d4bf8af](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/51392067747) passed on Windows, macOS and Linux, each on x64 and ARM64. Each host ran the new packages through its launcher, checked installation and upgrade, and validated five synthetic HTTP task records. The CLI, Skill and plugin ZIPs reported the expected architecture. As a separate check, the binary pinned by the marketplace (`bf4e6a4`) passed `doctor --offline` on every host. That published tree predates the shell launcher.

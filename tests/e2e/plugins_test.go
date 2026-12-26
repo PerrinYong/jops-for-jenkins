@@ -325,30 +325,86 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 		t.Fatal(err)
 	}
 	orchestration = []byte(strings.NewReplacer("team/check-windows", name, "team/check-macos", name, "team/package", name).Replace(string(orchestration)))
-	orchestrationXML, err := jenkins.RenderPipeline(orchestration)
+	orchestrated := runFixturePipeline(t, ctx, c, name+"-orchestrate", orchestration, record)
+	if orchestrated.Result == nil || *orchestrated.Result != "SUCCESS" {
+		t.Fatal("downstream orchestration did not succeed")
+	}
+	// Make the sibling write after the bat failure, independent of worker speed.
+	parallel := name + "-parallel"
+	failed := runFixturePipeline(t, ctx, c, parallel, []byte(`node('jops-worker') {
+  stage('Build') {
+    def finished = false
+    timeout(time: 1, unit: 'MINUTES') {
+      parallel compiler: {
+        try { bat '@echo MISSING_HEADER_123 & exit /b 7' }
+        finally { finished = true }
+      }, sibling: {
+        while (!finished) { sleep 1 }
+        echo 'SIBLING_NOISE ' * 800
+      }
+    }
+  }
+}`), record)
+	if failed.Result == nil || *failed.Result != "FAILURE" {
+		t.Fatal("expected a failed parallel build")
+	}
+	var out, stderr bytes.Buffer
+	args := []string{"run", "diagnose", "--url", c.BaseURL(), "--no-proxy", "--user", "jops-test",
+		"--token-file", os.Getenv("JOPS_E2E_TOKEN_FILE"), "--max-bytes", "8192", parallel, fmt.Sprint(failed.Number)}
+	if code := cli.Run(args, nil, &out, &stderr, "e2e"); code != 0 {
+		t.Fatalf("diagnose exited %d: %s", code, &stderr)
+	}
+	var result struct {
+		Sources struct {
+			FailedSteps struct{ Data []jenkins.FailedStep }
+			Log         struct{ Data jenkins.LogChunk }
+		}
+	}
+	if err := json.Unmarshal(out.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	tail := result.Sources.Log.Data.Text
+	if !strings.Contains(tail, "SIBLING_NOISE") || strings.Contains(tail, "MISSING_HEADER_123") {
+		t.Fatal("fixture did not bury the error in sibling output")
+	}
+	steps := result.Sources.FailedSteps.Data
+	if len(steps) != 1 || steps[0].Stage != "Build" || steps[0].Branch != "compiler" ||
+		steps[0].Step != "Windows Batch Script" || steps[0].Log.Status != "available" ||
+		strings.TrimSpace(fmt.Sprint(steps[0].Log.Data)) != "MISSING_HEADER_123" {
+		t.Fatalf("expected isolated compiler output, got %+v", steps)
+	}
+	if err := record(json.RawMessage(out.Bytes())); err != nil {
+		t.Fatal(err)
+	}
+	t.Log("verified failed parallel branch and isolated step log outside the console tail")
+	t.Log("verified JCasC startup/node/global+node env, real worker execution, Pipeline create/update/failure-analysis/repair, downstream orchestration on one executor, JUnit/artifacts/stages and JCasC check/no-apply")
+}
+
+func runFixturePipeline(t *testing.T, ctx context.Context, c *jenkins.Client, name string, script []byte, record func(any) error) *jenkins.Build {
+	t.Helper()
+	xml, err := jenkins.RenderPipeline(script)
 	if err != nil {
 		t.Fatal(err)
 	}
-	orchestrationFile := filepath.Join(t.TempDir(), "orchestration.xml")
-	if err := os.WriteFile(orchestrationFile, orchestrationXML, 0600); err != nil {
+	file := filepath.Join(t.TempDir(), "pipeline.xml")
+	if err := os.WriteFile(file, xml, 0600); err != nil {
 		t.Fatal(err)
 	}
-	orchestrationName := name + "-orchestrate"
-	orchestrationPlan, err := c.PlanConfig(ctx, orchestrationName, orchestrationFile, true)
+	plan, err := c.PlanConfig(ctx, name, file, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	created, err := c.ApplyConfig(ctx, *orchestrationPlan, "")
+	created, err := c.ApplyConfig(ctx, *plan, "")
 	if err != nil && (created == nil || created.Status != "verification-required") {
 		t.Fatal(err)
 	}
-	orchestrationTicket, err := c.Trigger(ctx, orchestrationName, nil)
+	ticket, err := c.Trigger(ctx, name, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	orchestrated, err := c.Watch(ctx, orchestrationTicket, 200*time.Millisecond, record)
-	if err != nil || orchestrated.Result == nil || *orchestrated.Result != "SUCCESS" {
-		t.Fatalf("downstream orchestration did not succeed: %v", err)
+	build, err := c.Watch(ctx, ticket, 200*time.Millisecond, record)
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Log("verified JCasC startup/node/global+node env, real worker execution, Pipeline create/update/failure-analysis/repair, downstream orchestration on one executor, JUnit/artifacts/stages and JCasC check/no-apply")
+	return build
 }

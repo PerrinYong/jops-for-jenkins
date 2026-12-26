@@ -125,7 +125,7 @@ In our real Jenkins LTS end-to-end test, `--follow` reduced stdout volume from 6
 Large C++, Unity, Unreal, or monorepo builds routinely produce `100MB–300MB+` console logs that break streaming connections or blow past LLM token limits while the real error sits near the end:
 
 ```bash
-# Collect first failed stage, JUnit test summary, and log tail within an 8 KiB budget
+# Inspect failed steps, their logs, JUnit results and the console tail (8 KiB log budget)
 jops run diagnose --max-bytes 8192 team/app 42
 
 # List all archived artifacts and build metadata for a known build number
@@ -198,6 +198,7 @@ Connecting an AI agent or shell script directly to a production Jenkins controll
 | Common Jenkins Trap | What Happens with Raw Scripts / Naive Wrappers | How `jops` Handles It |
 | --- | --- | --- |
 | **Queue items vanish (`JENKINS-31039`)** | Queue URLs return `404` ~30s after a build starts. Scripts lose track or guess `lastBuild`, picking up someone else's run on shared jobs. | Pre-reserves `ticket.json` before `POST`, then recovers the run from recent build history by `queueId` (or reports `ambiguous`—never guesses). |
+| **Interleaved parallel builds** | One branch fails while another keeps writing to the console. | [`run diagnose`](docs/operations.md#parallel-build-failures) reads the failed step’s own log and identifies its branch when Jenkins exposes the link. |
 | **Multi-hundred-MB console logs** | `300MB+` logs drop connections, exhaust LLM context windows, or truncate the first few MB while the actual linker/signing error sits at the tail. | Reads logs by server byte cursor (`--max-bytes`), probes log tails safely, and emits schema-validated JSON with explicit truncation flags. |
 | **Silent `config.xml` drift & `HTTP 200`** | Overwriting `config.xml` drops unmodeled plugin tags; Jenkins XStream also emits `XML 1.1` headers that standard Go `encoding/xml` rejects. | Handles XStream `XML 1.1`, preserves unknown fields on export, checks live SHA before write, saves a recovery snapshot, and re-reads stored XML. |
 | **Leaked credentials & proxy `502`s** | Passing tokens on CLI flags exposes them in shell history, `ps`, and chat transcripts; corporate proxies intercept internal controllers with `502` timeouts. | Refuses inline secret flags (`--token-file`, env vars, or Windows DPAPI `PSCredential`), redacts sensitive JSON/headers, and inspects proxy routing offline. |

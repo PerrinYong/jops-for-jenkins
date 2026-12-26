@@ -125,7 +125,7 @@ jops run watch --progress stages --file ticket.json
 C++、Unity、Unreal 或大型多模块仓库一次构建打出 `100MB~300MB+` 日志并不罕见。全量拉取容易断流或撑爆大模型上下文，只截开头几 MB 又会漏掉真正位于尾部的链接或签名报错：
 
 ```bash
-# 在 8 KiB 预算内提取首个失败阶段、JUnit 测试摘要与日志尾部关键片段
+# 查看失败步骤、独立日志、JUnit 结果和控制台尾部，日志预算共 8 KiB
 jops run diagnose --max-bytes 8192 team/app 42
 
 # 查看指定构建号的完整归档制品列表与运行元数据
@@ -198,6 +198,7 @@ jops jcasc check --file examples/controller-node.yaml
 | 常见故障场景 | 裸调 API / 普通脚本容易出的问题 | `jops` 的处理方式 |
 | --- | --- | --- |
 | **队列项 30 秒消失（`JENKINS-31039`）** | 构建启动约 30 秒后 Queue URL 即返回 `404`；脚本丢掉关联后去猜 `lastBuild`，在共用 Job 上极易盯错别人的构建。 | 发请求前先落盘 `ticket.json`，Queue `404` 后按同 Job 最近构建的 `queueId` 精确找回；无法唯一确认时返回 `ambiguous`，绝不猜测。 |
+| **并行构建日志交错** | 一个分支已经报错，其他分支还在刷屏。 | [`run diagnose`](docs/operations.zh-CN.md#并行构建失败) 直接读取失败步骤的独立日志。Jenkins 提供分支关联时，一并返回分支名。 |
 | **数百 MB 超大构建日志** | `300MB+` 控制台输出拉爆连接或塞满模型上下文；只读前几 MB 又会漏掉真正位于尾部的报错。 | 按服务端字节游标分页读取（`--max-bytes`），安全探测日志尾部，输出带明确截断标记的结构化 JSON。 |
 | **`config.xml` 盲写丢配置与 `XML 1.1`** | 模板覆盖会抹掉老插件字段且接口照样返回 `200`；Jenkins XStream 还会输出 `XML 1.1` 声明导致 Go 标准 `encoding/xml` 直接报错。 | 兼容 XStream `XML 1.1`，导出保留未知字段，写入前核对原配置 SHA 并留存快照，写后重新拉取 XML 核验。 |
 | **命令行泄密与内网代理 `502`** | 命令行直接传 Token 会留在终端历史、进程参数和聊天记录里；开发机挂代理访问私网 Jenkins 常报超时或 `502`。 | 拒绝任何明文密码参数（仅从受保护文件、环境变量或 Windows DPAPI 凭据读取），响应脱敏，并提供离线代理路由检查。 |

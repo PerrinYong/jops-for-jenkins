@@ -325,26 +325,25 @@ func (c *Client) Diagnose(ctx context.Context, job string, number int, budget in
 	bundle := &Bundle{"v1", "jenkins.evidence", c.BaseURL(), job, number, time.Now().UTC().Format(time.RFC3339), b, map[string]Evidence{}}
 	// Explicit field selection excludes build parameter values, changeset text,
 	// full node environment and arbitrary plugin actions.
-	for name, endpoint := range map[string]string{
-		"tests":  base + "testReport/api/json?tree=failCount,skipCount,passCount,suites[cases[className,name,status,errorDetails]]",
-		"stages": base + "wfapi/describe",
-	} {
+	read := func(name, endpoint string) []byte {
 		var data any
-		res, err := c.GetJSONContext(ctx, endpoint, &data)
-		item := Evidence{Status: "available", Data: data}
+		res, err := c.GetJSONContext(ctx, base+endpoint, &data)
 		if err != nil {
-			item = Evidence{Status: "unknown", Reason: err.Error()}
-			if res != nil {
-				item.HTTPStatus = res.StatusCode
-				switch res.StatusCode {
-				case 401, 403:
-					item.Status = "inaccessible"
-				case 404:
-					item.Status = "unavailable"
-				}
-			}
+			bundle.Sources[name] = missingEvidence(res, err)
+			return nil
 		}
-		bundle.Sources[name] = item
+		bundle.Sources[name] = Evidence{Status: "available", Data: data}
+		return res.Body
+	}
+	stages := read("stages", "wfapi/describe")
+	read("tests", "testReport/api/json?tree=failCount,skipCount,passCount,suites[cases[className,name,status,errorDetails]]")
+	// Reserve at least half the log budget for the original console fallback.
+	if len(stages) > 0 && budget > 1 && budget <= DefaultMaxBytes {
+		steps, used := c.failedSteps(ctx, base, stages, budget/2)
+		if steps.Status != "" {
+			bundle.Sources["failedSteps"] = steps
+			budget -= used
+		}
 	}
 	log, err := c.Tail(ctx, job, number, budget)
 	if err != nil {
@@ -357,4 +356,18 @@ func (c *Client) Diagnose(ctx context.Context, job string, number int, budget in
 		bundle.Sources["log"] = Evidence{Status: status, Data: log}
 	}
 	return bundle, nil
+}
+
+func missingEvidence(res *Response, err error) Evidence {
+	item := Evidence{Status: "unknown", Reason: err.Error()}
+	if res != nil {
+		item.HTTPStatus = res.StatusCode
+		switch res.StatusCode {
+		case 401, 403:
+			item.Status = "inaccessible"
+		case 404:
+			item.Status = "unavailable"
+		}
+	}
+	return item
 }

@@ -252,6 +252,11 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	if scanner.Err() != nil || failed <= build.Number {
 		t.Fatal("missing failed build identity")
 	}
+	sources := checkCLI("run", "diagnose", name, fmt.Sprint(failed))["sources"].(map[string]any)
+	if sources["failedSteps"] != nil || sources["stages"].(map[string]any)["status"] != "unavailable" ||
+		sources["log"].(map[string]any)["status"] != "available" {
+		t.Fatal("expected console fallback on failed freestyle build")
+	}
 	if checkCLI("run", "report", name)["summary"].(map[string]any)["number"] != float64(failed) {
 		t.Fatal("lastBuild report drifted")
 	}

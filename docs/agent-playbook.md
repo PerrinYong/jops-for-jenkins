@@ -30,7 +30,7 @@ Example reply (illustrative): “Yesterday's Windows build #42 failed to archive
 | Latest execution | `run report team/app` | Pin the returned number for further checks, concurrent builds can start |
 | Job, branch, version | `run find --param BRANCH=main --param VERSION=1.2 team/app` | `latest` is the newest match. Use `previousSuccess` only for history |
 | Build number | `run report team/app 42` | Result, SCM, stage evidence and archive links |
-| Failed run | `run diagnose --max-bytes 8192 team/app 42` | First failed stage and log tail. Check external receipts separately |
+| Failed run | `run diagnose --max-bytes 8192 team/app 42` | Start with [failed steps](operations.md#parallel-build-failures) and their logs. Cross-check JUnit and the console tail. Check external receipts separately |
 | Queue delay | `queue list` → `node doctor worker-1` | Reason, labels, offline status, executors |
 | Interrupted client | `run watch --changes-only --file ticket.json` | Follow the original queueId. Never retrigger blindly |
 

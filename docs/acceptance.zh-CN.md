@@ -2,6 +2,12 @@
 
 [English](acceptance.md) | 简体中文
 
+## 2026-12-27 · 并行构建失败时提取独立日志
+
+Windows x64 上两套隔离 Jenkins 2.568.3 验收均通过，最终一轮 605 条记录通过 Schema 校验。安装 62 个固定版本插件（含 Pipeline REST API 2.41）后，独立节点上 `compiler` 分支的批处理步骤失败，另一个分支随后输出超过 8 KiB。执行 `run diagnose --max-bytes 8192`，只有步骤日志包含 `MISSING_HEADER_123`，控制台尾部保留了 8,171 字节。另一个构建的 `error` 步骤没有日志，控制台保留全部预算。未装插件的环境验证了 Freestyle 构建失败时的控制台降级路径。
+
+另一次嵌套阶段实测只返回阶段和步骤，缺少分支关联，JOps 省略了分支名。多步骤失败、权限不足和阶段接口超时通过模拟 HTTP 响应验证。
+
 ## 2026-12-24 · 命令执行平台
 
 [提交 d4bf8af 的六项原生测试](https://github.com/PerrinYong/jops-for-jenkins/actions/runs/51392067747) 全部通过，覆盖 Windows、macOS 和 Linux 各自的 x64 与 ARM64。每台机器都通过启动器运行了本次打包的程序，验证了安装、升级和 5 条模拟 HTTP 任务记录。CLI、Skill、插件 ZIP 返回的架构均符合预期。另行运行了市场固定版本（`bf4e6a4`）的二进制，六个平台均通过 `doctor --offline`。该市场版本尚未包含新的 Shell 启动器。

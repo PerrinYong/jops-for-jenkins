@@ -421,6 +421,22 @@
         }
       }
     },
+    "failedStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stageId", "stage", "stepId", "step", "log"],
+      "properties": {
+        "stageId": {"type": "string", "pattern": "^[0-9]{1,20}$"},
+        "stage": {"type": "string"},
+        "branch": {"type": "string", "minLength": 1},
+        "stepId": {"type": "string", "pattern": "^[0-9]{1,20}$"},
+        "step": {"type": "string"},
+        "log": {
+          "$ref": "#/$defs/evidence",
+          "properties": {"data": {"type": "string"}}
+        }
+      }
+    },
     "bundle": {
       "type": "object",
       "required": [
@@ -457,6 +473,14 @@
         },
         "sources": {
           "type": "object",
+          "properties": {
+            "failedSteps": {
+              "$ref": "#/$defs/evidence",
+              "properties": {
+                "data": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"$ref": "#/$defs/failedStep"}}
+              }
+            }
+          },
           "additionalProperties": {
             "$ref": "#/$defs/evidence"
           }

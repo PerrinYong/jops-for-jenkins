@@ -30,7 +30,7 @@
 | 最新执行 | `run report team/app` | 后续核验使用返回的编号，自动构建可能并发 |
 | Job、分支、版本 | `run find --param BRANCH=main --param VERSION=1.2 team/app` | `latest` 看最新匹配，`previousSuccess` 仅供追溯 |
 | 构建号 | `run report team/app 42` | 终态、SCM、阶段证据、归档链接 |
-| 失败编号 | `run diagnose --max-bytes 8192 team/app 42` | 首个失败阶段、日志尾部。另查外部回执 |
+| 失败编号 | `run diagnose --max-bytes 8192 team/app 42` | 先看[失败步骤](operations.zh-CN.md#并行构建失败)及其独立日志，再核对 JUnit 和控制台尾部。另查外部回执 |
 | 卡在队列 | `queue list` → `node doctor worker-1` | 排队原因、标签、离线、执行槽 |
 | 客户端中断 | `run watch --changes-only --file ticket.json` | 追原 queueId，禁止重发 |
 
