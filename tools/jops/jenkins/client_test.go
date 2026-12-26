@@ -50,10 +50,13 @@ func TestClientAcceptsLegacyTokenAndRejectsAmbiguousSecrets(t *testing.T) {
 func TestClientRetriesMutatingRequestWithCrumbAndCookie(t *testing.T) {
 	t.Parallel()
 	requests := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/crumbIssuer/api/json":
-			http.SetCookie(w, &http.Cookie{Name: "JSESSIONID", Value: "session", Path: "/"})
+			http.SetCookie(w, &http.Cookie{
+				Name: "JSESSIONID", Value: "session", Path: "/",
+				Secure: true, HttpOnly: true,
+			})
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"crumbRequestField":"Jenkins-Crumb","crumb":"crumb-value"}`))
 		case "/job/example/build":
@@ -70,7 +73,7 @@ func TestClientRetriesMutatingRequestWithCrumbAndCookie(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := New(Options{BaseURL: server.URL})
+	client, err := New(Options{BaseURL: server.URL, HTTPClient: server.Client()})
 	if err != nil {
 		t.Fatal(err)
 	}
