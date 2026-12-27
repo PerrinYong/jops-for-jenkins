@@ -358,6 +358,8 @@ Design essays and companion engineering articles on **[perrinyong.com](https://p
 - [Jenkins Architecture and Execution Internals: Executors, Workspaces, and `@tmp` Control Files](https://perrinyong.com/en/notes/jenkins-architecture-internals/) ([中文版](https://perrinyong.com/notes/jenkins-architecture-internals/))
 - [Jenkins Script Invocation & Exit Codes Across Pipeline, Batch, Shell, and C# Processes](https://perrinyong.com/en/notes/jenkins-cross-language-integration/) ([中文版](https://perrinyong.com/notes/jenkins-cross-language-integration/))
 
+- **Related**: Listed in [Awesome CLI for Agents](https://github.com/PerrinYong/awesome-cli-for-agents) ([searchable web directory](https://perrinyong.github.io/awesome-cli-for-agents/)), a curated catalog and `SKILL.md` of 90+ `--json`, non-interactive, token-lean CLI tools for AI coding agents.
+
 ## Support & Feedback
 
 If JOps saves you tokens or debugging time, please consider giving it a ⭐ **[Star on GitHub](https://github.com/PerrinYong/jops-for-jenkins)**. Stars help other Jenkins engineers and agent builders discover the project. Bug reports, edge cases, and suggestions are welcome in [GitHub Issues](https://github.com/PerrinYong/jops-for-jenkins/issues).
