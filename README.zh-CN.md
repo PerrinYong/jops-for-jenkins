@@ -358,6 +358,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 - [【Jenkins】底层架构和逻辑相关：Executor、并发工作区与 `@tmp` 控制文件机制](https://perrinyong.com/notes/jenkins-architecture-internals/)（[English](https://perrinyong.com/en/notes/jenkins-architecture-internals/)）
 - [【Jenkins】脚本调用与退出码：跨 Pipeline、Batch、Shell 与 C# 进程的环境变量及错误传播](https://perrinyong.com/notes/jenkins-cross-language-integration/)（[English](https://perrinyong.com/en/notes/jenkins-cross-language-integration/)）
 
+- **相关精选目录**：已收录于 [Awesome CLI for Agents](https://github.com/PerrinYong/awesome-cli-for-agents)（[在线标签筛选目录](https://perrinyong.github.io/awesome-cli-for-agents/)），汇集 90+ 款专为 AI 编程 Agent 筛选的 `--json`、非交互与低 Token 命令行及无头工具。
+
 ## 支持与反馈
 
 如果 JOps 帮你节省了排障时间或模型 Token，欢迎点亮右上角 ⭐ **[GitHub Star](https://github.com/PerrinYong/jops-for-jenkins)**，帮助更多维护 Jenkins 的工程师和 Agent 开发者发现本项目。问题反馈、边界案例与改进建议欢迎提交至 [GitHub Issues](https://github.com/PerrinYong/jops-for-jenkins/issues)。
