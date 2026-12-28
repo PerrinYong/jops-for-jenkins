@@ -1,5 +1,6 @@
-param([string]$Version = '2.568.3', [switch]$WithPlugins, [string]$DistributionDir, [switch]$WithCodex, [string]$DirectoryDir, [string]$GitHubTree)
+param([string]$Version = '2.568.3', [switch]$WithPlugins, [switch]$ExercisePluginInstall, [string]$DistributionDir, [switch]$WithCodex, [string]$DirectoryDir, [string]$GitHubTree)
 $ErrorActionPreference = 'Stop'
+if ($ExercisePluginInstall -and !$WithPlugins) { throw 'ExercisePluginInstall requires WithPlugins' }
 if (($WithCodex -or $DirectoryDir -or $GitHubTree) -and !$DistributionDir) { throw 'Provide -DistributionDir with plugin checks.' }
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $cache = Join-Path $repo '.local/runtime'
@@ -24,7 +25,7 @@ $initPath = Join-Path $runPath 'init.groovy.d'
 New-Item -ItemType Directory -Path $initPath | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'init.groovy') -Destination $initPath
 if ($WithPlugins) {
-    & (Join-Path $PSScriptRoot 'install-fixture-plugins.ps1') -Destination (Join-Path $runPath 'plugins') -Version $Version
+    & (Join-Path $PSScriptRoot 'install-fixture-plugins.ps1') -Destination (Join-Path $runPath 'plugins') -Version $Version -ExercisePluginInstall:$ExercisePluginInstall
 }
 $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback,0)
 $listener.Start()
@@ -36,11 +37,13 @@ $oldJenkinsHome = $env:JENKINS_HOME
 $oldE2EURL = $env:JOPS_E2E_URL
 $oldRecords = $env:JOPS_E2E_RECORDS
 $oldTokenFile = $env:JOPS_E2E_TOKEN_FILE
+$oldInstallPlugin = $env:JOPS_E2E_INSTALL_PLUGIN
 $oldRequiredPlugins = $env:JOPS_E2E_REQUIRE_PLUGINS
 $oldCascConfig = $env:CASC_JENKINS_CONFIG
 $workerEnvNames = @('BUILD_NODE_NAME','BUILD_NODE_ROOT','BUILD_NODE_LABELS','BUILD_JAVA_HOME','CI_SITE')
 $workerEnvBefore = @{}
 foreach ($variableName in $workerEnvNames) { $workerEnvBefore[$variableName] = [Environment]::GetEnvironmentVariable($variableName, 'Process') }
+$env:JOPS_E2E_INSTALL_PLUGIN = if ($ExercisePluginInstall) { 'true' } else { $null }
 $env:JENKINS_HOME = $runPath
 $env:CASC_JENKINS_CONFIG = $null
 $env:JOPS_E2E_REQUIRE_PLUGINS = if ($WithPlugins) { 'true' } else { $null }
@@ -57,7 +60,9 @@ $jenkinsProcess = $null
 $agentProcess = $null
 try {
     $env:JOPS_E2E_URL = "http://127.0.0.1:$port/jenkins/"
-    $jenkinsProcess = Start-Process -FilePath $java -ArgumentList @('-Djenkins.install.runSetupWizard=false','-jar',"`"$war`"",'--httpListenAddress=127.0.0.1',"--httpPort=$port",'--prefix=/jenkins') -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runPath 'stdout.log') -RedirectStandardError (Join-Path $runPath 'stderr.log')
+    $opts = @('-Djenkins.install.runSetupWizard=false')
+    if ($ExercisePluginInstall) { $opts += '-Dhudson.model.UpdateCenter.never=true' }
+    $jenkinsProcess = Start-Process -FilePath $java -ArgumentList ($opts + @('-jar',"`"$war`"",'--httpListenAddress=127.0.0.1',"--httpPort=$port",'--prefix=/jenkins')) -PassThru -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runPath 'stdout.log') -RedirectStandardError (Join-Path $runPath 'stderr.log')
     $env:JOPS_E2E_RECORDS = Join-Path $runPath 'contracts.jsonl'
     $env:JOPS_E2E_TOKEN_FILE = Join-Path $runPath 'test-api-token'
     # PowerShell 7 can otherwise send loopback traffic to HTTP_PROXY.
@@ -72,6 +77,12 @@ try {
         Start-Sleep -Seconds 1
     }
     if (-not $ready) { throw "Jenkins readiness timeout; inspect $runPath" }
+    if ($ExercisePluginInstall) {
+        $jar = Join-Path $runPath 'jenkins-cli.jar'
+        Invoke-WebRequest @loopback ($env:JOPS_E2E_URL+'jnlpJars/jenkins-cli.jar') -UseBasicParsing -OutFile $jar -TimeoutSec 30
+        $pins = @{jenkinsUrl=$env:JOPS_E2E_URL; java=$java; javaSHA256=(Get-FileHash $java).Hash; jar=$jar; jarSHA256=(Get-FileHash $jar).Hash; transport='webSocket'}
+        [IO.File]::WriteAllText((Join-Path $runPath 'jenkins-cli-tools.json'), ($pins | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+    }
     if ($WithPlugins) {
         $agentJar = Join-Path $runPath 'agent.jar'
         Invoke-WebRequest @loopback ($env:JOPS_E2E_URL+'jnlpJars/agent.jar') -UseBasicParsing -OutFile $agentJar -TimeoutSec 30
@@ -216,6 +227,7 @@ try {
     if ($jenkinsProcess -and -not $jenkinsProcess.HasExited) { Stop-Process -Id $jenkinsProcess.Id }
     $env:JOPS_PROFILE=$oldProfile
     $env:JENKINS_HOME=$oldJenkinsHome
+    $env:JOPS_E2E_INSTALL_PLUGIN=$oldInstallPlugin
     $env:JOPS_E2E_URL=$oldE2EURL
     $env:JOPS_E2E_RECORDS=$oldRecords
     $env:JOPS_E2E_TOKEN_FILE=$oldTokenFile

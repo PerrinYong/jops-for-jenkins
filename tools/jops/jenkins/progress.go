@@ -16,16 +16,18 @@ type Stage struct {
 }
 
 type Progress struct {
-	Source        string   `json:"source"`
-	Stages        []Stage  `json:"stages,omitempty"`
-	Nodes         []string `json:"nodes,omitempty"`
-	Revisions     []string `json:"revisions,omitempty"`
-	Truncated     bool     `json:"truncated,omitempty"`
-	CheckoutCount int      `json:"checkoutCount,omitempty"`
-	Observed      []string `json:"observed,omitempty"`
+	StageEvidence *Evidence `json:"stageEvidence,omitempty"`
+	Source        string    `json:"source"`
+	Stages        []Stage   `json:"stages,omitempty"`
+	Nodes         []string  `json:"nodes,omitempty"`
+	Revisions     []string  `json:"revisions,omitempty"`
+	Truncated     bool      `json:"truncated,omitempty"`
+	CheckoutCount int       `json:"checkoutCount,omitempty"`
+	Observed      []string  `json:"observed,omitempty"`
 }
 
 type Tracker struct {
+	gap      *Evidence
 	offset   int64
 	fallback bool
 	last     map[string]string
@@ -84,16 +86,24 @@ func parseConsole(chunk *LogChunk) Progress {
 
 // Poll emits only stage changes. A missing Pipeline REST plugin selects
 // incremental console markers. Explicitly mark gaps when switching to the tail.
-func (t *Tracker) Poll(ctx context.Context, c *Client, job string, n int) Progress {
+func (t *Tracker) Poll(ctx context.Context, c *Client, job string, build *Build) (progress Progress) {
+	n := build.Number
+	defer func() { progress.StageEvidence = t.gap }()
 	path, e := JobPath(job)
 	unknown := Progress{Source: "unavailable"}
 	if e != nil || n < 1 {
 		return unknown
 	}
+	if build.nonPipeline() && !t.fallback {
+		gap := notPipeline()
+		t.gap = &gap
+		t.fallback = true
+	}
 	if !t.fallback {
 		var data struct{ Stages []Stage }
 		res, e := c.GetJSONContext(ctx, fmt.Sprintf("%s%d/wfapi/describe", path, n), &data)
-		if e == nil && len(data.Stages) > 0 {
+		if e == nil && validStages(data.Stages) && len(data.Stages) > 0 {
+			t.gap = nil
 			if t.last == nil {
 				t.last = map[string]string{}
 			}
@@ -114,8 +124,21 @@ func (t *Tracker) Poll(ctx context.Context, c *Client, job string, n int) Progre
 			}
 			return p
 		}
-		if res != nil && res.StatusCode == 404 {
-			t.fallback = true
+		if e == nil {
+			gap := Evidence{Status: "unknown", Reason: "unexpected Pipeline stage data"}
+			if validStages(data.Stages) {
+				gap = Evidence{Status: "available", Finding: "noStages"}
+			}
+			t.gap = &gap
+		} else {
+			gap := missingEvidence(res, e)
+			if gap.Status == "unavailable" || gap.Status == "inaccessible" {
+				t.fallback = true
+				sources := map[string]Evidence{"stages": gap}
+				c.explainGaps(ctx, sources)
+				gap = sources["stages"]
+			}
+			t.gap = &gap
 		}
 		if t.last != nil {
 			return unknown
@@ -149,7 +172,7 @@ func (c *Client) Report(ctx context.Context, job string, n int, full bool) (map[
 		return nil, nil, e
 	}
 	n = b.Number
-	p := new(Tracker).Poll(ctx, c, job, n)
+	p := new(Tracker).Poll(ctx, c, job, b)
 	path, _ := JobPath(job)
 	var info struct {
 		Actions []struct{ LastBuiltRevision struct{ SHA1 string } }

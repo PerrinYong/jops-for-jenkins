@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$Destination,
     [string]$Version = '2.568.3',
-    [ValidateSet('repository','archive')][string]$Source = 'repository'
+    [ValidateSet('repository','archive')][string]$Source = 'repository',
+    [switch]$ExercisePluginInstall
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -58,6 +59,16 @@ New-Item -ItemType Directory -Path $destinationPath | Out-Null
 foreach ($plugin in $lock.plugins) {
     $artifact = Join-Path $cache ($plugin.sha256 + '.jpi')
     if (-not (Test-Path -LiteralPath $artifact) -or (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLower() -ne $plugin.sha256) { throw ('Plugin checksum verification failed: ' + $plugin.name) }
+    if ($ExercisePluginInstall -and $plugin.name -eq 'pipeline-rest-api') {
+        # Keep the real, verified binary out of plugins/ until the approved CLI request.
+        $homeDir = Split-Path -Parent $destinationPath
+        $updates = New-Item -ItemType Directory -Path (Join-Path $homeDir 'updates')
+        $digest = [Convert]::ToBase64String(([Security.Cryptography.SHA256]::Create()).ComputeHash([IO.File]::ReadAllBytes($artifact)))
+        $entry = @{name=$plugin.name; version=$plugin.version; url=([uri]$artifact).AbsoluteUri; sha256=$digest; dependencies=@(); title='Pipeline REST API'}
+        $catalog = @{id='fixture'; updateCenterVersion=1; plugins=@{'pipeline-rest-api'=$entry}; connectionCheckUrl=$entry.url}
+        [IO.File]::WriteAllText((Join-Path $updates.FullName 'fixture.json'), ($catalog | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))
+        continue
+    }
     Copy-Item -LiteralPath $artifact -Destination (Join-Path $destinationPath ($plugin.name + '.jpi'))
 }
 Write-Output "Verified $($lock.plugins.Count) fixture plugins against the checked-in lock"

@@ -2,7 +2,6 @@ package jenkins
 
 import (
 	"context"
-	"encoding/json"
 	"regexp"
 	"strings"
 	"time"
@@ -28,11 +27,7 @@ type FailedStep struct {
 
 // Bound fan-out even on a large matrix. A FAILED step is evidence, not a
 // root-cause verdict. In particular, never promote an aborted sibling.
-func (c *Client) failedSteps(ctx context.Context, base string, raw []byte, budget int64) (Evidence, int64) {
-	var run struct{ Stages []Stage }
-	if json.Unmarshal(raw, &run) != nil {
-		return Evidence{Status: "unknown", Reason: "unexpected Pipeline stage data"}, 0
-	}
+func (c *Client) failedSteps(ctx context.Context, base string, stages []Stage, budget int64) (Evidence, int64) {
 	// Optional detail requests must leave time to read the console.
 	timeout := c.http.Timeout
 	if deadline, ok := ctx.Deadline(); ok {
@@ -47,7 +42,7 @@ func (c *Client) failedSteps(ctx context.Context, base string, raw []byte, budge
 	var gap Evidence
 	seen := make(map[string]bool)
 	inspected := 0
-	for _, stage := range run.Stages {
+	for _, stage := range stages {
 		if stage.Status != "FAILED" {
 			continue
 		}

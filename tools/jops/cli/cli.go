@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -428,41 +429,16 @@ func discover(client *jenkins.Client) (*discoveryResult, error) {
 	} else {
 		return nil, fmt.Errorf("discover Jenkins crumb issuer: %w", crumbErr)
 	}
-	var inventory struct {
-		Plugins []struct {
-			ShortName string `json:"shortName"`
-			Version   string `json:"version"`
-			Active    bool   `json:"active"`
-			Enabled   bool   `json:"enabled"`
-		} `json:"plugins"`
-	}
-	res, inventoryErr := client.GetJSON("pluginManager/api/json?tree=plugins[shortName,version,active,enabled]", &inventory)
-	if inventoryErr == nil && inventory.Plugins == nil {
-		inventoryErr = errors.New("plugin inventory response omitted the plugins array")
-	}
-	plugins := jenkins.Evidence{Status: "available", Data: inventory}
-	if inventoryErr != nil {
-		plugins = jenkins.Evidence{Status: "unknown", Reason: inventoryErr.Error()}
-		if res != nil {
-			plugins.HTTPStatus = res.StatusCode
-			if res.StatusCode == 403 || res.StatusCode == 401 {
-				plugins.Status = "inaccessible"
-			}
-		}
-	}
-	feature := func(name string) string {
-		if inventoryErr != nil {
+	inventory, plugins := client.Plugins(context.Background())
+	feature := func(id string) string {
+		state := inventory.Status(id, plugins.Status).State
+		switch state {
+		case "active":
+			return "available"
+		case "inaccessible":
 			return "unknown"
 		}
-		for _, p := range inventory.Plugins {
-			if p.ShortName == name {
-				if p.Active && p.Enabled {
-					return "available"
-				}
-				return "disabled"
-			}
-		}
-		return "absent"
+		return state
 	}
 	return &discoveryResult{
 		SchemaVersion: "v1",
@@ -516,6 +492,7 @@ Usage:
   jops node tools [--profile NAME | --url URL] [--java-sha256 HASH --jar-sha256 HASH --out NEW.json]
   jops queue list [options]
   jops plugin inventory [options]
+  jops plugin install [options] ID
   jops jcasc schema|check [options]
 
 Options precede positional arguments (node create also accepts trailing --apply).

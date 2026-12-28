@@ -158,6 +158,7 @@
         "kind": {
           "const": "jenkins.config.plan"
         },
+        "plugins":{"type":"array","items":{"$ref":"#/$defs/pluginStatus"}},
         "controller": {
           "type": "string"
         },
@@ -196,6 +197,7 @@
       "additionalProperties": false,
       "properties": {
         "number": {"type": "integer", "minimum": 1},
+        "_class":{"type":"string"},
         "url": {"type": "string"},
         "building": {"type": "boolean"},
         "result": {"type": ["string", "null"]},
@@ -397,12 +399,41 @@
         }
       }
     },
+    "pluginStatus": {
+      "type":"object","required":["id","state"],"additionalProperties":false,
+      "properties":{
+        "id":{"type":"string","minLength":1},
+        "state":{"enum":["active","absent","inactive","disabled","inaccessible","unknown","notApplicable"]},
+        "version":{"type":"string"},"next":{"type":"string"}
+      }
+    },
+    "pluginInstall": {
+      "type":"object","required":["schemaVersion","kind","controller","status","plugin","next"],
+      "properties":{
+        "schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.plugin.install"},
+        "controller":{"type":"string"},"plugin":{"$ref":"#/$defs/pluginStatus"},
+        "status":{"enum":["blocked","planned","unchanged","verification-required","verified"]},
+        "next":{"type":"string"}
+      },
+      "if":{"properties":{"status":{"enum":["verified","unchanged"]}}},
+      "then":{"properties":{"plugin":{"properties":{"state":{"const":"active"}}}}}
+    },
+    "jcascUnavailable": {
+      "type":"object","required":["schemaVersion","kind","source"],
+      "properties":{
+        "schemaVersion":{"const":"v1"},"kind":{"const":"jenkins.jcasc.unavailable"},
+        "source":{"$ref":"#/$defs/evidence","required":["plugin"]}
+      }
+    },
     "evidence": {
       "type": "object",
       "required": [
         "status"
       ],
       "properties": {
+        "plugin": {"$ref":"#/$defs/pluginStatus"},
+        "fallback":{"const":"sources.log"},
+        "finding": {"enum":["notApplicable","failedStages","noFailedStages","noStages"]},
         "status": {
           "enum": [
             "available",
@@ -749,6 +780,7 @@
     "progress": {
       "type":"object","required":["source"],
       "properties":{
+        "stageEvidence":{"$ref":"#/$defs/evidence"},
         "source":{"enum":["wfapi","console","unavailable"]},
         "nodes":{"$ref":"#/$defs/strings"},"observed":{"$ref":"#/$defs/strings"},
         "revisions":{"$ref":"#/$defs/revisions"},"checkoutCount":{"type":"integer"},
@@ -862,6 +894,8 @@
     }
   },
   "oneOf": [
+    {"$ref":"#/$defs/pluginInstall"},
+    {"$ref":"#/$defs/jcascUnavailable"},
     {"$ref": "#/$defs/doctor"},
     {"$ref": "#/$defs/profile"},
     {"$ref":"#/$defs/check"},

@@ -107,7 +107,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 	if command != "run watch" {
 		fs.StringVar(&out, "out", "", "create a new output file, required for trigger and export")
 	}
-	if command == "job apply" || command == "run trigger" {
+	if command == "job apply" || command == "run trigger" || command == "plugin install" {
 		fs.BoolVar(&apply, "apply", false, "confirm this exact server mutation after reviewing the target")
 	}
 	if command == "run find" || command == "run preflight" || command == "run trigger" {
@@ -172,7 +172,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		if op == "report" {
 			fs.BoolVar(&full, "full", false, "include all build and artifact metadata")
 		}
-	case "auth check", "connection test", "run inspect", "node list", "plugin inventory", "queue list", "jcasc schema":
+	case "plugin install", "auth check", "connection test", "run inspect", "node list", "plugin inventory", "queue list", "jcasc schema":
 	default:
 		fmt.Fprintf(stderr, "unknown operation; try jops help %s\n", group)
 		return 2
@@ -421,7 +421,7 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 			state := fields["state"].(string)
 			changed := false
 			if progress != "" && (state == "running" || state == "completed") {
-				p := tracker.Poll(ctx, c, ticket.Job, ticket.Build)
+				p := tracker.Poll(ctx, c, ticket.Job, fields["build"].(*jenkins.Build))
 				changed = len(p.Stages) > 0 || p.Source != lastSource || len(p.Revisions) > 0 || len(p.Nodes) > 0 || p.Truncated
 				if changed {
 					fields["progress"] = p
@@ -575,13 +575,31 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		if err == nil {
 			result = map[string]any{"schemaVersion": "v1", "kind": "jenkins." + group + "." + op, "data": data}
 		}
+	case "plugin install":
+		if err = require(1); err != nil {
+			break
+		}
+		var receipt *jenkins.InstallReceipt
+		receipt, err = c.InstallPlugin(ctx, fs.Arg(0), apply, func() (jenkins.NodeTools, error) {
+			if conn.caFile != "" {
+				return jenkins.NodeTools{}, errors.New("custom API CA cannot be applied to Java; ask the controller administrator")
+			}
+			return loadNodeTools(conn.profile == "" && conn.authSecretFile == "" && conn.tokenFile == "")
+		})
+		if receipt != nil {
+			result = receipt
+		}
 	case "jcasc schema":
 		if err = require(0); err != nil {
 			break
 		}
 		var data any
-		_, err = c.GetJSONContext(ctx, "configuration-as-code/schema", &data)
+		var res *jenkins.Response
+		res, err = c.GetJSONContext(ctx, "configuration-as-code/schema", &data)
 		result = data
+		if err != nil {
+			result = c.JCasCFailure(ctx, res, err)
+		}
 	case "jcasc check":
 		if err = require(0); err != nil {
 			break
@@ -599,11 +617,14 @@ func runOperation(group string, args []string, stdout, stderr io.Writer) int {
 		var res *jenkins.Response
 		res, err = c.Do(jenkins.Request{Context: ctx, Method: http.MethodPost, Endpoint: "configuration-as-code/check", Header: http.Header{"Content-Type": {"application/yaml"}}, Body: data})
 		if err != nil {
+			result = c.JCasCFailure(ctx, res, err)
 			break
 		}
 		if res.StatusCode != 200 {
 			err = jenkins.NewHTTPError(res)
-			if res.StatusCode == 400 {
+			if res.StatusCode != 400 {
+				result = c.JCasCFailure(ctx, res, err)
+			} else {
 				var diagnostic any
 				if json.Unmarshal(res.Body, &diagnostic) == nil {
 					result = map[string]any{"schemaVersion": "v1", "kind": "jenkins.jcasc.check", "status": "invalid", "diagnostics": diagnostic}

@@ -2,6 +2,11 @@
 // uses a unique JENKINS_HOME. Never copy this to an existing installation.
 import jenkins.model.Jenkins
 def j = Jenkins.get()
+def catalog = new File(j.rootDir, 'updates/fixture.json')
+if (catalog.isFile()) {
+    // Only the local locked artifact is offered. No public Update Center downloads.
+    j.updateCenter.sites.replaceBy([new hudson.model.UpdateSite('fixture', new File(catalog.parentFile,'update-center.json').toURI().toString())])
+}
 if (System.getenv('JOPS_E2E_REQUIRE_PLUGINS') == 'true') {
     assert j.numExecutors == 0 : 'JCasC did not isolate Controller executors'
     def worker = j.getNode('jops-worker')
@@ -9,8 +14,8 @@ if (System.getenv('JOPS_E2E_REQUIRE_PLUGINS') == 'true') {
     new File(j.rootDir, 'test-agent-secret').text = worker.toComputer().getJnlpMac()
 } else {
     j.setNumExecutors(1)
-    jenkins.model.JenkinsLocationConfiguration.get().setUrl(System.getenv('JOPS_E2E_URL'))
 }
+jenkins.model.JenkinsLocationConfiguration.get().setUrl(System.getenv('JOPS_E2E_URL'))
 j.setSlaveAgentPort(-1)
 j.setSystemMessage('JOps for Jenkins isolated acceptance fixture')
 def fixture = j.createProject(hudson.model.FreeStyleProject.class, 'jops-isolated-fixture')

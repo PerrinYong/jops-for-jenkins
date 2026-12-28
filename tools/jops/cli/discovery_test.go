@@ -174,7 +174,7 @@ func TestLatestPinsDiagnosis(t *testing.T) {
 			fmt.Fprint(w, `{"number":17}`)
 			return
 		}
-		if !strings.HasPrefix(r.URL.Path, "/ci/job/app/17/") {
+		if r.URL.Path != "/ci/pluginManager/api/json" && !strings.HasPrefix(r.URL.Path, "/ci/job/app/17/") {
 			t.Error("unbound evidence", r.URL.Path)
 		}
 		w.WriteHeader(404)

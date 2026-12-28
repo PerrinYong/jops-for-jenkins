@@ -82,6 +82,8 @@ func TestFailedStepFallback(t *testing.T) {
 				switch r.URL.Path {
 				case "/job/p/1/api/json":
 					fmt.Fprint(w, `{"number":1,"result":"FAILURE"}`)
+				case "/pluginManager/api/json":
+					fmt.Fprint(w, `{"plugins":[]}`)
 				case "/job/p/1/testReport/api/json":
 					http.NotFound(w, r)
 				case "/job/p/1/wfapi/describe":
@@ -150,7 +152,7 @@ func TestFailedStepLimits(t *testing.T) {
 	}))
 	defer s.Close()
 	c, _ := New(Options{BaseURL: s.URL})
-	result, used := c.failedSteps(context.Background(), "", []byte(`{"stages":[{"id":"1","status":"FAILED"}]}`), 20)
+	result, used := c.failedSteps(context.Background(), "", []Stage{{ID: "1", Status: "FAILED"}}, 20)
 	steps := result.Data.([]FailedStep)
 	if len(steps) != 4 || result.Status != "truncated" || used > 20 {
 		t.Fatal(result, used)

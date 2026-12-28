@@ -169,7 +169,8 @@ try {
     $executable = Get-JopsExecutable
     if ($inspectRoute -or $nodeCommand -ceq 'tools') { $env:JENKINS_URL = $JenkinsUrl }
     # Adapt only the selected connection's adjacent trust file. No credentials in this manifest.
-    $nodeOnline = !$offline -and ($JopsArguments[0] -ceq 'official' -or $nodeCommand -cin @('create','verify','export'))
+    $pluginApply = $JopsArguments.Count -ge 2 -and $JopsArguments[0] -ceq 'plugin' -and $JopsArguments[1] -ceq 'install' -and ($JopsArguments -match '^--?apply(=|$)')
+    $nodeOnline = !$offline -and ($pluginApply -or $JopsArguments[0] -ceq 'official' -or $nodeCommand -cin @('create','verify','export'))
     if ($nodeOnline -or ($nodeCommand -ceq 'tools' -and !$topicHelp -and !($JopsArguments -match '^--?out(=|$)'))) {
         if ($nodeOnline) {
             $source = if ($connection.ContainsKey('TokenCredentialPath')) { 'TokenCredentialPath' } else { 'CredentialPath' }

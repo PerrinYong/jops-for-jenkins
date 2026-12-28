@@ -60,6 +60,21 @@ npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-
 Open a new session and ask “Why did packaging fail yesterday? Check only.” For [Claude Code marketplace setup, updates, ZIPs and discovery checks](docs/distribution.md#other-agents), see the installation guide. Avoid loading the same Skill twice.
 
 
+## Which Jenkins plugins do I need?
+
+Triggering an existing job, following the queue, reading console output and downloading archived artifacts use Jenkins core. For **parallel failures**, enable [Pipeline: REST API](https://plugins.jenkins.io/pipeline-rest-api/) on the controller to get stage and individual step logs. Install only what the workflow needs.
+
+| Feature | Controller plugin IDs | If unavailable |
+| --- | --- | --- |
+| Pipeline stages, parallel branches and step logs | `pipeline-rest-api` | Use the bounded console tail and any published tests. A missing stage response says nothing about which step failed. |
+| JUnit results | `junit` | Use console output or archived reports. The build must also publish results. |
+| Pipeline job from inline script or SCM | `workflow-job`, `workflow-cps`. Git SCM also needs `git` and `git-client` | Render XML offline. Resolve missing plugins before applying the plan. |
+| JCasC schema and validation | `configuration-as-code` | Review YAML locally. Controller validation remains unconfirmed. |
+
+Jenkinsfiles can need additional plugins such as `pipeline-model-definition` for Declarative Pipeline. JOps checks recognized job definitions, not every step in your code.
+
+**Since the rc.7 release** the source tree adds dependency checks and an [approved installation workflow](docs/operations.md#missing-jenkins-plugins). Use a trusted build from this checkout until the next release. Ask your agent to diagnose a specific build first. If `sources.stages.plugin.state` is `absent`, `jops plugin install pipeline-rest-api` previews the change without installing anything.
+
 ## What to ask your agent
 
 Describe the outcome in your own words, in any language. You can leave out the tool name. The agent uses your goal and the project's build and delivery process to decide where Jenkins can help. The examples below illustrate that judgment.

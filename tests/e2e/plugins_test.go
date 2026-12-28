@@ -77,7 +77,21 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	if err := json.Unmarshal(lockedData, &locked); err != nil {
 		t.Fatal(err)
 	}
+	home := os.Getenv("JENKINS_HOME")
+	_, catalogErr := os.Stat(filepath.Join(home, "updates", "fixture.json"))
+	exerciseInstall := os.Getenv("JOPS_E2E_INSTALL_PLUGIN") == "true"
+	if exerciseInstall && (home == "" || catalogErr != nil) {
+		t.Fatal("missing local fixture update site")
+	}
+	var restVersion string
 	for _, plugin := range locked.Plugins {
+		if exerciseInstall && plugin.Name == "pipeline-rest-api" {
+			restVersion = plugin.Version
+			if found[plugin.Name] != "" {
+				t.Fatal("expected Pipeline without Pipeline REST API")
+			}
+			continue
+		}
 		if found[plugin.Name] != plugin.Version {
 			t.Fatalf("fixture plugin inactive or wrong version: %s", plugin.Name)
 		}
@@ -97,6 +111,10 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 			return nil
 		}
 		return json.NewEncoder(records).Encode(value)
+	}
+	if exerciseInstall {
+		t.Setenv("JOPS_CONFIG_DIR", home)
+		testPluginInstall(t, ctx, c, restVersion, record)
 	}
 	// Exercise the public CLI, not just the transport library, on real APIs.
 	for _, command := range [][]string{{"discover"}, {"node", "inspect", "jops-worker"}, {"plugin", "inventory"}, {"jcasc", "schema"}} {
@@ -187,6 +205,17 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(scmPlan.Plugins) != 4 {
+		t.Fatal("missing SCM dependency checks")
+	}
+	for _, p := range scmPlan.Plugins {
+		if p.State != "active" {
+			t.Fatalf("unexpected SCM dependency %+v", p)
+		}
+	}
+	if err := record(scmPlan); err != nil {
+		t.Fatal(err)
+	}
 	scmReceipt, err := c.ApplyConfig(ctx, *scmPlan, "")
 	if err != nil && (scmReceipt == nil || scmReceipt.Status != "verification-required") {
 		t.Fatal(err)
@@ -255,7 +284,7 @@ func TestRealPipelineAndJCasC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bundle.Sources["stages"].Status != "available" {
+	if bundle.Sources["stages"].Status != "available" || bundle.Sources["stages"].Finding != "noFailedStages" {
 		t.Fatalf("Pipeline REST unavailable: %+v", bundle.Sources["stages"])
 	}
 	log, ok := bundle.Sources["log"].Data.(*jenkins.LogChunk)
@@ -407,4 +436,60 @@ func runFixturePipeline(t *testing.T, ctx context.Context, c *jenkins.Client, na
 		t.Fatal(err)
 	}
 	return build
+}
+
+func testPluginInstall(t *testing.T, ctx context.Context, c *jenkins.Client, restVersion string, record func(any) error) {
+	const job = "fixture-missing-rest"
+	b := runFixturePipeline(t, ctx, c, job, []byte(`stage('Build') { error 'isolated-marker' }`), record)
+	if b.Result == nil || *b.Result != "FAILURE" {
+		t.Fatal("expected failed Pipeline")
+	}
+	run := func(group, cmd string, extra ...string) []byte {
+		args := []string{group, cmd, "--url", c.BaseURL(), "--no-proxy", "--user", "jops-test", "--token-file", os.Getenv("JOPS_E2E_TOKEN_FILE")}
+		var out, diag bytes.Buffer
+		if code := cli.Run(append(args, extra...), nil, &out, &diag, "e2e"); code != 0 {
+			t.Fatalf("%s failed: %s %s", cmd, &diag, &out)
+		}
+		if err := record(json.RawMessage(out.Bytes())); err != nil {
+			t.Fatal(err)
+		}
+		return out.Bytes()
+	}
+	diagnose := func() jenkins.Bundle {
+		var data jenkins.Bundle
+		if err := json.Unmarshal(run("run", "diagnose", job, fmt.Sprint(b.Number)), &data); err != nil {
+			t.Fatal(err)
+		}
+		if data.Number != b.Number || data.Sources["log"].Status != "available" {
+			t.Fatal("missing fallback")
+		}
+		return data
+	}
+	before := diagnose()
+	var report struct{ Progress jenkins.Progress }
+	if err := json.Unmarshal(run("run", "report", job, fmt.Sprint(b.Number)), &report); err != nil || report.Progress.Source != "console" || report.Progress.StageEvidence == nil || report.Progress.StageEvidence.Plugin == nil || report.Progress.StageEvidence.Plugin.State != "absent" {
+		t.Fatalf("missing report fallback: %+v", report)
+	}
+	stage := before.Sources["stages"]
+	if stage.Plugin == nil || stage.Status != "unavailable" || stage.Fallback != "sources.log" || stage.Plugin.State != "absent" || before.Sources["failedSteps"].Status != "" {
+		t.Fatalf("before install: %+v", stage)
+	}
+	for _, tc := range []struct {
+		status string
+		args   []string
+	}{
+		{"planned", []string{"pipeline-rest-api"}},
+		{"verified", []string{"--apply", "pipeline-rest-api"}},
+		{"unchanged", []string{"--apply", "pipeline-rest-api"}},
+	} {
+		var receipt jenkins.InstallReceipt
+		if err := json.Unmarshal(run("plugin", "install", tc.args...), &receipt); err != nil || receipt.Status != tc.status || tc.status != "planned" && receipt.Plugin.Version != restVersion {
+			t.Fatalf("install receipt: %+v", receipt)
+		}
+	}
+	after := diagnose()
+	if after.Sources["stages"].Finding != "failedStages" || after.Sources["failedSteps"].Status != "available" {
+		t.Fatalf("after install: %+v", after.Sources["stages"])
+	}
+	t.Log("verified missing Pipeline REST API, bounded fallback, preview, dynamic installation and readback on the same failed run")
 }

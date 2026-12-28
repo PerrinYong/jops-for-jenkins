@@ -189,10 +189,22 @@ func TestRealJenkinsWorkflow(t *testing.T) {
 	if !ok || !strings.Contains(log.Text, "ACCEPTANCE_SENTINEL") {
 		t.Fatal("diagnostic log missing command output")
 	}
-	if bundle.Sources["tests"].Status != "unavailable" || bundle.Sources["stages"].Status != "unavailable" {
-		t.Fatal("missing plugins must be explicit")
+	if bundle.Sources["tests"].Status != "unavailable" || bundle.Sources["stages"].Finding != "notApplicable" {
+		t.Fatal("Freestyle must not suggest Pipeline REST installation")
 	}
 	record(bundle)
+	if os.Getenv("JOPS_E2E_REQUIRE_PLUGINS") != "true" && options.Username != "" {
+		if dep := bundle.Sources["tests"].Plugin; dep == nil || dep.State != "absent" {
+			t.Fatalf("missing JUnit evidence: %+v", dep)
+		}
+		var out, diag bytes.Buffer
+		args := []string{"jcasc", "schema", "--url", address, "--no-proxy", "--user", options.Username, "--token-file", os.Getenv("JOPS_E2E_TOKEN_FILE")}
+		var gap struct{ Source jenkins.Evidence }
+		if code := cli.Run(args, nil, &out, &diag, "e2e"); code != 1 || json.Unmarshal(out.Bytes(), &gap) != nil || gap.Source.Plugin == nil || gap.Source.Plugin.State != "absent" {
+			t.Fatalf("expected missing JCasC: %s %s", &out, &diag)
+		}
+		record(json.RawMessage(out.Bytes()))
+	}
 	record(log)
 	// Exercise the failure result on the actual Jenkins executor.
 	current, err = c.Config(ctx, name)

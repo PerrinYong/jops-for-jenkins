@@ -60,6 +60,21 @@ npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-
 新开会话，直接问“帮我看看昨天为什么打包失败了，只排查”。[安装指南](docs/distribution.zh-CN.md#其他-agent)提供 Claude Code 原生市场、更新、离线 ZIP 和加载验证方法。同一会话只启用一份。
 
 
+## Jenkins 需要安装哪些插件？
+
+触发现有任务、跟踪队列、读取控制台和下载归档制品只用 Jenkins 核心接口。要从**交错的并行日志**中找到失败阶段和步骤独立日志，建议在 Controller 上启用 [Pipeline: REST API](https://plugins.jenkins.io/pipeline-rest-api/)。其他插件按需安装。
+
+| 功能 | Controller 插件 ID | 缺少时怎么办 |
+| --- | --- | --- |
+| Pipeline 阶段、并行分支和步骤日志 | `pipeline-rest-api` | 先查控制台尾部和已有测试报告。读不到阶段不能说明没有失败步骤。 |
+| JUnit 测试结果 | `junit` | 查控制台或归档报告。即使装了插件，构建也需要发布测试结果。 |
+| 部署内联脚本或 SCM Pipeline 任务 | `workflow-job`、`workflow-cps`。Git SCM 还需要 `git` 和 `git-client` | 仍可离线生成 XML。补齐依赖后再应用计划。 |
+| JCasC Schema 和配置校验 | `configuration-as-code` | 可在本地审阅 YAML，无法确认 Controller 是否接受。 |
+
+Jenkinsfile 可能另有依赖，例如声明式流水线需要 `pipeline-model-definition`。JOps 只检查能从任务定义中识别的依赖，无法推断所有脚本步骤。
+
+插件检测和[授权安装流程](docs/operations.zh-CN.md#缺少-jenkins-插件时)是 rc.7 之后的源码更新。新版发布前请使用当前可信源码构建。先让 Agent 诊断指定构建。若 `sources.stages.plugin.state` 为 `absent`，可用 `jops plugin install pipeline-rest-api` 只读预览。
+
 ## 对 Agent 说什么
 
 用你习惯的语言说清楚想得到什么结果，无需点名工具或照抄示例。Agent 会结合你的目标和项目实际的构建、交付方式，判断哪个环节适合用 JOps。下表展示几种可能的处理方式。

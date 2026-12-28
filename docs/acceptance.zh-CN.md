@@ -2,6 +2,14 @@
 
 [English](acceptance.md) | 简体中文
 
+## 2026-12-28 · 同一次构建在安装插件前后的诊断
+
+Windows x64 上，纯核心与带插件的 Jenkins 2.568.3 隔离验收均通过。最终两组共 669 条记录通过 Schema 校验，含 Windows PowerShell 5.1 打包验收。CLI、Skill 和插件三种安装方式核验了同一份制品。纯核心实例覆盖 Freestyle（`notApplicable`）、缺少 JUnit 和缺少 JCasC。
+
+`tests/e2e/test-real-jenkins.ps1 -WithPlugins -ExercisePluginInstall` 启动时只加载 62 个锁定插件中的 61 个。失败 Pipeline #1 的 `run diagnose` 返回阶段 `unavailable`、`pipeline-rest-api` 为 `absent`，保留控制台并省略失败步骤。`run report` 回退到控制台。本地更新中心仅提供校验过摘要的 2.41 安装包，官方 CLI 安装后无需重启。预览、安装、再次请求的回执依次为 `planned`、`verified`、`unchanged`。复查同一个 #1 得到 `failedStages` 和步骤证据，成功流水线则返回 `noFailedStages`。并行分支独立日志回归通过。
+
+接口与清单拒绝访问、禁用、未生效、异常响应及阻止写入由模拟 HTTP 测试覆盖。隔离环境已预装依赖，未验证公网更新中心的依赖解析、线上权限调整、重启或任意 Jenkinsfile 的依赖。
+
 ## 2026-12-27 · 并行构建失败时提取独立日志
 
 Windows x64 上两套隔离 Jenkins 2.568.3 验收均通过，最终一轮 605 条记录通过 Schema 校验。安装 62 个固定版本插件（含 Pipeline REST API 2.41）后，独立节点上 `compiler` 分支的批处理步骤失败，另一个分支随后输出超过 8 KiB。执行 `run diagnose --max-bytes 8192`，只有步骤日志包含 `MISSING_HEADER_123`，控制台尾部保留了 8,171 字节。另一个构建的 `error` 步骤没有日志，控制台保留全部预算。未装插件的环境验证了 Freestyle 构建失败时的控制台降级路径。

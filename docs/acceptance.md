@@ -2,6 +2,14 @@
 
 English | [简体中文](acceptance.zh-CN.md)
 
+## 2026-12-28 · Diagnose before and after plugin installation
+
+On Windows x64, the core-only and plugin-enabled Jenkins 2.568.3 fixtures passed. The final pair produced 669 schema-validated records, including the Windows PowerShell 5.1 package run. CLI, Skill and plugin installations verified the same fixture artifact. Core-only checks covered Freestyle (`notApplicable`), missing JUnit and missing JCasC.
+
+`tests/e2e/test-real-jenkins.ps1 -WithPlugins -ExercisePluginInstall` started with 61 of 62 pinned plugins. On failed Pipeline #1, `run diagnose` reported `unavailable` and `pipeline-rest-api` `absent`, retained the console and omitted failed steps. `run report` fell back to the console. A local Update Center offered only the checksum-verified 2.41 archive. The official CLI installed it without restarting. Receipts were `planned`, `verified`, then `unchanged`. Reading the same #1 returned `failedStages` and step evidence. A passing Pipeline returned `noFailedStages`. Parallel log isolation still passed.
+
+HTTP fixtures cover forbidden endpoints and inventory, disabled and inactive plugins, malformed responses and blocked writes. The isolated installation used existing dependencies. Public Update Center resolution, live permission changes, restarts and arbitrary Jenkinsfile dependencies were outside this run.
+
 ## 2026-12-27 · Isolated logs for parallel failures
 
 On Windows x64, both disposable Jenkins 2.568.3 suites passed. The final run produced 605 schema-validated records. With 62 pinned plugins including Pipeline REST API 2.41, a worker ran a failing batch step in the `compiler` branch. A sibling then wrote more than 8 KiB. With `run diagnose --max-bytes 8192`, only the step log contained `MISSING_HEADER_123`. The console retained 8,171 bytes. A separate `error` step had no log, so the console kept its full budget. The core-only suite verified console fallback on a failed Freestyle job.

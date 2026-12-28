@@ -2,6 +2,7 @@ package jenkins
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -25,6 +26,7 @@ func JobPath(name string) (string, error) {
 }
 
 type Build struct {
+	Class     string     `json:"_class,omitempty"`
 	URL       string     `json:"url,omitempty"`
 	Number    int        `json:"number"`
 	QueueID   int64      `json:"queueId"`
@@ -298,10 +300,13 @@ func (c *Client) Tail(ctx context.Context, job string, number int, budget int64)
 }
 
 type Evidence struct {
-	Status     string `json:"status"`
-	HTTPStatus int    `json:"httpStatus,omitempty"`
-	Data       any    `json:"data,omitempty"`
-	Reason     string `json:"reason,omitempty"`
+	Plugin     *PluginStatus `json:"plugin,omitempty"`
+	Finding    string        `json:"finding,omitempty"`
+	Fallback   string        `json:"fallback,omitempty"`
+	Status     string        `json:"status"`
+	HTTPStatus int           `json:"httpStatus,omitempty"`
+	Data       any           `json:"data,omitempty"`
+	Reason     string        `json:"reason,omitempty"`
 }
 type Bundle struct {
 	SchemaVersion string              `json:"schemaVersion"`
@@ -335,11 +340,35 @@ func (c *Client) Diagnose(ctx context.Context, job string, number int, budget in
 		bundle.Sources[name] = Evidence{Status: "available", Data: data}
 		return res.Body
 	}
-	stages := read("stages", "wfapi/describe")
+	var run struct{ Stages []Stage }
+	if b.nonPipeline() {
+		bundle.Sources["stages"] = notPipeline()
+	} else if raw := read("stages", "wfapi/describe"); raw != nil {
+		e := bundle.Sources["stages"]
+		if json.Unmarshal(raw, &run) != nil || !validStages(run.Stages) {
+			e = Evidence{Status: "unknown", Reason: "unexpected Pipeline stage data"}
+		} else {
+			e.Plugin = &PluginStatus{ID: "pipeline-rest-api", State: "active"}
+			e.Finding = "noFailedStages"
+			if len(run.Stages) == 0 {
+				e.Finding = "noStages"
+			}
+			for _, stage := range run.Stages {
+				if stage.Status == "FAILED" {
+					e.Finding = "failedStages"
+					break
+				}
+			}
+		}
+		bundle.Sources["stages"] = e
+	}
 	read("tests", "testReport/api/json?tree=failCount,skipCount,passCount,suites[cases[className,name,status,errorDetails]]")
 	// Reserve at least half the log budget for the original console fallback.
-	if len(stages) > 0 && budget > 1 && budget <= DefaultMaxBytes {
-		steps, used := c.failedSteps(ctx, base, stages, budget/2)
+	if bundle.Sources["stages"].Finding == "failedStages" && budget == 1 {
+		bundle.Sources["failedSteps"] = Evidence{Status: "unavailable", Reason: "log budget too small for step logs"}
+	}
+	if bundle.Sources["stages"].Finding == "failedStages" && budget > 1 && budget <= DefaultMaxBytes {
+		steps, used := c.failedSteps(ctx, base, run.Stages, budget/2)
 		if steps.Status != "" {
 			bundle.Sources["failedSteps"] = steps
 			budget -= used
@@ -355,7 +384,38 @@ func (c *Client) Diagnose(ctx context.Context, job string, number int, budget in
 		}
 		bundle.Sources["log"] = Evidence{Status: status, Data: log}
 	}
+	c.explainGaps(ctx, bundle.Sources)
+	for _, k := range []string{"stages", "tests", "failedSteps"} {
+		if e, ok := bundle.Sources[k]; ok && e.Status != "available" {
+			e.Fallback = "sources.log"
+			bundle.Sources[k] = e
+		}
+	}
 	return bundle, nil
+}
+
+func (b *Build) nonPipeline() bool {
+	switch b.Class {
+	case "hudson.model.FreeStyleBuild", "hudson.matrix.MatrixBuild", "hudson.matrix.MatrixRun", "hudson.maven.MavenModuleSetBuild", "hudson.maven.MavenBuild":
+		return true
+	}
+	return false
+}
+
+func notPipeline() Evidence {
+	return Evidence{Status: "unavailable", Finding: "notApplicable", Reason: "not a Pipeline build", Plugin: &PluginStatus{ID: "pipeline-rest-api", State: "notApplicable"}}
+}
+
+func validStages(stages []Stage) bool {
+	if stages == nil {
+		return false
+	}
+	for _, s := range stages {
+		if s.Status == "" {
+			return false
+		}
+	}
+	return true
 }
 
 func missingEvidence(res *Response, err error) Evidence {

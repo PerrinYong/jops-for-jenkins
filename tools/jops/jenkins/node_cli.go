@@ -71,7 +71,7 @@ func (b *nodeOutput) Write(p []byte) (int, error) {
 }
 
 // No shell, option forwarding, raw stderr, inherited JVM switches or write retries.
-func (c *Client) nodeCommand(t NodeTools, operation, name string, draft []byte) ([]byte, error) {
+func (c *Client) officialCommand(ctx context.Context, t NodeTools, operation, name string, draft []byte) ([]byte, error) {
 	if !c.HasCredentials() {
 		return nil, errors.New("official CLI requires an authenticated connection")
 	}
@@ -81,15 +81,20 @@ func (c *Client) nodeCommand(t NodeTools, operation, name string, draft []byte) 
 	args := []string{"-Dfile.encoding=UTF-8", "-jar", t.Jar, "-s", c.BaseURL(), "-" + t.Transport, operation}
 	switch operation {
 	case "who-am-i":
+	case "install-plugin":
+		if !supportedPlugin(name) {
+			return nil, errors.New("unsupported Jenkins plugin ID")
+		}
+		args = append(args, name, "-deploy")
 	case "get-node", "create-node":
 		if err := validateInboundName(name); err != nil {
 			return nil, err
 		}
 		args = append(args, name)
 	default:
-		return nil, errors.New("unsupported node operation")
+		return nil, errors.New("unsupported official CLI operation")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, t.Java, args...)
 	cmd.Dir = filepath.Dir(t.Java)
@@ -105,7 +110,7 @@ func (c *Client) nodeCommand(t NodeTools, operation, name string, draft []byte) 
 	cmd.Stdout = &out
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			return nil, fmt.Errorf("%s timed out after 45s", operation)
+			return nil, fmt.Errorf("%s interrupted or timed out: %w", operation, ctx.Err())
 		}
 		return nil, fmt.Errorf("%s failed over %s; check toolchain, connection and permissions", operation, t.Transport)
 	}
@@ -113,7 +118,7 @@ func (c *Client) nodeCommand(t NodeTools, operation, name string, draft []byte) 
 }
 
 func (c *Client) CheckNodeIdentity(t NodeTools) error {
-	data, err := c.nodeCommand(t, "who-am-i", "", nil)
+	data, err := c.officialCommand(context.Background(), t, "who-am-i", "", nil)
 	if err != nil {
 		return err
 	}
@@ -125,7 +130,7 @@ func (c *Client) CheckNodeIdentity(t NodeTools) error {
 }
 
 func (c *Client) ExportNode(t NodeTools, name, path string) (string, error) {
-	xml, err := c.nodeCommand(t, "get-node", name, nil)
+	xml, err := c.officialCommand(context.Background(), t, "get-node", name, nil)
 	if err != nil {
 		return "", err
 	}
@@ -159,7 +164,7 @@ func InboundDraft(name, root string, file []byte) ([]byte, error) {
 }
 
 func (c *Client) VerifyNode(t NodeTools, name string, draft []byte) (string, error) {
-	xml, err := c.nodeCommand(t, "get-node", name, nil)
+	xml, err := c.officialCommand(context.Background(), t, "get-node", name, nil)
 	if err != nil {
 		return "", err
 	}
@@ -185,7 +190,7 @@ func (c *Client) CreateNode(t NodeTools, name string, draft []byte) error {
 	if err != nil {
 		return err
 	}
-	if _, err = c.nodeCommand(t, "create-node", name, safe); err != nil {
+	if _, err = c.officialCommand(context.Background(), t, "create-node", name, safe); err != nil {
 		return fmt.Errorf("%w; reconcile with jops node verify %s before retry", err, name)
 	}
 	if _, err = c.VerifyNode(t, name, safe); err != nil {

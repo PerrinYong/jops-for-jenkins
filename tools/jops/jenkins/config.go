@@ -97,16 +97,17 @@ type Change struct {
 	AfterSHA  string `json:"afterSha,omitempty"`
 }
 type Plan struct {
-	SchemaVersion string   `json:"schemaVersion"`
-	Kind          string   `json:"kind"`
-	Controller    string   `json:"controller"`
-	Job           string   `json:"job"`
-	Mode          string   `json:"mode"`
-	ExpectedSHA   string   `json:"expectedSha"`
-	DesiredSHA    string   `json:"desiredSha"`
-	DesiredFile   string   `json:"desiredFile"`
-	Changes       []Change `json:"changes"`
-	ID            string   `json:"id"`
+	Plugins       []PluginStatus `json:"plugins,omitempty"`
+	SchemaVersion string         `json:"schemaVersion"`
+	Kind          string         `json:"kind"`
+	Controller    string         `json:"controller"`
+	Job           string         `json:"job"`
+	Mode          string         `json:"mode"`
+	ExpectedSHA   string         `json:"expectedSha"`
+	DesiredSHA    string         `json:"desiredSha"`
+	DesiredFile   string         `json:"desiredFile"`
+	Changes       []Change       `json:"changes"`
+	ID            string         `json:"id"`
 }
 
 func planID(p Plan) string { p.ID = ""; data, _ := json.Marshal(p); return SHA(data) }
@@ -163,6 +164,22 @@ func (c *Client) Config(ctx context.Context, job string) ([]byte, error) {
 	return r.Body, nil
 }
 
+func pipelinePlugins(fields map[string]string) []string {
+	if _, ok := fields["/flow-definition[1]"]; !ok {
+		return nil
+	}
+	ids := []string{"workflow-job"}
+	const def = "/flow-definition[1]/definition[1]"
+	switch fields[def+"/@class"] {
+	case "org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition", "org.jenkinsci.plugins.workflow.cps.CpsScmFlowDefinition":
+		ids = append(ids, "workflow-cps")
+	}
+	if fields[def+"/scm[1]/@class"] == "hudson.plugins.git.GitSCM" {
+		ids = append(ids, "git", "git-client")
+	}
+	return ids
+}
+
 func (c *Client) PlanConfig(ctx context.Context, job, file string, create bool) (*Plan, error) {
 	if _, err := JobPath(job); err != nil {
 		return nil, err
@@ -214,6 +231,7 @@ func (c *Client) PlanConfig(ctx context.Context, job, file string, create bool) 
 		expected = "absent"
 	}
 	p := &Plan{SchemaVersion: "v1", Kind: "jenkins.config.plan", Controller: c.BaseURL(), Job: job, Mode: mode, ExpectedSHA: expected, DesiredSHA: SHA(desired), DesiredFile: abs, Changes: Diff(before, wanted)}
+	p.Plugins = c.PluginStates(ctx, pipelinePlugins(wanted)...)
 	p.ID = planID(*p)
 	return p, nil
 }
@@ -242,6 +260,12 @@ func (c *Client) ApplyConfig(ctx context.Context, p Plan, snapshotFile string) (
 	wanted, err := XMLFields(desired)
 	if err != nil {
 		return nil, err
+	}
+	for _, plugin := range c.PluginStates(ctx, pipelinePlugins(wanted)...) {
+		switch plugin.State {
+		case "absent", "disabled", "inactive":
+			return nil, fmt.Errorf("refusing to apply: %s is %s; resolve dependencies and regenerate plan", plugin.ID, plugin.State)
+		}
 	}
 	current, err := c.Config(ctx, p.Job)
 	if p.Mode == "update" {

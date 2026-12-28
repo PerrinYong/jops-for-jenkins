@@ -85,7 +85,7 @@ jobs:
           python tools/package.py --directory --out dist/directory-check
           if ($LASTEXITCODE -ne 0) { throw 'Desktop package build failed' }
           if ('${{ matrix.plugins }}' -eq 'true') {
-            ./tests/e2e/test-real-jenkins.ps1 -DistributionDir dist/native -DirectoryDir dist/directory-check -WithPlugins
+            ./tests/e2e/test-real-jenkins.ps1 -DistributionDir dist/native -DirectoryDir dist/directory-check -WithPlugins -ExercisePluginInstall
           } else {
             ./tests/e2e/test-real-jenkins.ps1 -DistributionDir dist/native
           }

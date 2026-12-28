@@ -128,6 +128,8 @@ func TestStageFallbackAndVerifiedArtifact(t *testing.T) {
 		case "/ci/job/p/187/logText/progressiveText":
 			w.Header().Set("X-Text-Size", "1000")
 			fmt.Fprintf(w, "Running on worker in folder\nChecking out Revision %s (branch)\n\x1b[8mha:note\x1b[0m[Pipeline] { (Assemble)\r\nhidden-marker\n", sha)
+		case "/ci/pluginManager/api/json":
+			fmt.Fprint(w, `{"plugins":[]}`)
 		case "/ci/job/p/187/wfapi/describe":
 			http.NotFound(w, r)
 		case "/ci/job/p/187/artifact/dist/a (1).json":
