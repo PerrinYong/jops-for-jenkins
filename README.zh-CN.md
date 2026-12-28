@@ -73,7 +73,7 @@ npx skills@1.11.0 add https://github.com/PerrinYong/jops-for-jenkins/tree/codex-
 
 Jenkinsfile 可能另有依赖，例如声明式流水线需要 `pipeline-model-definition`。JOps 只检查能从任务定义中识别的依赖，无法推断所有脚本步骤。
 
-插件检测和[授权安装流程](docs/operations.zh-CN.md#缺少-jenkins-插件时)是 rc.7 之后的源码更新。新版发布前请使用当前可信源码构建。先让 Agent 诊断指定构建。若 `sources.stages.plugin.state` 为 `absent`，可用 `jops plugin install pipeline-rest-api` 只读预览。
+**0.2.0-rc.8 新增**插件依赖检测和[授权安装流程](docs/operations.zh-CN.md#缺少-jenkins-插件时)。先让 Agent 诊断指定构建。若 `sources.stages.plugin.state` 为 `absent`，可用 `jops plugin install pipeline-rest-api` 只读预览。
 
 ## 对 Agent 说什么
 

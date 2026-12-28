@@ -73,7 +73,7 @@ Triggering an existing job, following the queue, reading console output and down
 
 Jenkinsfiles can need additional plugins such as `pipeline-model-definition` for Declarative Pipeline. JOps checks recognized job definitions, not every step in your code.
 
-**Since the rc.7 release** the source tree adds dependency checks and an [approved installation workflow](docs/operations.md#missing-jenkins-plugins). Use a trusted build from this checkout until the next release. Ask your agent to diagnose a specific build first. If `sources.stages.plugin.state` is `absent`, `jops plugin install pipeline-rest-api` previews the change without installing anything.
+**New in 0.2.0-rc.8** · JOps checks plugin dependencies and supports [installation after approval](docs/operations.md#missing-jenkins-plugins). Ask your agent to diagnose a specific build first. If `sources.stages.plugin.state` is `absent`, `jops plugin install pipeline-rest-api` previews the change without installing anything.
 
 ## What to ask your agent
 

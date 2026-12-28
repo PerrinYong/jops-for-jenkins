@@ -6,7 +6,7 @@
     "source": {
       "source": "url",
       "url": "https://github.com/PerrinYong/jops-for-jenkins.git",
-      "sha": "ae56f0bcfea2346b2c41bc42f4ffe3ee5a5d045d"
+      "sha": "e187a4011e0c5940a5f351873618456096167853"
     },
     "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
     "category": "Developer Tools"
