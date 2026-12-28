@@ -27,7 +27,7 @@ For planning and repository work, proceed with local evidence even without a con
 
 ## Execution
 
-CLI source for this installation is `github`. Resolve the matching entry from the Skill directory reported by the host. Keep the caller's working directory. Invoke by absolute path. On first use or upgrade run `doctor --offline --expect-version 0.2.0-rc.7`. If missing, untrusted or mismatched, stop execution and point the user to [installation](docs/distribution.md). Never auto-install or substitute a program.
+CLI source for this installation is `github`. Resolve the matching entry from the Skill directory reported by the host. Keep the caller's working directory. Invoke by absolute path. On first use or upgrade run `doctor --offline --expect-version 0.2.0-rc.8`. If missing, untrusted or mismatched, stop execution and point the user to [installation](docs/distribution.md). Never auto-install or substitute a program.
 
 - For `github` and `bundled`, select by **where the command runs**, independent of the Jenkins node. On macOS and Linux (including WSL), use `/bin/sh "<skill>/tools/invoke-jops.sh" -- <args>`. It selects the bundled x64 or ARM64 program. On Windows use `bin/windows-<arch>/jops.exe` for GitHub (x64 → `amd64`, ARM64 → `arm64`) or `bin/jops.exe` for a platform ZIP. Never fall back to PATH.
 - `external` (OpenAI directory candidate) uses the user's separately installed trusted `jops` or `jops.exe`. Verify the user-designated path or resolved PATH application. Reject workspace lookalikes, aliases and functions.
@@ -49,6 +49,12 @@ Default to read-only. Require explicit authorization for the exact target and ef
 - Workers: `node doctor NAME` for availability; see [registration and access](docs/node-registration.md) only for administration or transport issues. Configuration verification does not establish connectivity.
 - [Job changes](docs/operations.md): private export, plan, confirm, snapshot, apply, read back and verify. Preserve unknown plugin fields.
 - On demand: [project integration](docs/project-integration.md), [maintenance](docs/maintenance.md), [API](docs/http-api.md), [safety](docs/safety.md), [acceptance](docs/acceptance.md), [architecture](docs/architecture.md). Project parameters, inventories and deployment policy belong to the project.
+
+### Missing Jenkins plugins
+
+Read `sources.stages` and `sources.tests` in `run diagnose`, `progress.stageEvidence` on fallback, `plugins` in Pipeline job plans and `source.plugin` on JCasC errors. Tell the user what evidence is missing, what still works and the next check. Only `finding=noFailedStages` means no returned stage was marked failed. Never infer absence from 404, missing steps or an unreadable inventory. Skip `notApplicable`. Use the console and available tests.
+
+For a needed `plugin.state=absent`, offer a read-only `plugin install ID` preview. Follow the [installation guide](docs/operations.md#missing-jenkins-plugins) and the controller's deployment policy. Only after explicit approval of the controller, ID and dependency changes, use `plugin install --apply ID` with trusted tools and administrator access. Otherwise give the administrator the exact plugin ID and steps. Verify activation, then repeat only the original read on the same build or regenerate the plan. Never restart, repeat an ambiguous install or trigger a build to verify.
 
 ## Offline Pipeline review
 
