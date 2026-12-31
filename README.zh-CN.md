@@ -24,7 +24,7 @@
 
 ![JOps 最短路径构建跟踪与有界失败诊断实机输出](docs/assets/jops-terminal-follow-diagnose.png)
 
-> **手头暂时没有待排查的 Jenkins 构建？** 不妨先给本仓库点个右上角 ⭐ **[Star 收藏备查](https://github.com/PerrinYong/jops-for-jenkins)**，下次搭建 CI/CD 或排查打包失败时直接交给 Agent 即可。设计背景见 [Jenkins 官方社区博客客座文章（`jenkins.io/blog`）](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/)。
+> **手头暂时没有待排查的 Jenkins 构建？** 不妨先给本仓库点个右上角 ⭐ **[Star 收藏备查](https://github.com/PerrinYong/jops-for-jenkins)**，也可以拿现有构建做一次[零写入的 60 秒只读试用](#60-秒只读试用与真实场景反馈共创-v020)并告诉我们哪里还不够顺手。设计背景见 [Jenkins 官方社区博客客座文章（`jenkins.io/blog`）](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/)。
 
 ---
 
@@ -375,9 +375,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/e2e/test-real-jenkins.
 
 - **相关精选目录**：已收录于 [Awesome CLI for Agents](https://github.com/PerrinYong/awesome-cli-for-agents)（[在线标签筛选目录](https://perrinyong.github.io/awesome-cli-for-agents/)），汇集 90+ 款专为 AI 编程 Agent 筛选的 `--json`、非交互与低 Token 命令行及无头工具。
 
-## 支持与反馈
+## 60 秒只读试用与真实场景反馈（共创 `v0.2.0`）
 
-如果 JOps 帮你节省了排障时间或模型 Token，欢迎点亮右上角 ⭐ **[GitHub Star](https://github.com/PerrinYong/jops-for-jenkins)**，帮助更多维护 Jenkins 的工程师和 Agent 开发者发现本项目。问题反馈、边界案例与改进建议欢迎提交至 [GitHub Issues](https://github.com/PerrinYong/jops-for-jenkins/issues)。
+JOps 的迭代直接来自真实 Jenkins 环境下的试用反馈：例如 [`community.jenkins.io`](https://community.jenkins.io/t/jops-for-jenkins-an-agent-skill-and-zero-dependency-go-cli-for-building-and-operating-jenkins-ci-cd-with-coding-agents/38036) 上的使用者反馈直接推动了 `v0.2.0-rc.7` 的并行分支独立步骤日志提取，以及 `v0.2.0-rc.8` 对 `pipeline-rest-api` 插件缺失与接口不可达的显式区分诊断。
+
+无需在 Jenkins 服务端安装任何插件，也**不会产生任何写操作或触发构建**（不传 `--apply` 时全程严格只读），即可在现有任务上花 1 分钟验证效果：
+
+1. 安装 [Codex 插件](#通过-codex-安装)、[项目级 Skill](#claude-codeopencodegithub-copilot-cli-和-pi) 或[独立 CLI](#快速开始)；
+2. 对你的编程 Agent 说：*“帮我看看 `<任务名>` 最近一次失败的原因，只读排查，不要重跑或改配置。”*（或直接运行 `jops run diagnose --max-bytes 8192 <job> <build>`）；
+3. 欢迎把试用中的卡点或需求告诉我们，尤其是以下三类真实场景：
+   - **Agent 理解偏差**：Agent 在哪一步仍然猜错了前提、绕了远路或需要人工额外提示？
+   - **企业网络与权限边界**：反向代理、非根子路径、SSO/OIDC 网关或受限账号 `403` 权限下的表现；
+   - **复杂流水线形态**：多仓库检出（`Multi-SCM`）、全局 Shared Library、大规模并行/矩阵构建，或你希望封装的高频 CI/CD 流程。
+
+👉 **[提交 30 秒试用反馈单](https://github.com/PerrinYong/jops-for-jenkins/issues/new?template=01-trial-feedback.yml)** · **[提出 CI/CD 场景或功能需求](https://github.com/PerrinYong/jops-for-jenkins/issues/new?template=02-workflow-request.yml)** · **[参与 GitHub Discussions 交流](https://github.com/PerrinYong/jops-for-jenkins/discussions)**
+
+如果 JOps 帮你节省了排障时间或模型 Token，也欢迎点亮右上角 ⭐ **[GitHub Star](https://github.com/PerrinYong/jops-for-jenkins)**，帮助更多维护 Jenkins 的工程师和 Agent 开发者发现本项目。
 
 ## 开源许可证
 

@@ -1,0 +1,25 @@
+name: "💡 CI/CD Workflow or Capability Request"
+description: "Propose a repeatable Jenkins CI/CD workflow, failure pattern, or CLI primitive that JOps should simplify for coding agents and engineers."
+title: "[Workflow] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        JOps focuses on packaging repeatable Jenkins CI/CD operations into short, token-lean commands and practical engineering guides while preserving full Jenkins depth.
+        > **Privacy check:** Keep examples sanitized—no internal URLs, tokens, or private repository details.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What recurring Jenkins CI/CD task or failure pattern is currently tedious or error-prone?
+      description: Describe the real engineering scenario and what happens today when a human or coding agent tries to handle it.
+      placeholder: e.g., "Comparing two Jenkins controllers during a migration to verify plugins, node labels, and job parity without triggering builds..."
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would the shortest, safest workflow look like?
+      description: What prompt would you give your agent, or what structured evidence should `jops` return?
+      placeholder: e.g., "A read-only command or playbook recipe that outputs missing plugins and offline nodes in one bounded JSON summary."
+    validations:
+      required: false

@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: "💬 Jenkins Community Thread (Showing Off & Peer Feedback)"
+    url: https://community.jenkins.io/t/jops-for-jenkins-an-agent-skill-and-zero-dependency-go-cli-for-building-and-operating-jenkins-ci-cd-with-coding-agents/38036
+    about: Discuss real-world pipeline trials, edge cases, and design trade-offs with other Jenkins operators on community.jenkins.io.
   - name: "📖 Design Post on Official Jenkins Blog (jenkins.io)"
     url: https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/
     about: Read why coding agents still benefit from deterministic Jenkins operations and how JOps fits in.

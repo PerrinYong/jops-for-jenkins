@@ -1,0 +1,44 @@
+name: "🧪 Trial Feedback & Agent Friction Report"
+description: "Tried JOps on a real Jenkins controller or repository? Tell us what worked, where your coding agent guessed wrong, or what setup edge case you hit (30 seconds)."
+title: "[Feedback] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying **JOps for Jenkins**! Real-world trial feedback directly drives our next iterations (for example, community feedback recently shaped parallel branch step-log isolation in `rc.7` and `pipeline-rest-api` capability gap diagnosis in `rc.8`).
+        > **Privacy check:** Please sanitize internal hostnames, job paths, and console snippets. Never paste API tokens, credentials, or private secrets.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: How did you run JOps?
+      options:
+        - Codex (Plugin or Skill)
+        - Claude Code (Plugin or Skill)
+        - OpenCode / GitHub Copilot CLI / Cursor / Gemini CLI
+        - Standalone jops CLI (terminal or script)
+        - Source / code review only
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: What task did you ask your agent (or jops) to perform?
+      description: Plain-language prompt or CLI command you tried.
+      placeholder: e.g., "Why did yesterday's macOS packaging build fail? Check only." or `jops run diagnose --max-bytes 8192 team/app 42`
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: What happened, or where did the agent still need manual guidance?
+      description: Tell us where the agent made a wrong assumption, took extra steps, or hit a controller/plugin/proxy quirk.
+      placeholder: e.g., "Our Jenkins runs behind an OIDC reverse proxy on /ci/ and..." or "The agent misread Multi-SCM commit SHAs when..."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Jenkins & Client Environment (optional)
+      placeholder: e.g., Jenkins LTS 2.541.x, pipeline-rest-api installed, macOS ARM64 client, JOps v0.2.0-rc.8
+    validations:
+      required: false

@@ -24,7 +24,7 @@ Common operations require no browser automation, MCP server, or additional Jenki
 
 ![JOps shortest-path build tracking and bounded failure diagnosis](docs/assets/jops-terminal-follow-diagnose.png)
 
-> **Not debugging a Jenkins build right now?** Give [this repository a ⭐ Star](https://github.com/PerrinYong/jops-for-jenkins) to bookmark it for your next CI/CD setup or broken pipeline. Design background: [Why AI Agents Still Need Jenkins (`jenkins.io/blog`)](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/).
+> **Not debugging a Jenkins build right now?** Give [this repository a ⭐ Star](https://github.com/PerrinYong/jops-for-jenkins) to bookmark it for your next CI/CD setup or broken pipeline, or [run a 60-second read-only check on an existing build](#try-a-60-second-read-only-check--shape-v020) and tell us where your agent got stuck. Design background: [Why AI Agents Still Need Jenkins (`jenkins.io/blog`)](https://www.jenkins.io/blog/2026/12/23/why-ai-agents-still-need-jenkins/).
 
 ---
 
@@ -375,9 +375,22 @@ Design essays and companion engineering articles on **[perrinyong.com](https://p
 
 - **Related**: Listed in [Awesome CLI for Agents](https://github.com/PerrinYong/awesome-cli-for-agents) ([searchable web directory](https://perrinyong.github.io/awesome-cli-for-agents/)), a curated catalog and `SKILL.md` of 90+ `--json`, non-interactive, token-lean CLI tools for AI coding agents.
 
-## Support & Feedback
+## Try a 60-Second Read-Only Check & Shape `v0.2.0`
 
-If JOps saves you tokens or debugging time, please consider giving it a ⭐ **[Star on GitHub](https://github.com/PerrinYong/jops-for-jenkins)**. Stars help other Jenkins engineers and agent builders discover the project. Bug reports, edge cases, and suggestions are welcome in [GitHub Issues](https://github.com/PerrinYong/jops-for-jenkins/issues).
+JOps is actively shaped by real controller trials—community feedback on [`community.jenkins.io`](https://community.jenkins.io/t/jops-for-jenkins-an-agent-skill-and-zero-dependency-go-cli-for-building-and-operating-jenkins-ci-cd-with-coding-agents/38036) directly drove parallel branch step-log isolation in `v0.2.0-rc.7` and explicit `pipeline-rest-api` capability gap diagnosis in `v0.2.0-rc.8`.
+
+You can evaluate JOps safely against an existing Jenkins controller with **zero writes and zero server-side plugins** (nothing mutates or triggers unless `--apply` is passed):
+
+1. Install the [Codex plugin](#install-with-codex), [project Skill](#claude-code-opencode-github-copilot-cli-and-pi), or [standalone CLI](#quick-start).
+2. Ask your coding agent: *"Why did `<job>` fail recently? Read-only check only—do not trigger or modify anything."* (or run `jops run diagnose --max-bytes 8192 <job> <build>`).
+3. Tell us what happened—especially if you hit any of these real-world scenarios:
+   - **Agent friction:** Where did your coding agent still make a wrong assumption or need extra manual hints?
+   - **Enterprise topology:** Reverse proxies, custom subpaths, SSO/OIDC headers, or restricted `403` permission boundaries.
+   - **Complex pipelines:** Multi-repo (`Multi-SCM`) checkouts, Global Shared Libraries, matrix/parallel stages, or missing workflow primitives.
+
+👉 **[Submit a 30-Second Trial Feedback Report](https://github.com/PerrinYong/jops-for-jenkins/issues/new?template=01-trial-feedback.yml)** · **[Request a CI/CD Workflow](https://github.com/PerrinYong/jops-for-jenkins/issues/new?template=02-workflow-request.yml)** · **[Join GitHub Discussions](https://github.com/PerrinYong/jops-for-jenkins/discussions)**
+
+If JOps saves you tokens or debugging time, please also consider giving it a ⭐ **[Star on GitHub](https://github.com/PerrinYong/jops-for-jenkins)** so other Jenkins engineers and agent builders can find it.
 
 ## License
 
